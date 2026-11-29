@@ -6,7 +6,7 @@ const LIVE = { ready: false, loading: false, error: '', teamCoachIds: new Map() 
 const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim();
 let PORTAL_ACCESS = [];
 async function liveReload() {
-  await liveLoadPanel();
+  await liveLoadPanel(false);
   if (seesFinance()) await financeManualRefresh();
   render();
 }
@@ -31,16 +31,45 @@ async function liveDelete(table, id) {
   if (!data?.length) throw new Error('Nenhum registro foi excluído. Confira suas permissões.');
 }
 // Ordem fixa: sem ela, a leitura de 500 em 500 pode repetir ou pular linhas (presenças passam de 4 mil)
+// A 1ª página traz o total; as demais saem em paralelo (antes eram uma depois da outra, e cada
+// offset maior ficava mais lento: presenças levavam ~26 s só nisso).
 async function liveAll(table, columns = '*', order = 'id') {
-  const out = [];
-  for (let start = 0; ; start += 500) {
-    let query = financeDbClient().from(table).select(columns);
+  const PAGE = 500, PARALLEL = 4;
+  const page = async (start, count) => {
+    let query = financeDbClient().from(table).select(columns, count ? { count: 'exact' } : undefined);
     for (const column of order.split(',')) query = query.order(column.trim());
-    const { data, error } = await query.range(start, start + 499);
+    const { data, error, count: total } = await query.range(start, start + PAGE - 1);
     if (error) throw new Error(`${table}: ${error.message}`);
-    out.push(...data);
-    if (data.length < 500) return out;
+    return { data, total };
+  };
+  const first = await page(0, true);
+  if (first.data.length < PAGE) return first.data;
+  const total = first.total ?? Infinity;
+  const pages = [first.data];
+  const starts = [];
+  for (let s = PAGE; s < total; s += PAGE) starts.push(s);
+  if (!Number.isFinite(total)) { // sem total do servidor: volta ao modo sequencial
+    for (let s = PAGE; ; s += PAGE) { const next = (await page(s, false)).data; pages.push(next); if (next.length < PAGE) break; }
+    return pages.flat();
   }
+  const results = new Array(starts.length);
+  let cursor = 0;
+  await Promise.all(Array.from({ length: Math.min(PARALLEL, starts.length) }, async () => {
+    while (cursor < starts.length) { const i = cursor++; results[i] = (await page(starts[i], false)).data; }
+  }));
+  return pages.concat(results).flat();
+}
+// Presenças e registros de treino só são gravados pelo app dos técnicos, nunca por este painel:
+// recarregar depois de salvar um atleta/equipe não precisa buscar milhares de linhas de novo.
+const LIVE_HEAVY = { at: 0, logs: null, attendance: null, ttl: 10 * 60 * 1000 };
+async function liveHeavy(force) {
+  if (!force && LIVE_HEAVY.logs && Date.now() - LIVE_HEAVY.at < LIVE_HEAVY.ttl) return [LIVE_HEAVY.logs, LIVE_HEAVY.attendance];
+  const [logs, attendance] = await Promise.all([
+    liveAll('training_logs', 'id,team_id,coach_id,conducted_by,started_at,ended_at,duration_minutes'),
+    liveAll('attendance', 'log_id,athlete_id,status', 'log_id,athlete_id')
+  ]);
+  Object.assign(LIVE_HEAVY, { at: Date.now(), logs, attendance });
+  return [logs, attendance];
 }
 
 function liveTeamSchedule(raw) {
@@ -71,7 +100,7 @@ function livePlan(raw, nucleusId, teamId, index) {
   return { id: index, days, value: cents(amount), fee: cents(fee), n: nucleusId, teams: [teamId], sourceLabel: label };
 }
 
-async function liveLoadPanel() {
+async function liveLoadPanel(forceHeavy = true) {
   if (LIVE.loading) return;
   LIVE.loading = true; LIVE.error = '';
   try {
@@ -83,7 +112,7 @@ async function liveLoadPanel() {
       ? 'id,team_id,full_name,birth_date,phone,parent_phone,parent_email,is_active,joined_at,left_at,created_at,position,jersey_number'
       : 'id,team_id,full_name,birth_date,email,cpf,rg,phone,parent_name,parent_phone,parent_email,address,is_active,joined_at,left_at,created_at,position,jersey_number';
     const teamColumns = finance ? '*' : 'id,name,category,gender,training_days,training_time,gym_location,is_active,training_schedule,location_id,description,age_min,age_max,available_for_booking';
-    const [locations, teams, links, athletes, tryouts, coaches, unavailable, cancellations, logs, attendance, competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
+    const [locations, teams, links, athletes, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
       liveAll('training_locations', 'id,name,venue,address,phone,notes,is_active'),
       liveAll('teams', teamColumns),
       liveAll('team_coaches', 'team_id,coach_id,is_head', 'team_id,coach_id'),
@@ -92,8 +121,7 @@ async function liveLoadPanel() {
       isAdmin ? liveAll('profiles', 'id,full_name,email,phone,role,is_active') : liveAll('profiles', 'id,full_name,email,phone,role,is_active'),
       liveAll('team_unavailable_dates', 'team_id,date', 'team_id,date'),
       liveAll('v2_training_cancellations', 'team_id,training_date,reason,late,lost_minutes,makeup_required,waived_at', 'team_id,training_date'),
-      liveAll('training_logs', 'id,team_id,coach_id,conducted_by,started_at,ended_at,duration_minutes'),
-      liveAll('attendance', 'log_id,athlete_id,status', 'log_id,athlete_id'),
+      liveHeavy(forceHeavy),
       liveAll('competitions', 'id,team_id,name,scheduled_at,venue_name,status,opponent,round,competition_type'),
       isAdmin ? liveAll('v2_staff', 'user_id,role,permissions,is_active', 'user_id') : Promise.resolve([]),
       isAdmin ? liveAll('v2_athlete_access', 'user_id,athlete_id,relation', 'user_id,athlete_id') : Promise.resolve([]),
