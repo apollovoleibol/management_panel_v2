@@ -1,6 +1,7 @@
 /* Apollo · Rematrícula 2027 — formulário público (rematricula.html)
    Toda leitura e gravação passa pelas funções reenroll_* do Supabase (migração 049).
-   Nada é guardado no aparelho além do token da sessão (sessionStorage, some ao fechar a aba). */
+   Nada é guardado no aparelho além do token da sessão (sessionStorage, some ao fechar a aba).
+   O rascunho da anamnese fica no servidor (reenroll_save_draft, migração 055), não no aparelho. */
 'use strict';
 
 const SB_URL = 'https://hrakdydodcmllwnkmrkg.supabase.co';
@@ -139,6 +140,7 @@ function setScreen(name, { progress = null, actions = '', exit = true, push = tr
   $('#app').focus({ preventScroll: true });
 }
 window.addEventListener('popstate', e => {
+  flushDraft();
   const s = e.state;
   if (!ST.token || !ST.data) return renderIdent('', false);
   if (!s || s.screen === 'ident' || s.screen === 'hub') return renderHub(false);
@@ -283,8 +285,14 @@ function renderStep(push = true) {
   if (reen(a).status === 'concluida' && !feeRetry) return renderDone();
   if (reen(a).status === 'declinada') return renderHub();
   const saved = stepsDone(a)[s.id];
+  // Anamnese: volta preenchida com o rascunho do servidor ou com as respostas já salvas
+  const serverDraft = s.id === 'saude' && !draft('saude') ? (reen(a).saude_draft || reen(a).saude) : null;
+  if (serverDraft) setDraft('saude', serverDraft);
   const body = { cadastro: stepCadastro, endereco: stepEndereco, saude: stepSaude, equipe: stepEquipe, termos: stepTermos, pagamento: stepPagamento, revisao: stepRevisao }[s.id](a);
-  const savedNote = saved && !['cadastro', 'equipe', 'termos', 'pagamento', 'revisao'].includes(s.id) && !draft(s.id)
+  const savedNote = s.id === 'saude' ? (saved
+      ? `<div class="section-note">${icon('check')}<div>Anamnese salva em ${fmtDate(saved)}. As respostas estão abaixo: confira e, se algo mudou, corrija e salve de novo, ou toque em <b>Manter e continuar</b>.</div></div>`
+      : serverDraft ? `<div class="section-note">${icon('check')}<div>Recuperamos as respostas que já tinham sido preenchidas. Continue de onde parou.</div></div>` : '')
+    : saved && !['cadastro', 'equipe', 'termos', 'pagamento', 'revisao'].includes(s.id) && !draft(s.id)
     ? `<div class="section-note">${icon('check')}<div>Esta etapa já foi salva em ${fmtDate(saved)}. Por segurança, as respostas não são exibidas de novo. Preencha novamente só se quiser corrigir, ou toque em <b>Manter e continuar</b>.</div></div>` : '';
   $('#app').innerHTML = `<section class="screen">
     <div class="eyebrow">${esc(titleName(a.data.full_name))}</div>
@@ -294,7 +302,7 @@ function renderStep(push = true) {
     <form id="stepForm" novalidate>${body}</form>
   </section>`;
   const isLast = s.id === 'revisao';
-  const keep = savedNote ? `<button class="btn" type="button" id="keepGo">Manter e continuar</button>` : '';
+  const keep = saved && savedNote ? `<button class="btn" type="button" id="keepGo">Manter e continuar</button>` : '';
   const primary = isLast
     ? `<button class="btn primary" type="button" id="stepGo" ${missingOf(a).length ? 'disabled' : ''}>Concluir rematrícula</button>`
     : s.id === 'pagamento' ? `<button class="btn primary" type="button" id="stepGo">${feeRetry ? 'Voltar' : 'Continuar'} ${icon('arrow')}</button>`
@@ -313,6 +321,7 @@ function renderStep(push = true) {
   $('#stepForm').onsubmit = e => { e.preventDefault(); submitStep($('#stepGo')); };
 }
 function stashDraft() {
+  flushDraft();
   const s = STEPS[ST.step].id;
   if (['endereco', 'saude', 'cadastro'].includes(s) && $('#stepForm')) setDraft(s, formSnapshot());
 }
@@ -337,6 +346,7 @@ async function submitStep(btn) {
   }
   setBusy(btn, true);
   const payload = await { cadastro: collectCadastro, endereco: collectEndereco, saude: collectSaude, equipe: collectEquipe, termos: collectTermos }[s](a);
+  if (s === 'saude') { if (payload) cancelDraft(); else flushDraft(); }
   if (!payload) { setBusy(btn, false); return focusFirstError(); }
   try {
     await rpc('reenroll_save', { p_token: ST.token, p_athlete: a.id, p_step: s, p_data: payload });
@@ -616,7 +626,27 @@ function stepSaude(a) {
     <div class="card"><div class="card-head"><div><h2>Questionário de saúde</h2><p>Responda pensando na saúde ${who}.</p></div></div>${QUESTIONS.slice(0, 10).map(q).join('')}</div>
     <div class="card"><div class="card-head"><div><h2>Histórico</h2></div></div>${QUESTIONS.slice(10).map(q).join('')}</div>`;
 }
+/* Rascunho da anamnese: salvo no servidor enquanto a pessoa responde, para retomar se sair da página.
+   Vai por sb.rpc direto: falha de rede ou sessão vencida não interrompe quem está digitando. */
+const DRAFT = { timer: 0, athleteId: '', dirty: false };
+function queueDraft() { DRAFT.dirty = true; clearTimeout(DRAFT.timer); DRAFT.timer = setTimeout(flushDraft, 1500); }
+function cancelDraft() { clearTimeout(DRAFT.timer); DRAFT.dirty = false; }
+function flushDraft() {
+  clearTimeout(DRAFT.timer);
+  if (!DRAFT.dirty || !ST.token || ST.screen !== 'step' || STEPS[ST.step]?.id !== 'saude' || ST.athleteId !== DRAFT.athleteId || !$('#stepForm')) return;
+  const id = DRAFT.athleteId, data = formSnapshot();
+  DRAFT.dirty = false;
+  ST.drafts[id] = ST.drafts[id] || {}; ST.drafts[id].saude = data;
+  sb.rpc('reenroll_save_draft', { p_token: ST.token, p_athlete: id, p_step: 'saude', p_data: data })
+    .then(({ error }) => { if (error && DRAFT.athleteId === id) DRAFT.dirty = true; }, () => { if (DRAFT.athleteId === id) DRAFT.dirty = true; });
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDraft(); });
+window.addEventListener('pagehide', flushDraft);
+
 function bindSaude() {
+  cancelDraft(); DRAFT.athleteId = ST.athleteId;
+  $('#stepForm').addEventListener('input', queueDraft);
+  $('#stepForm').addEventListener('change', queueDraft);
   $$('#stepForm input[type=radio][name$="_yn"]').forEach(r => r.addEventListener('change', () => {
     const cond = r.closest('.q').querySelector('.cond');
     cond.hidden = r.value !== 'Sim' || !r.checked;
@@ -665,10 +695,38 @@ const offerOf = key => ST.data?.offers?.find(o => o.key === key);
 const currentOffers = a => (ST.data?.offers || []).filter(o => o.team_id && o.team_id === a.team?.id);
 // Só pré-seleciona quando a turma atual tem uma única opção; com várias, a pessoa escolhe a frequência
 const defaultOffer = a => { const cur = currentOffers(a); return reen(a).offer_key || (cur.length === 1 ? cur[0].key : ''); };
+const DAY_NAME = { seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado' };
+const DAY_SHORT = { seg: 'seg.', ter: 'ter.', qua: 'qua.', qui: 'qui.', sex: 'sex.', sab: 'sáb.' };
+const vagasTxt = n => n > 0 ? `${n} ${n === 1 ? 'vaga' : 'vagas'}` : 'sem vagas';
+// Vagas ainda disponíveis (25 por dia de treino; ocupa a vaga quem já concluiu a rematrícula)
+function offerVagas(o) {
+  const v = o.vagas || {}, days = o.day_options || Object.keys(v);
+  if (!days.length) return '';
+  if (o.day_pick) return `<small class="vagas">Vagas por dia: ${days.map(d => `${DAY_SHORT[d] || d} ${v[d] ?? 0}`).join(' · ')}</small>`;
+  const n = Math.min(...days.map(d => v[d] ?? 0));
+  return `<small class="vagas${n > 0 ? '' : ' none'}">${n > 0 ? `${vagasTxt(n)} ainda ${n === 1 ? 'disponível' : 'disponíveis'}` : 'Sem vagas no momento: a coordenação avalia caso a caso'}</small>`;
+}
 function offerCard(o, checked, current) {
   return `<label class="team"><input type="radio" name="offer" value="${esc(o.key)}" ${checked ? 'checked' : ''}><span class="radio" aria-hidden="true"></span>
     <span><b>${esc(o.label)}${current ? '<span class="tag ok">Turma atual</span>' : ''}</b>
-    <small>${esc(o.days)} · ${esc(o.time)}</small><small>${esc(o.freq)}</small></span></label>`;
+    <small>${esc(o.days)} · ${esc(o.time)}</small><small>${esc(o.freq)}</small>${offerVagas(o)}</span></label>`;
+}
+// Turmas com escolha de dias (Armstrong 1x/2x, Escolinha C 1x): a pessoa marca exatamente quantos dias a frequência permite
+function offerDays(key, chosenDays = []) {
+  const o = offerOf(key);
+  if (!o || !o.day_pick) return '';
+  const one = o.day_pick === 1, v = o.vagas || {};
+  return `<div class="fld q" data-f="days" style="margin-top:14px"><span class="lbl" id="lbl_days">${one ? 'Em qual dia vai treinar?' : `Em quais ${o.day_pick} dias vai treinar?`}</span>
+    <div class="chips" role="group" aria-labelledby="lbl_days" data-pick="${o.day_pick}">${o.day_options.map(d => `<label class="choice"><input type="${one ? 'radio' : 'checkbox'}" name="days" value="${d}" ${chosenDays.includes(d) ? 'checked' : ''}>${DAY_NAME[d] || d} <span class="opt">(${vagasTxt(v[d] ?? 0)})</span></label>`).join('')}</div>
+    <span class="err">${one ? 'Escolha o dia de treino.' : `Escolha ${o.day_pick} dias.`}</span></div>`;
+}
+function bindDays() {
+  const group = $('.chips[data-pick]');
+  if (!group) return;
+  const pick = +group.dataset.pick;
+  const sync = () => { const boxes = $$('input[type=checkbox]', group); const n = boxes.filter(i => i.checked).length; boxes.forEach(i => { i.disabled = !i.checked && n >= pick; }); };
+  group.addEventListener('change', () => { group.closest('.fld').classList.remove('has-err'); sync(); });
+  sync();
 }
 // O valor aparece só para a turma escolhida (a lista não expõe o preço das demais)
 function offerPrice(key) {
@@ -690,6 +748,7 @@ function stepEquipe(a) {
     ${cur.length ? cur.map(o => offerCard(o, chosen === o.key, true)).join('') : `<div class="section-note warn">${icon('info')}<div>A turma atual (${esc(a.team?.name || 'sem turma')}) não terá continuidade em 2027 com esse nome. Escolha a turma para 2027.</div></div>`}
     <button class="disclose" type="button" id="otherTeams" aria-expanded="${showAll}" ${cur.length ? '' : 'hidden'}><span>Quero mudar de turma</span>${icon('arrow')}</button>
     <div id="otherList" ${showAll ? '' : 'hidden'} style="margin-top:10px">${groups.map(g => `<p class="group-title">${esc(g)}</p>${offers.filter(o => o.location === g && !curKeys.includes(o.key)).map(o => offerCard(o, o.key === chosen, false)).join('')}`).join('')}</div>
+    <div id="offerDays">${offerDays(chosen, chosen === r.offer_key ? (r.train_days || []) : [])}</div>
     <div id="offerPrice" aria-live="polite">${offerPrice(chosen)}</div>
     <div class="fld" style="margin-top:16px"><label for="teamNote">Observação para a coordenação <span class="opt">(opcional)</span></label>
       <textarea class="in" id="teamNote" name="note" maxlength="500" placeholder="Ex.: prefiro treinar à noite">${esc(r.team_note || '')}</textarea></div>
@@ -698,12 +757,23 @@ function stepEquipe(a) {
 function bindEquipe() {
   const btn = $('#otherTeams');
   if (btn) btn.onclick = () => { const list = $('#otherList'); list.hidden = !list.hidden; btn.setAttribute('aria-expanded', String(!list.hidden)); };
-  $$('input[name=offer]').forEach(i => { i.onchange = () => { $('#offerPrice').innerHTML = offerPrice(i.value); }; });
+  const r = reen(athlete());
+  $$('input[name=offer]').forEach(i => { i.onchange = () => {
+    $('#offerDays').innerHTML = offerDays(i.value, i.value === r.offer_key ? (r.train_days || []) : []); bindDays();
+    $('#offerPrice').innerHTML = offerPrice(i.value);
+  }; });
+  bindDays();
 }
 function collectEquipe() {
   const t = $('input[name=offer]:checked');
   if (!t) { showAlert('Escolha a turma para 2027.'); return null; }
-  return { offer_key: t.value, note: $('#teamNote').value.trim() };
+  const o = offerOf(t.value), days = $$('input[name=days]:checked').map(i => i.value);
+  if (o?.day_pick && days.length !== o.day_pick) {
+    markErr('days', true);
+    showAlert(o.day_pick === 1 ? 'Escolha o dia de treino.' : `Escolha ${o.day_pick} dias de treino.`);
+    return null;
+  }
+  return { offer_key: t.value, note: $('#teamNote').value.trim(), ...(o?.day_pick ? { days } : {}) };
 }
 
 /* Contrato e autorizações */
@@ -867,7 +937,7 @@ async function uploadReceipt(a, original) {
 function stepRevisao(a) {
   const done = stepsDone(a), r = reen(a), o = offerOf(r.offer_key), miss = missingOf(a);
   const items = [['cadastro', 'Dados cadastrais revisados'], ['endereco', 'Endereço preenchido'], ['saude', 'Anamnese respondida'],
-    ['equipe', `Turma 2027: ${o ? `${o.label} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
+    ['equipe', `Turma 2027: ${o ? `${o.label}${o.day_pick && r.train_days?.length ? ` (${r.train_days.map(d => DAY_NAME[d] || d).join(' e ')})` : ''} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
     ['pagamento', 'Comprovante do Pix enviado']];
   const ok = k => !miss.includes(k) && !!done[k];
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>

@@ -124,7 +124,7 @@ function reTable() {
       : r.status === 'em_andamento' ? `Falta: ${r.missing.map(m => reMiss(m).toLowerCase()).join(', ')}` : 'Ainda não abriu o formulário';
     return `<tr class="rowlink" data-act="re-open" data-id="${r.id}" tabindex="0">
       <td class="c-main"><div class="person"><span class="avatar ${r.minor ? 'kid' : ''}">${r.minor ? icon('child') : initials(name)}</span><div><strong>${esc(name)}</strong><small>${r.minor ? `Resp.: ${esc(displayName(r.contact_name))}` : esc(r.contact_phone || 'Sem WhatsApp')}</small></div></div></td>
-      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${esc(reTeamName(r.team_id))}</strong>${r.offer_label || r.team_2027_id ? `<div class="hint">${moved || (r.offer_label && !r.team_2027_id) ? `→ <b style="color:var(--info)">${esc(r.offer_label || reTeamName(r.team_2027_id))}</b> <span class="tag st-info nodot">troca</span>` : `→ ${r.offer_label ? esc(r.offer_label) : 'mesma equipe'}`}</div>` : ''}</td>
+      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${esc(reTeamName(r.team_id))}</strong>${r.offer_label || r.team_2027_id ? `<div class="hint">${moved || (r.offer_label && !r.team_2027_id) ? `→ <b style="color:var(--info)">${esc(reOffer(r) || reTeamName(r.team_2027_id))}</b> <span class="tag st-info nodot">troca</span>` : `→ ${r.offer_label ? esc(reOffer(r)) : 'mesma equipe'}`}</div>` : ''}</td>
       <td class="c-status"><span class="tag ${cls}">${label}</span>${r.delete_requested ? ' <span class="tag st-bad nodot" title="Pediu exclusão dos dados">LGPD</span>' : ''}<div class="hint" style="white-space:normal;max-width:260px;margin-top:4px">${detail}</div></td>
       <td class="c-act"><div class="cell-actions">${reIsPending(r) && r.contact_phone ? `<a class="btn sq wa-ghost" data-stop data-act="re-wa" data-id="${r.id}" href="#" title="Enviar lembrete por WhatsApp" aria-label="Enviar lembrete por WhatsApp para ${esc(displayName(r.contact_name))}">${icon('whatsapp')}</a>` : ''}${r.fee_path ? `<button class="btn sq" data-stop data-act="re-fee-file" data-id="${r.id}" title="Abrir comprovante Pix" aria-label="Abrir comprovante Pix de ${esc(name)}">${icon('file')}</button>` : ''}${r.fee_path && r.fee_status === 'enviado' && reCanFee() ? `<button class="btn sq" data-stop data-act="re-fee-ok" data-id="${r.id}" title="Validar comprovante" aria-label="Validar comprovante de ${esc(name)}">${icon('check')}</button>` : ''}</div></td></tr>`;
   }).join('')}</tbody></table></div>${listMore('re-more', page.length, list.length)}<div class="panel-foot"><span>${list.length} de ${RE.rows.length} atletas ativos</span><span>Clique em um atleta para ver o detalhe.</span></div>`;
@@ -224,7 +224,7 @@ function reDetail(r) {
     ${r.status === 'declinada' ? `<div class="banner">${icon('info')}<div><b>Motivo:</b> ${esc(r.decline_reason || '—')}${r.decline_note ? `<br><b>Mensagem:</b> ${esc(r.decline_note)}` : ''}<br><span class="hint">Registrado em ${fmtTs(r.declined_at)} por ${r.declined_by === 'familia' ? 'atleta ou responsável' : esc(r.declined_by || '—')}.</span>${r.delete_requested ? `<br><b style="color:var(--brand-ink)">Pediu a exclusão dos dados pessoais (LGPD).</b> Avalie o que precisa ser mantido por obrigação legal antes de excluir.` : ''}</div></div>` : ''}
     <ul class="re-steps">${steps.map(k => `<li class="${stepAt(k) ? 'ok' : ''}">${icon(stepAt(k) ? 'check' : 'clock')}<span>${RE_MISSING[k]}</span><span class="hint">${stepAt(k) ? fmtTs(stepAt(k)) : 'pendente'}</span></li>`).join('')}</ul>
     ${r.status === 'concluida' ? feeBox : ''}
-    ${r.offer_label || r.team_2027_id ? `<p class="small"><b>Turma 2027:</b> ${esc(r.offer_label || reTeamName(r.team_2027_id))}${r.team_2027_id && r.team_2027_id !== r.team_id || (r.offer_label && !r.team_2027_id) ? ' <span class="tag st-info nodot">troca de equipe</span>' : ''}</p>` : ''}
+    ${r.offer_label || r.team_2027_id ? `<p class="small"><b>Turma 2027:</b> ${esc(reOffer(r) || reTeamName(r.team_2027_id))}${r.team_2027_id && r.team_2027_id !== r.team_id || (r.offer_label && !r.team_2027_id) ? ' <span class="tag st-info nodot">troca de equipe</span>' : ''}</p>` : ''}
     ${r.contract_version ? `<p class="small"><b>Contrato:</b> aceito em ${fmtTs(r.contract_at)} (${esc(r.contract_version)}) · <b>Uso de imagem:</b> ${r.image_consent === true ? 'autorizado' : r.image_consent === false ? '<span style="color:var(--brand-ink)">não autorizado</span>' : '—'}</p>` : ''}
     ${r.team_note ? `<p class="small"><b>Observação da família:</b> ${esc(r.team_note)}</p>` : ''}
     ${r.changed_fields?.length ? `<p class="small"><b>Dados alterados na revisão:</b> ${r.changed_fields.map(f => RE_FIELD_LABEL[f] || f).join(', ')}</p>` : ''}
@@ -270,9 +270,12 @@ async function reStaffSet(r, action) {
   } catch (e) { toast(e.message || 'Não foi possível salvar.', true); }
 }
 
+// Turma 2027 com os dias escolhidos (Armstrong 1x/2x, Escolinha C 1x)
+const reOffer = r => r.offer_label ? r.offer_label + (r.train_days ? ` · ${r.train_days}` : "") : "";
+
 function reExport() {
   const rows = [['Atleta', 'Menor', 'Responsável/Contato', 'WhatsApp', 'Equipe atual', 'Turma 2027', 'Situação', 'Falta', 'Enviada em', 'Pix', 'Pix analisado em', 'Motivo da recusa do Pix', 'Contrato aceito em', 'Uso de imagem', 'Motivo (não continua)', 'Mensagem', 'Pediu exclusão de dados', 'Observação da família']];
-  reFiltered().forEach(r => rows.push([displayName(r.name), r.minor ? 'Sim' : 'Não', displayName(r.contact_name), r.contact_phone || '', reTeamName(r.team_id), r.offer_label || (r.team_2027_id ? reTeamName(r.team_2027_id) : ''),
+  reFiltered().forEach(r => rows.push([displayName(r.name), r.minor ? 'Sim' : 'Não', displayName(r.contact_name), r.contact_phone || '', reTeamName(r.team_id), reOffer(r) || (r.team_2027_id ? reTeamName(r.team_2027_id) : ''),
     reState(r)[0], reIsPending(r) ? r.missing.map(m => reMiss(m)).join(', ') : '', r.completed_at ? fmtTs(r.completed_at) : '',
     r.fee_at || r.fee_status !== 'pendente' ? (RE_FEE[r.fee_status] || RE_FEE.pendente)[0] : '', r.fee_reviewed_at ? fmtTs(r.fee_reviewed_at) : '', r.fee_status === 'recusado' ? r.fee_note || '' : '',
     r.contract_at ? fmtTs(r.contract_at) : '', r.image_consent === true ? 'Autorizado' : r.image_consent === false ? 'Não autorizado' : '',
