@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## v2.13.0 · Rematrícula: vagas, dias de treino e anamnese que não se perde — 2026-11-29
+
+- Contrato (item 3.3): o pedido de cancelamento precisa de pelo menos 30 (trinta) dias de antecedência do próximo vencimento (antes, 11).
+- Lista de turmas mostra as vagas ainda disponíveis: 25 por dia de treino, ocupadas por quem já concluiu a rematrícula. O contador é informativo; turma sem vaga continua podendo ser escolhida e a coordenação avalia caso a caso.
+- Armstrong 1x e 2x: a pessoa escolhe em quais dias vai treinar (segunda, quarta ou sábado), vendo as vagas de cada dia. Os dias escolhidos entram no contrato, na revisão e no Huddle (tabela, detalhe e planilha).
+- Escolinha C passa a ter 1x por semana (R$ 110,90, com escolha entre terça e sexta) e 2x por semana (R$ 179,90).
+- Mensalidades de R$ 103,90 (Johnson, Aldrin, Borman, Collins e Hopper) passam a R$ 104,90.
+- Anamnese: o que é digitado fica salvo como rascunho no servidor e volta se a pessoa sair e retornar; depois de salva, as respostas aparecem de novo para conferir e corrigir. O rascunho é apagado ao salvar, concluir ou recusar a rematrícula (migração 055).
+
 ## v2.12.3 · Cabeçalho da rematrícula mais limpo — 2026-11-27
 
 - Formulário de rematrícula: o cabeçalho mostra só o logo à esquerda e "Rematrícula 2027" à direita (sem o subtítulo "Grupo Apollo de Voleibol"), e a tela inicial perde o texto de abertura, indo direto para "Tenha em mãos".

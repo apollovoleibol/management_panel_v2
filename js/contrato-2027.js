@@ -16,7 +16,7 @@ const CONTRATADA = {
 // Datas e valores da temporada (cláusulas 2 a 6)
 const TEMPORADA = {
   rematricula: '18/11/2026 a 06/12/2026', taxa: 4000, encerramento2026: '12/12/2026', retorno: '18/01/2027',
-  fim: '31/12/2027', vencimento: 10, aviso: 11, uniforme: '01/03/2027', frequencia: 75, suspensao: 30,
+  fim: '31/12/2027', vencimento: 10, aviso: 30, uniforme: '01/03/2027', frequencia: 75, suspensao: 30,
   // Encargos: multa no teto do CDC, juros no teto do Código Civil/Lei de Usura, correção pelo IPCA, sem congelamento.
   // pontualidade: a mensalidade cheia é o valor da tabela (fee_cents) + 5%; quem paga até o vencimento paga fee_cents.
   multa: 2, juros: 1, pontualidade: 5, avisoNegativacao: 10, rescisao: 60, retencao: 3,
@@ -24,11 +24,12 @@ const TEMPORADA = {
   pacotes: [['3 mensalidades', 'Pix', 7], ['3 mensalidades', 'cartão de crédito', 5], ['5 mensalidades', 'Pix', 10], ['5 mensalidades', 'cartão de crédito', 7]],
 };
 
-// Anexo I (sem preços: este arquivo é público). Precisa bater com public.reenroll_offers (migrações 051/052);
+// Anexo I (sem preços: este arquivo é público). Precisa bater com public.reenroll_offers (migrações 051 a 055);
 // o valor de cada turma vem só do banco (fee_cents) e aparece apenas para a turma escolhida.
 const TURMAS_2027 = [
   { key: 'escolinha-b', label: 'Escolinha B', location: 'Núcleo Apollo – Uberaba', days: 'Sábado', time: '13h30–14h30', freq: '1x por semana' },
-  { key: 'escolinha-c', label: 'Escolinha C', location: 'Núcleo Apollo – Uberaba', days: 'Terça e sexta', time: '18h–19h', freq: '2x por semana' },
+  { key: 'escolinha-c-1x', label: 'Escolinha C (1x por semana)', location: 'Núcleo Apollo – Uberaba', days: '1 dia à escolha: terça ou sexta', time: '18h–19h', freq: '1x por semana' },
+  { key: 'escolinha-c', label: 'Escolinha C (2x por semana)', location: 'Núcleo Apollo – Uberaba', days: 'Terça e sexta', time: '18h–19h', freq: '2x por semana' },
   { key: 'pre-equipe', label: 'Pré-equipe', location: 'Núcleo Apollo – Uberaba', days: 'Sábado', time: '12h30–13h30', freq: '1x por semana' },
   { key: 'sub-17-18-m', label: 'Sub-17/18 masculino', location: 'Núcleo Apollo – Uberaba', days: 'Terça e quinta', time: '16h30–18h', freq: '2x por semana' },
   { key: 'sub-16-17-f', label: 'Sub-16/17 feminino', location: 'Núcleo Apollo – Uberaba', days: 'Terça e quinta', time: '15h–16h30', freq: '2x por semana' },
@@ -111,7 +112,7 @@ ${contratoQuadro(d)}
 <h3>3. Vigência e cancelamento</h3>
 <p>3.1. O contrato vale da confirmação da rematrícula até ${T.fim}. Termina nessa data, sem renovação automática; a continuidade em 2028 depende de nova rematrícula.</p>
 <p>3.2. O CONTRATANTE pode cancelar a qualquer tempo, sem multa, pelo WhatsApp oficial ${CONTRATADA.whatsapp} ou pelo e-mail ${CONTRATADA.email}. A CONTRATADA confirma o recebimento por escrito, com data, em até 2 (dois) dias úteis; essa confirmação serve de protocolo.</p>
-<p>3.3. <b>Para que a mensalidade seguinte não seja cobrada, o pedido deve ser feito com pelo menos ${T.aviso} (onze) dias de antecedência do próximo vencimento.</b> Pedido feito depois desse prazo encerra o contrato no vencimento subsequente: essa última mensalidade é devida e o(a) ATLETA pode treinar até o fim do período pago.</p>
+<p>3.3. <b>Para que a mensalidade seguinte não seja cobrada, o pedido deve ser feito com pelo menos ${T.aviso} (trinta) dias de antecedência do próximo vencimento.</b> Pedido feito depois desse prazo encerra o contrato no vencimento subsequente: essa última mensalidade é devida e o(a) ATLETA pode treinar até o fim do período pago.</p>
 <p>3.4. No cancelamento de pacote pago antecipadamente (Anexo II), os meses já iniciados são recalculados pelo valor com desconto de pontualidade, sem o desconto do pacote, e a diferença é devolvida em até 30 (trinta) dias, pelo mesmo meio de pagamento.</p>
 <p>3.5. A CONTRATADA pode encerrar o contrato, com aviso por escrito: (a) por falta grave do(a) ATLETA ou do CONTRATANTE prevista no Regulamento do Atleta, após o procedimento da Cláusula 10; (b) por inadimplência superior a ${T.rescisao} (sessenta) dias, com liberação da vaga e sem prejuízo da cobrança do débito; (c) se a turma for extinta, hipótese em que oferece outra turma ou devolve o que tiver sido pago por período não usufruído.</p>
 
