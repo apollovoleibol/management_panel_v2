@@ -4,6 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
+import {safeEqual} from '../_shared/billing-guard.mjs';
 
 const BASE = Deno.env.get('ASAAS_BASE_URL') || 'https://api-sandbox.asaas.com/v3';
 const ENV = BASE.includes('sandbox') ? 'sandbox' : 'production';
@@ -58,10 +59,28 @@ async function applyInvoice(admin: any, evt: any, now: string) {
   }, previous);
 }
 
-function safeEqual(a: string, b: string) {
-  if (!a || !b || a.length !== b.length) return false;
-  let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
+// O aviso do Asaas só tem o token como autenticação. Por isso cada pagamento é conferido
+// no próprio Asaas antes de gravar: valor, status e vínculo vêm da consulta, não do aviso.
+async function remotePayment(id: string) {
+  const r = await fetch(`${BASE}/payments/${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(15000),
+    headers: { access_token: Deno.env.get('ASAAS_API_KEY') || '', 'User-Agent': 'Apollo-Huddle' } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Payment lookup failed (${r.status})`);
+  const body = await r.json();
+  if (body?.id !== id) throw new Error('Payment lookup mismatch');
+  return body;
+}
+// deno-lint-ignore no-explicit-any
+async function confirmedPayment(p: any, event: string) {
+  const remote = await remotePayment(p.id);
+  if (!remote) {
+    if (event === 'PAYMENT_DELETED') return { ...p, status: 'DELETED' };
+    throw new Error('Payment not found at provider');
+  }
+  return { ...p, id: remote.id, status: remote.deleted ? 'DELETED' : remote.status, value: remote.value, netValue: remote.netValue,
+    billingType: remote.billingType, dueDate: remote.dueDate, paymentDate: remote.paymentDate, clientPaymentDate: remote.clientPaymentDate,
+    invoiceUrl: remote.invoiceUrl, subscription: remote.subscription ?? p.subscription, checkoutSession: remote.checkoutSession ?? p.checkoutSession,
+    pixTransaction: remote.pixTransaction ?? p.pixTransaction, customer: remote.customer ?? p.customer };
 }
 
 Deno.serve(async request => {
@@ -83,7 +102,9 @@ Deno.serve(async request => {
     if (!prev) await admin.from('billing_events').insert({ id: evt.id, event: evt.event, payload: evt }).throwOnError();
     const now = new Date().toISOString();
     await applyPixAutomaticEvent(admin,pixApi,evt,ENV);
-    const p = evt.payment, s = evt.subscription, ck = evt.checkout;
+    let p = evt.payment;
+    const s = evt.subscription, ck = evt.checkout;
+    if (p?.id && String(evt.event).startsWith('PAYMENT_')) p = await confirmedPayment(p, evt.event);
     if (p?.id) {
       let sub = null;
       const initial=p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
@@ -99,7 +120,7 @@ Deno.serve(async request => {
         env: ENV, asaas_payment_id: p.id, asaas_subscription_id: p.subscription || null,
         subscription_id: sub?.id || null, athlete_id: sub?.athlete_id || null,
         value_cents: p.value == null ? null : cents(p.value), net_cents: p.netValue == null ? null : cents(p.netValue),
-        billing_type: p.billingType || null, status: evt.event === 'PAYMENT_DELETED' ? 'DELETED' : p.status || null,
+        billing_type: p.billingType || null, status: evt.event === 'PAYMENT_DELETED' || p.status === 'DELETED' ? 'DELETED' : p.status || null,
         due_date: p.dueDate || null, paid_at: p.clientPaymentDate || p.paymentDate || null,
         invoice_url: p.invoiceUrl || null, updated_at: now
         ,pix_transaction_id:p.pixTransaction || null,pix_conciliation_id:initial?.conciliationId || null

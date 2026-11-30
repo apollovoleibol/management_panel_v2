@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { UserError } from './billing-guard.mjs';
 export const ORIGIN='https://apollovoleibol.github.io';
 export const BASE=Deno.env.get('ASAAS_BASE_URL') || 'https://api-sandbox.asaas.com/v3';
 export const ENV=BASE.includes('sandbox')?'sandbox':'production';
@@ -9,13 +10,13 @@ export function adminClient(){
  return createClient(Deno.env.get('SUPABASE_URL')!,key!,{auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function callerClient(request:Request){
- if(request.headers.get('Origin')!==ORIGIN) throw new Error('Origem não permitida.');
+ if(request.headers.get('Origin')!==ORIGIN) throw new UserError('Origem não permitida.');
  const token=request.headers.get('Authorization')?.match(/^Bearer (.+)$/i)?.[1];
- if(!token) throw new Error('Entre novamente para acessar suas cobranças.');
+ if(!token) throw new UserError('Entre novamente para acessar suas cobranças.');
  const pub=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}').default || Deno.env.get('SUPABASE_ANON_KEY');
  const client=createClient(Deno.env.get('SUPABASE_URL')!,pub!,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await client.auth.getUser(token);
- if(error || !data?.user) throw new Error('Sessão inválida.');
+ if(error || !data?.user) throw new UserError('Sessão inválida.');
  return client;
 }
 export async function asaas(path:string,body?:unknown){

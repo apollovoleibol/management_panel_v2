@@ -1,14 +1,15 @@
 import {calculateQuote} from './billing-rules.mjs';
+import {UserError} from './billing-guard.mjs';
 // Verified Asaas Journey 3 API. The first QR creates a NEW immediate payment.
 // Ordinary subscriptions must never be converted by creating another first QR.
 export function assertEnabled(config) {
   if (!config?.enabled || !config?.sandbox_validated || config?.eligibility !== 'ELIGIBLE')
-    throw new Error('Pix Automático aguardando elegibilidade da conta e validação no sandbox.');
+    throw new UserError('Pix Automático aguardando elegibilidade da conta e validação no sandbox.');
 }
 export function authorizationRequest(sub, customerId, today, contractId) {
   if (sub?.automatic_mode !== 'PIX_AUTOMATIC' || sub.status !== 'pending' || sub.method !== 'PIX'
       || sub.asaas_subscription_id || sub.asaas_checkout_id)
-    throw new Error('Assinatura existente exige reconciliação antes de migrar para Pix Automático.');
+    throw new UserError('Assinatura existente exige reconciliação antes de migrar para Pix Automático.');
   if (!/^cus_[A-Za-z0-9_]+$/.test(customerId || '') || !contractId || contractId.length > 35)
     throw new Error('Identificação da autorização inválida.');
   if (!Number.isInteger(sub.value_cents) || sub.value_cents < 500 || sub.value_cents > 2147483647
@@ -18,7 +19,7 @@ export function authorizationRequest(sub, customerId, today, contractId) {
   if(Number.isNaN(date.getTime()) || date.toISOString().slice(0,10)!==today)throw new Error('Data inválida.');
   const start=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,sub.due_day));
   // Conservative calendar lead time; business-day/holiday timing is a sandbox gate.
-  if((start.getTime()-date.getTime())/86400000<14)throw new Error('Antecedência insuficiente para o próximo débito; escolha nova data com a administração.');
+  if((start.getTime()-date.getTime())/86400000<14)throw new UserError('Antecedência insuficiente para o próximo débito; escolha nova data com a administração.');
   return {frequency:'MONTHLY',contractId,customerId,startDate:start.toISOString().slice(0,10),value:sub.value_cents/100,
     paymentCreationMode:'SUBSCRIPTION',retryPolicy:'NOT_ALLOWED',description:'Mensalidade Apollo',
     immediateQrCode:{expirationSeconds:3600,originalValue:sub.value_cents/100,description:`Mensalidade Apollo ${today.slice(0,7)}`}};
@@ -101,7 +102,7 @@ export async function refreshAuthorization(admin,api,row,env) {
   let save=admin.from('billing_pix_authorizations').update(update).eq('id',row.id).eq('env',env).eq('updated_at',row.updated_at).eq('state',row.state);
   save=row.provider_status==null?save.is('provider_status',null):save.eq('provider_status',row.provider_status);
   const {data:saved}=await save.select('*').maybeSingle().throwOnError();
-  if(!saved)throw new Error('Autorização mudou durante reconciliação. Atualize novamente.');
+  if(!saved)throw new UserError('Autorização mudou durante reconciliação. Atualize novamente.');
   if(ready) {
     await admin.from('billing_payments').update({subscription_id:sub.id,athlete_id:sub.athlete_id})
       .eq('env',env).eq('asaas_subscription_id',a.subscriptionId).is('subscription_id',null).throwOnError();

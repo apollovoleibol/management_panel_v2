@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## v2.14.0 · Cobrança: revisão de segurança — 2026-11-30
+
+- Mensalidades: teto de R$ 1.000 por mensalidade e no máximo o dobro do pacote do atleta; o pagador precisa ser o atleta ou o responsável cadastrado (outro CPF exige motivo, que fica registrado; atleta sem CPF no cadastro não pode ter mensalidade criada); limite diário de criações.
+- Segundo fator: em produção, criar, cancelar e sincronizar mensalidades exigem um código do aplicativo autenticador (`js/mfa.js`). O login continua sendo o Google.
+- Webhook: cada pagamento é conferido no Asaas antes de gravar; o valor e o status vêm da consulta, e um aviso forjado ou de pagamento inexistente é recusado.
+- Encargos: juros de até 1% ao mês por faixa e ajuste por modalidade de -20% a +10%, no banco (migração 056) e no motor.
+- Auditoria (`billing_audit_log`) de criação, cancelamento, sincronização, criações bloqueadas e saques recusados; `billing_audit_summary` resume as últimas horas.
+- Saques: nova função `billing-withdraw-guard` para a validação de saque do Asaas; recusa e registra tudo o que for pedido por API.
+- Erros internos deixam de ser mostrados ao navegador; os segredos passam a ser comparados com tempo constante.
+- Testes novos de segurança: tetos, pagador, volume, segundo fator, webhook, saque e guardas estáticas (nenhum segredo no site, toda função aberta se autentica no código). Guia em `docs/SEGURANCA_COBRANCA.md`.
+
 ## v2.13.0 · Rematrícula: vagas, dias de treino e anamnese que não se perde — 2026-11-29
 
 - Contrato (item 3.3): o pedido de cancelamento precisa de pelo menos 30 (trinta) dias de antecedência do próximo vencimento (antes, 11).
