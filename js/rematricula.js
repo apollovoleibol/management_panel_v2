@@ -117,7 +117,7 @@ const athlete = () => ST.data?.athletes.find(a => a.id === ST.athleteId);
 const reen = a => a?.reenrollment || {};
 const stepsDone = a => reen(a).steps || {};
 // O aceite precisa ser da versão atual do contrato (mesma regra de private.reenroll_missing)
-const missingOf = a => REQUIRED.filter(s => !stepsDone(a)[s] || (s === 'termos' && reen(a).contract_version !== ST.data?.contract) || (s === 'equipe' && !reen(a).offer_key));
+const missingOf = a => REQUIRED.filter(s => !stepsDone(a)[s] || (s === 'termos' && reen(a).contract_version !== ST.data?.contract) || (s === 'equipe' && (!reen(a).offer_key || (offerOf(reen(a).offer_key)?.day_pick && !reen(a).train_days?.length))));
 const teamName = id => ST.data?.teams.find(t => t.id === id)?.name || '';
 const respondentName = () => { const a = ST.data?.athletes[0]; return a ? (a.minor ? a.data.parent_name : a.data.full_name) : ''; };
 

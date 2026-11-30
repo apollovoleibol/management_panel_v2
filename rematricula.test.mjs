@@ -195,6 +195,9 @@ await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'esc
 await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x', days: ['sab', 'seg', 'sab'] });
 assert.deepEqual((await q(`select train_days from public.reenrollments where athlete_id = $1`, [ADULT]))[0].train_days, ['seg', 'sab'], 'days saved in class order');
 assert.equal((await call('reenroll_contract_preview', adultToken, ADULT, false)).data.turma.days, 'Segunda, sábado', 'contract shows the chosen days');
+// Escolha feita antes da 055 (sem dias): a etapa da turma volta a faltar
+await q(`update public.reenrollments set train_days = null where athlete_id = $1`, [ADULT]);
+assert.ok((await q(`select private.reenroll_missing(r) as m from public.reenrollments r where athlete_id = $1`, [ADULT]))[0].m.includes('equipe'), 'class with day choice needs the days');
 await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-b', note: 'Quero treinar à noite', days: ['seg'] });
 assert.equal((await q(`select train_days from public.reenrollments where athlete_id = $1`, [ADULT]))[0].train_days, null, 'fixed-day class keeps no chosen days');
 const preview = await call('reenroll_contract_preview', adultToken, ADULT, false);

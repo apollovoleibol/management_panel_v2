@@ -79,6 +79,19 @@ language sql immutable set search_path = '' as $$
     order by array_position(array['seg','ter','qua','qui','sex','sab'], d))
   from unnest(p) d $$;
 
+-- Itens que faltam: turma com escolha de dias (salva antes desta migração, por exemplo) só conta com os dias escolhidos
+create or replace function private.reenroll_missing(r public.reenrollments) returns text[]
+language sql stable set search_path = '' as $$
+  select array_remove(array[
+    case when r.id is null or not (r.steps ? 'cadastro') then 'cadastro' end,
+    case when r.id is null or not (r.steps ? 'endereco') then 'endereco' end,
+    case when r.id is null or not (r.steps ? 'saude') then 'saude' end,
+    case when r.id is null or not (r.steps ? 'equipe') or r.offer_key is null
+      or (r.train_days is null and exists (select 1 from public.reenroll_offers o where o.key = r.offer_key and o.day_pick is not null)) then 'equipe' end,
+    case when r.id is null or not (r.steps ? 'termos') or r.contract_version is distinct from private.reenroll_contract() then 'termos' end,
+    case when r.id is null or r.fee_path is null then 'pagamento' end
+  ], null) $$;
+
 -- Rascunho: some quando a etapa é salva ou quando a rematrícula é concluída ou recusada
 create or replace function private.reenroll_drafts_cleanup() returns trigger
 language plpgsql set search_path = '' as $$
