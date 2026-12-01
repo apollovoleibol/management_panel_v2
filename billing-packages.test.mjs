@@ -1,6 +1,7 @@
 // Regras e ações de pacote, com banco e Asaas falsos em memória.
+import { UserError } from './supabase/functions/_shared/billing-guard.mjs';
 import assert from 'node:assert/strict';
-import { discountPercent, quotePackage, exitCalc, eligibility, packageStart, monthsUsed, withinRegret, handlePackage, activatePackage, finishDuePackages, TERMS_VERSION } from './supabase/functions/_shared/billing-packages.mjs';
+import { discountPercent, quotePackage, exitCalc, eligibility, packageStart, monthsUsed, withinRegret, handlePackage, activatePackage, finishDuePackages, settleExitRefund, TERMS_VERSION } from './supabase/functions/_shared/billing-packages.mjs';
 
 const policy = { enabled: true, minMonths: 3, maxMonths: 11, exitFeePercent: 20, regretDays: 7, pix: { start: 7, step: 1.5, cap: 13 }, card: { start: 5, step: 1, cap: 9 } };
 
@@ -166,10 +167,17 @@ const exitId = s.db.t.billing_package_exits[0].id;
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, { staff: false, isStaff: async () => false })), /Apenas administração/);
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, { mfaOk: false })), /segundo fator/);
 // sem conferir o atestado, a taxa de 20% é aplicada na aprovação
-const done = await handlePackage(s.ctx({ action: 'exit_approve', exitId, exemptionAccepted: false }, at('2027-03-10T15:00:00Z')));
+await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, at('2027-03-10T15:00:00Z'))), /Outra pessoa da equipe/);   // quem pediu não aprova
+assert.equal(s.calls.filter(c => c.path.endsWith('/refund')).length, 0);
+const done = await handlePackage(s.ctx({ action: 'exit_approve', exitId, exemptionAccepted: false }, { userId: 'staff1', ...at('2027-03-10T15:00:00Z') }));
 assert.equal(done.refundCents, 39720);
 const refund = s.calls.filter(c => c.path.endsWith('/refund')).pop(); assert.equal(refund.body.value, 397.2);
-assert.deepEqual([s.db.t.billing_packages[0].status, s.db.t.billing_package_exits[0].status], ['exited', 'refunded']);
+// o Asaas pode esperar a autorização do dono da conta: só vira "devolvido" quando o aviso de estorno chega
+assert.deepEqual([s.db.t.billing_packages[0].status, s.db.t.billing_package_exits[0].status, s.db.t.billing_package_exits[0].asaas_refund_ref], ['exited', 'approved', 'ref_1']);
+assert.deepEqual(await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: 'outro' }), { handled: false });
+assert.equal((await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: payId })).settled, 1);
+assert.equal(s.db.t.billing_package_exits[0].status, 'refunded');
+assert.equal((await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: payId })).settled, 0);                 // repetir o aviso não muda nada
 assert.equal(s.db.t.billing_package_months.filter(m => m.status === 'refunded').length, 4);        // abril a julho: só os meses futuros são devolvidos
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, at('2027-03-10T15:00:00Z'))), /já decidido/);
 assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.billing_audit_log.some(r => r.action === a)));
@@ -183,5 +191,25 @@ assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.bil
   assert.equal(f.db.t.billing_packages[0].status, 'completed');
   const resumed = f.db.t.billing_subscriptions.find(x => x.status === 'awaiting_choice'); assert.equal(resumed.base_cents, 15000); assert.equal(resumed.due_day, 10);
   assert.equal((await finishDuePackages({ admin: f.db, env: 'sandbox', today: '2027-09-01' })).finished, 0);                       // idempotente
+}
+{ // Asaas fora do ar na devolução: nada de nova tentativa às cegas; recusa clara volta para decisão
+  const mk = async () => { const f = setup(); await buy(f); const id = f.db.t.billing_packages[0].asaas_payment_id; await activatePackage({ admin: f.db, env: 'sandbox', asaas: async () => ({}), paymentId: id });
+    const k = f.db.t.billing_packages[0]; k.paid_at = '2027-01-20T10:00:00Z';
+    await handlePackage(f.ctx({ action: 'exit_request', packageId: k.id }, at('2027-03-10T15:00:00Z'))); return f; };
+  const approve = (f, asaas) => { const c = f.ctx({ action: 'exit_approve', exitId: f.db.t.billing_package_exits[0].id }, { userId: 'staff1', ...at('2027-03-10T15:00:00Z') }); c.asaas = asaas; return handlePackage(c); };
+  const down = await mk(); await assert.rejects(approve(down, async () => { throw new Error('timeout'); }), /Confira em Cobranças/);
+  assert.equal(down.db.t.billing_package_exits[0].status, 'approved'); assert.equal(down.db.t.billing_packages[0].status, 'exit_requested');
+  assert.ok(down.db.t.billing_audit_log.some(r => r.detail?.reason === 'refund_unconfirmed'));
+  await assert.rejects(approve(down, async () => ({ id: 'x' })), /já decidido/);
+  const refused = await mk(); await assert.rejects(approve(refused, async () => { throw new UserError('Valor maior que o disponível'); }), /Valor maior/);
+  assert.equal(refused.db.t.billing_package_exits[0].status, 'requested');
+  const silent = await mk(); await assert.rejects(approve(silent, async () => null), /não confirmou/); assert.equal(silent.db.t.billing_package_exits[0].status, 'requested');
+}
+{ // pagamento anterior já feito: a nova tentativa não descarta o pacote que está prestes a ser ativado
+  const f = setup(); await buy(f);
+  const c = f.ctx({ action: 'purchase', athleteId: f.athlete, months: 4, method: 'PIX', acceptTerms: true, termsVersion: TERMS_VERSION }); const base = c.asaas;
+  c.asaas = async (p, m = 'GET', b) => (m === 'GET' && p.startsWith('/payments/pay_') ? { status: 'RECEIVED' } : base(p, m, b));
+  await assert.rejects(handlePackage(c), /está sendo confirmado/);
+  assert.deepEqual(f.db.t.billing_packages.map(x => x.status), ['awaiting_payment']); assert.equal(f.calls.filter(x => x.method === 'DELETE').length, 0);
 }
 console.log('Pacotes passed: scale, quote, exit math, eligibility, purchase guards, activation, exit approval and package end.');

@@ -40,12 +40,17 @@ function billPackagesBody() {
       <td class="num">${e.months_used} mês(es)<div class="hint">${money(e.used_cents)}</div></td><td class="num">${money(e.fee_cents)}<div class="hint">${esc(String(e.fee_percent).replace('.', ','))}%</div></td>
       <td class="num"><b>${money(e.refund_cents)}</b></td><td class="row-actions"><button class="btn sm primary" data-act="pk-review" data-id="${e.id}" data-edit>Analisar</button></td></tr>`;
   }).join('')}</tbody></table></div></div>` : '';
+  const waiting = BILLPK.exits.filter(e => e.status === 'approved' && billMatches(billPkPackage(e.package_id)?.athlete_id));
+  const refunds = waiting.length ? `<div class="bl-pk-block"><h3>Devoluções aguardando o Asaas <span class="bl-count">${waiting.length}</span></h3><div class="banner warn">${icon('alert')}<span>O Asaas pode pedir a autorização do dono da conta para concluir o estorno. Confira em Cobranças do Asaas.</span></div><div class="table-wrap"><table><thead><tr><th>Atleta</th><th>Pacote</th><th>Devolver</th><th>Aprovado em</th></tr></thead><tbody>${waiting.map(e => {
+    const p = billPkPackage(e.package_id) || {};
+    return `<tr><td><strong>${billPkName(p)}</strong></td><td>${p.months} meses<div class="hint">${esc(billPkRange(p))}</div></td><td class="num"><b>${money(e.refund_cents)}</b></td><td>${e.decided_at ? billDate(e.decided_at) : ''}</td></tr>`;
+  }).join('')}</tbody></table></div></div>` : '';
   const all = list.length ? `<div class="bl-pk-block"><h3>Todos os pacotes</h3><div class="table-wrap"><table><thead><tr><th>Atleta</th><th>Período</th><th>Valor</th><th>Pagamento</th><th>Situação</th></tr></thead><tbody>${list.map(p => `<tr>
       <td><strong>${billPkName(p)}</strong></td><td>${p.months} meses<div class="hint">${esc(billPkRange(p))}</div></td>
       <td class="num"><b>${money(p.total_cents)}</b><div class="hint">${esc(String(p.discount_percent).replace('.', ','))}% de desconto</div></td>
       <td>${p.method === 'CREDIT_CARD' ? 'Cartão' : 'Pix'}${p.paid_at ? `<div class="hint">pago em ${billDate(p.paid_at)}</div>` : ''}</td><td>${billPkTag(BILLPK_STATUS[p.status] || [p.status, ''])}</td></tr>`).join('')}</tbody></table></div></div>`
     : emptyState('Nenhum pacote contratado', 'Quando uma família contratar um pacote na Área do atleta, ele aparece aqui.');
-  return `${BILLPK.error ? `<div class="banner warn">${icon('alert')}<span>${esc(BILLPK.error)}</span></div>` : ''}${exits}${all}`;
+  return `${BILLPK.error ? `<div class="banner warn">${icon('alert')}<span>${esc(BILLPK.error)}</span></div>` : ''}${exits}${refunds}${all}`;
 }
 
 // Chama a função de pacotes; se o servidor pedir o segundo fator, confirma e repete uma vez (como em Mensalidades).

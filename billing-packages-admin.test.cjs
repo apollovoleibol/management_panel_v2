@@ -35,6 +35,12 @@ test('the tab lists exit requests first, with the real numbers, then every packa
   const empty = fixture({ exits: [], packages: [] }); await empty.api.billPackagesLoad(true); assert.match(empty.api.billPackagesBody(), /Nenhum pacote contratado/); assert.equal(empty.api.billPkPending().length, 0);
 });
 
+test('approved refunds wait visibly for the Asaas and disappear once refunded', async () => {
+  const f = fixture({ exits: [exit({ status: 'approved', decided_at: '2027-03-11T10:00:00Z' })] }); await f.api.billPackagesLoad(true);
+  const html = f.api.billPackagesBody(); assert.match(html, /Devoluções aguardando o Asaas[\s\S]*Ana Souza[\s\S]*R\$ 397,20/); assert.doesNotMatch(html, /Pedidos de saída para decidir/);
+  const done = fixture({ exits: [exit({ status: 'refunded' })] }); await done.api.billPackagesLoad(true); assert.doesNotMatch(done.api.billPackagesBody(), /aguardando o Asaas/);
+});
+
 test('reviewing a plain request shows the fee and approving sends only the exit id', async () => {
   const f = fixture(); await f.api.billPackagesLoad(true); f.api.billPkReview('e1');
   assert.match(f.state.dialog, /Taxa de saída \(20%\)/); assert.match(f.state.dialog, /R\$ 99,30/); assert.match(f.state.dialog, /Devolver à família[\s\S]*R\$ 397,20/); assert.doesNotMatch(f.state.dialog, /pkExempt/);
