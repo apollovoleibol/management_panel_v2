@@ -139,6 +139,7 @@ document.addEventListener('click', async e => {
     case 'team-new': return teamEditor(null, 'dados', el.dataset.n || null);
     case 'te-tab': collectTE(); { const dirty = $('#dlg').dataset.dirty; TE.tab = el.dataset.tab; drawTeamEditor(); $('#dlg').dataset.dirty = dirty; } return;
     case 'te-day': { const d = Number(el.dataset.day); TE.schedule = TE.schedule.some(s => s.day === d) ? TE.schedule.filter(s => s.day !== d) : [...TE.schedule, { day: d, start: TE.schedule[0]?.start || '18:00', end: TE.schedule[0]?.end || '19:30' }]; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
+    case 'te-pos': { collectTE(); const p = el.dataset.pos; TE.openPositions = TE.openPositions.includes(p) ? TE.openPositions.filter(x => x !== p) : [...TE.openPositions, p]; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
     case 'team-save': return saveTeam();
     case 'team-toggle-active': collectTE(); TE.active = !TE.active; if (!TE.active) TE.available = false; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return toast(TE.active ? 'Equipe será reativada ao salvar.' : 'Equipe será desativada ao salvar: sai da agenda e do assistente.');
     case 'team-delete': {
@@ -242,7 +243,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'dropoutTeam') { dropoutTeam = e.target.value; render(); return; }
   const t = e.target;
-  const map = { bkStatus: () => { S.bk.status = t.value; S.bk.kpi = ''; }, bkTeam: () => { S.bk.team = t.value; }, atStatus: () => { S.at.status = t.value; }, atTeam: () => { S.at.team = t.value; }, pkFreq: () => { S.pk.freq = t.value; }, payMonth: () => { S.pay.month = t.value; S.pay.auto = false; }, finMonth: () => { S.fin.month = t.value; }, simGender: () => { S.fd.simGender = t.value; } };
+  const map = { bkStatus: () => { S.bk.status = t.value; S.bk.kpi = ''; }, bkTeam: () => { S.bk.team = t.value; }, bkPos: () => { S.bk.position = t.value; }, atStatus: () => { S.at.status = t.value; }, atTeam: () => { S.at.team = t.value; }, pkFreq: () => { S.pk.freq = t.value; }, payMonth: () => { S.pay.month = t.value; S.pay.auto = false; }, finMonth: () => { S.fin.month = t.value; }, simGender: () => { S.fd.simGender = t.value; } };
   if (map[t.id]) { map[t.id](); return render(); }
   if (t.dataset.bkSel) { t.checked ? S.bk.sel.add(t.dataset.bkSel) : S.bk.sel.delete(t.dataset.bkSel); return bookingsTableRefresh(); }
   if ('bkAll' in t.dataset) { bookingsFiltered().forEach(b => t.checked ? S.bk.sel.add(b.id) : S.bk.sel.delete(b.id)); return bookingsTableRefresh(); }

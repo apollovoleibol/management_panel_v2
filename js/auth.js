@@ -22,6 +22,9 @@ async function apolloLoadAccess() {
   const { data: userData, error: userError } = await client.auth.getUser();
   if (userError) throw userError;
   if (!userData.user) return null;
+  // Matrículas pagas com o e-mail desta conta viram vínculo com o atleta (migração 058), inclusive a de um irmão
+  // matriculado depois. Idempotente e silenciosa: sem matrícula, nada muda.
+  await client.rpc('v2_claim_pending_access').catch(() => null);
   const { data: access, error: accessError } = await client.rpc('v2_my_access');
   if (accessError) throw accessError;
   APOLLO_AUTH.user = userData.user;

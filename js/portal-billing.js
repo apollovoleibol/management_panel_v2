@@ -1,7 +1,7 @@
 /* Server-authorized family billing. Provider confirmation is the only payment receipt. */
 'use strict';
 window.PortalBilling = (() => {
-  const state = { subscriptions: [], payments: [], invoices: [], error: '', busy: false, loading: false, choice: null, delinquency: [], automaticConsent: null };
+  const state = { loaded: false, subscriptions: [], payments: [], invoices: [], error: '', busy: false, loading: false, choice: null, delinquency: [], automaticConsent: null };
   const esc = value => portalEsc(value);
   const paid = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
   const canceled = new Set(['CANCELED', 'CANCELLED', 'DELETED', 'REFUNDED', 'REFUND_REQUESTED', 'REFUND_IN_PROGRESS', 'CHARGEBACK_REQUESTED', 'CHARGEBACK_DISPUTE', 'AWAITING_CHARGEBACK_REVERSAL']);
@@ -296,7 +296,7 @@ window.PortalBilling = (() => {
     } catch {
       state.payments = []; state.subscriptions = []; state.invoices = [];
       state.error = 'Não foi possível carregar as cobranças. Tente atualizar em instantes.';
-    } finally { state.loading = false; }
+    } finally { state.loading = false; state.loaded = true; }
     try {const {data,error}=await financeDbClient().rpc('billing_delinquency_state');state.delinquency=!error && Array.isArray(data)?data:[];}catch{state.delinquency=[];}
     try { await window.PortalPackages?.load(); } catch { /* Pacotes são opcionais: a mensalidade segue funcionando. */ }
     notify();
@@ -354,7 +354,7 @@ window.PortalBilling = (() => {
     const choice=state.subscriptions.find(s=>s.athlete_id===athlete.id && s.status==='awaiting_choice');
     // Sem cobrança ainda e com a forma por escolher: o próprio destaque convida a escolher
     const hero=!focus && choice
-      ? `<section class="pb-hero is-open"><div class="pb-hero-top"><span>Primeira mensalidade</span><span class="pb-chip is-warn">Escolha a forma</span></div><div class="pb-hero-amount" data-count="${Number(choice.base_cents ?? choice.value_cents)}">${portalMoney(choice.base_cents ?? choice.value_cents)}</div><p class="pb-hero-sub">Todo dia ${esc(choice.due_day)} · escolha como prefere pagar para liberar a cobrança.</p><button class="btn primary pb-cta" data-billing-choose="${esc(choice.id)}">Escolher forma de pagamento</button><p class="pbd-foot">Com cartão ou Pix Automático, você não precisa entrar aqui todo mês.</p></section>`
+      ? (() => { const nb = choice.not_before && choice.not_before > todayKey() ? choice.not_before : '', firstDue = nb ? `${nb.slice(0, 7)}-${String(choice.due_day).padStart(2, '0')}` : ''; return `<section class="pb-hero is-open"><div class="pb-hero-top"><span>${nb ? 'Próximas mensalidades' : 'Primeira mensalidade'}</span><span class="pb-chip is-warn">Escolha a forma</span></div><div class="pb-hero-amount" data-count="${Number(choice.base_cents ?? choice.value_cents)}">${portalMoney(choice.base_cents ?? choice.value_cents)}</div><p class="pb-hero-sub">${nb ? `Sua primeira mensalidade já foi paga na matrícula. A próxima vence em ${portalDate(firstDue)} (todo dia ${esc(choice.due_day)}). Escolha como prefere pagar.` : `Todo dia ${esc(choice.due_day)} · escolha como prefere pagar para liberar a cobrança.`}</p><button class="btn primary pb-cta" data-billing-choose="${esc(choice.id)}">Escolher forma de pagamento</button><p class="pbd-foot">${nb ? 'Com cartão, você não precisa entrar aqui todo mês. O Pix Automático fica disponível a partir do mês seguinte à matrícula.' : 'Com cartão ou Pix Automático, você não precisa entrar aqui todo mês.'}</p></section>`; })()
       : focus
       ? `<div class="pb-paylist">${focusList.map((row,i)=>bigCard(row,manualQueue.indexOf(row),manualQueue.length,i)).join('')}</div>`
       : '';
@@ -371,6 +371,14 @@ window.PortalBilling = (() => {
       ${state.error ? '' : (window.PortalPackages?.render(athlete, { base: state.subscriptions.find(s => s.athlete_id === athlete.id && ['active', 'pending', 'awaiting_choice'].includes(s.status) && s.base_cents > 0)?.base_cents }) || '')}
       ${historyBlock(rest)}
     </section>`;
+  }
+  // Resumo para a Início: quantas mensalidades vencidas, quanto, e a próxima a vencer.
+  function attention(athlete) {
+    const rows=state.payments.filter(p=>p.athlete_id===athlete.id && payable.has(up(p)) && up(p)!=='DELETED');
+    const overdue=rows.filter(isOverdue);
+    const next=rows.filter(p=>!isOverdue(p)).sort((a,b)=>String(a.due_date||'').localeCompare(String(b.due_date||'')))[0];
+    return { ready: state.loaded && !state.loading && !state.error, error: !!state.error, overdueCount: overdue.length,
+      overdueCents: overdue.reduce((n,p)=>n+Number(total(p)||0),0), nextDue: next?.due_date || '', nextCents: next ? Number(total(next)||0) : 0 };
   }
   function notify() {
     // O aviso de atraso aparece no topo da aba Mensalidades; nada abre sobre a tela.
@@ -535,5 +543,5 @@ window.PortalBilling = (() => {
   document.addEventListener('close', event => { if (event.target.id === 'billingDialog') { state.choice = null; portalRender(); } }, true);
   // Para a tela de pacotes: cobranças do atleta (só leitura) e a data de hoje em Brasília
   const paymentsOf = athleteId => state.payments.filter(p => p.athlete_id === athleteId && up(p) !== 'DELETED').map(p => ({ status: up(p), due_date: p.due_date, reference_month: p.reference_month }));
-  return { load, render, safeUrl, notify, ui: { openSheet, dialogHead, loading, message, safeUrl, monthName, shortMonth, payments: paymentsOf, today: todayKey } };
+  return { load, render, attention, safeUrl, notify, ui: { openSheet, dialogHead, loading, message, safeUrl, monthName, shortMonth, payments: paymentsOf, today: todayKey } };
 })();

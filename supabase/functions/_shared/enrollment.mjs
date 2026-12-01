@@ -1,0 +1,233 @@
+// Matrícula v2: opções de início, conclusão e primeira cobrança (proporcional).
+// Toda a regra fica aqui; a função `enroll` só fornece o banco (`store`), o Asaas e a origem permitida.
+// Quem chama é o chatbot (sem login): o agendamento aprovado + o WhatsApp dele são a identificação,
+// com limite de tentativas. O preço nunca vem do navegador.
+import { UserError, assertPayer, assertValueWithinLimits } from './billing-guard.mjs';
+import { startOptions, quoteEnrollment, explainProration } from './enrollment-proration.mjs';
+
+export const CONTRACT_VERSION = 'contrato-2027-v1';
+export const APPROVED = new Set(['IN_REGISTRATION', 'APPROVED']);
+const MAX_FAILURES = 5;            // por agendamento, em 30 minutos
+const MAX_FAILURES_IP = 30;
+const MIN_CHARGE_CENTS = 500;      // mínimo de uma cobrança no Asaas
+
+const digits = v => String(v ?? '').replace(/\D/g, '');
+const txt = (v, max = 300) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max); return s || null; };
+const maskEmail = e => (e ? String(e).replace(/^(.).*(@.*)$/, '$1•••$2') : null);
+const uuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+const phone11 = v => { let d = digits(v); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); return d.length === 11 ? d : d.length === 10 ? d.slice(0, 2) + '9' + d.slice(2) : ''; };
+
+export function cpfOk(value) {
+  const d = digits(value);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const check = n => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return check(9) === Number(d[9]) && check(10) === Number(d[10]);
+}
+const emailOk = v => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(v || ''));
+export const isMinor = (birth, today) => {
+  const [y, m, d] = String(birth).split('-').map(Number);
+  const limit = Number(today.slice(0, 4)) - 18, md = today.slice(5, 10);
+  return y > limit || (y === limit && `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` > md);
+};
+
+// Valida o formulário e devolve a ficha para a tabela athletes, sem aceitar nada fora da lista.
+export function buildAthleteRow(input, today) {
+  const a = input.athlete || {}, p = a.parent || {}, addr = a.address || {}, q = a.anamnesis || {};
+  const errors = [];
+  const need = (value, label) => { if (!txt(value)) errors.push(`Preencha: ${label}`); };
+  need(a.full_name, 'nome do atleta'); need(a.birth_date, 'data de nascimento'); need(a.emergency_contact, 'contato de emergência');
+  need(addr.rua, 'rua'); need(addr.numero, 'número'); need(addr.cep, 'CEP');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.birth_date || '')) || Number.isNaN(Date.parse(a.birth_date))) errors.push('Data de nascimento inválida');
+  const minor = /^\d{4}-\d{2}-\d{2}$/.test(String(a.birth_date || '')) && isMinor(a.birth_date, today);
+  if (txt(a.full_name) && txt(a.full_name).split(' ').length < 2) errors.push('Informe o nome completo do atleta');
+  if (minor) {
+    need(p.name, 'nome do responsável'); need(p.phone, 'WhatsApp do responsável');
+    if (!cpfOk(p.cpf)) errors.push('CPF do responsável inválido');
+    if (txt(a.cpf) && !cpfOk(a.cpf)) errors.push('CPF do atleta inválido');
+    if (txt(a.cpf) && digits(a.cpf) === digits(p.cpf)) errors.push('O CPF do atleta e o do responsável não podem ser iguais');
+    if (!phone11(p.phone)) errors.push('WhatsApp do responsável inválido: use DDD + número');
+  } else {
+    if (!cpfOk(a.cpf)) errors.push('CPF do atleta inválido');
+    if (!phone11(a.phone)) errors.push('WhatsApp do atleta inválido: use DDD + número');
+    need(a.rg, 'RG');
+  }
+  for (const [k, v] of Object.entries({ q1: q.q1, q2: q.q2, q3: q.q3 })) if (v === undefined || v === null || v === '') errors.push(`Responda a pergunta de saúde ${k.slice(1)}`);
+  if (errors.length) throw new UserError(errors.join('\n'));
+  const address = [`${txt(addr.rua)}, ${txt(addr.numero)}`, txt(addr.complemento), `CEP ${txt(addr.cep)}`].filter(Boolean).join(' - ');
+  const row = {
+    full_name: txt(a.full_name), cpf: digits(a.cpf) || null, rg: txt(a.rg), birth_date: a.birth_date, email: txt(a.email), address,
+    phone: phone11(a.phone) || null, emergency_contact: txt(a.emergency_contact),
+    parent_name: minor ? txt(p.name) : null, parent_cpf: minor ? digits(p.cpf) : null, parent_rg: minor ? txt(p.rg) : null,
+    parent_phone: minor ? phone11(p.phone) : null, parent_email: minor ? txt(p.email) : null,
+    training_days: txt(input.trainingDays), height: txt(a.height), weight: txt(a.weight), terms_accepted: true,
+    raw_form_data: { source: 'chatbot-v2', respondent: minor ? 'guardian' : 'self' }
+  };
+  const keys = ['restrictions', 'pain', 'fainting', 'posture', 'lesion', 'surgery', 'deficiency', 'other_activities', 'eating_habits', 'meals_per_day',
+    'personal_history', 'continuous_illness', 'diagnostics', 'family_history', 'medications', 'observations'];
+  const map = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q9_1', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15'];
+  keys.forEach((k, i) => { row[`anamnesis_${k}`] = txt(q[map[i]], 1000); });
+  return { row, minor };
+}
+
+// Planos da equipe vêm como texto: "2x por semana - R$ 189,90 - sem taxa de matrícula".
+export function parsePlans(labels) {
+  const out = [];
+  for (const label of labels || []) {
+    const m = /(\d)\s*x\s*por\s*semana\D+?R\$\s*([\d.]+,\d{2})/i.exec(String(label));
+    if (m) out.push({ days: Number(m[1]), cents: Math.round(Number(m[2].replace(/\./g, '').replace(',', '.')) * 100), label: String(label) });
+  }
+  return out.filter(p => p.days >= 1 && p.cents > 0);
+}
+const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const gridOf = team => (Array.isArray(team.training_schedule) ? team.training_schedule : Object.entries(team.training_schedule || {}).map(([day, t]) => ({ day: Number(day), ...t })));
+const teamDays = team => [...new Set(gridOf(team).map(s => Number(s.day)))].sort();
+
+// ---- Identificação e limites -------------------------------------------------------
+async function identify({ store, input, ip }) {
+  if (!uuid(input.tryoutId)) throw new UserError('Não encontramos o seu agendamento. Volte ao chat e tente de novo.');
+  const failed = await store.failures({ tryoutId: input.tryoutId, ip });
+  if (failed.byTryout >= MAX_FAILURES || (ip && failed.byIp >= MAX_FAILURES_IP))
+    throw new UserError('Muitas tentativas sem sucesso. Aguarde 30 minutos ou fale com a secretaria da Apollo.');
+  const t = await store.tryout(input.tryoutId);
+  const given = phone11(input.whatsapp);
+  const ok = t && given && [t.whatsapp_phone, t.guardian_phone].some(n => phone11(n) === given);
+  await store.recordAttempt({ tryoutId: input.tryoutId, ip, ok: !!ok });
+  if (!ok) throw new UserError('Não encontramos o seu agendamento. Confira o WhatsApp usado no chat.');
+  return t;
+}
+
+async function plan({ store, tryout, today, input }) {
+  if (!APPROVED.has(String(tryout.status || '').toUpperCase())) throw new UserError('Sua matrícula ainda não foi liberada pelo técnico da equipe. Assim que for aprovada, você continua por aqui.');
+  if (tryout.athlete_id) throw new UserError('Este agendamento já tem uma matrícula. Entre na área do atleta com o seu Google.');
+  const team = await store.team(tryout.team_id);
+  if (!team) throw new UserError('Não conseguimos identificar a equipe. Fale com a secretaria da Apollo.');
+  const plans = parsePlans(team.plans);
+  if (!plans.length) throw new UserError('Os planos desta equipe ainda não foram cadastrados. Fale com a secretaria da Apollo.');
+  const days = teamDays(team);
+  const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
+  const base = { team, plans, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
+  if (!chosen) return { ...base, needs: 'plan' };
+  // Plano com menos treinos que os dias da equipe: a família escolhe em quais dias vai treinar.
+  let weekdays = days;
+  if (chosen.days < days.length) {
+    const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
+    if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
+    weekdays = picked.sort();
+  }
+  const schedule = gridOf(team).filter(s => weekdays.includes(Number(s.day)));
+  const to = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
+  const cancelled = await store.cancellations(team.id, today, to);
+  const opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, fromDate: today });
+  if (!opts.length) throw new UserError('A equipe não tem treinos marcados nas próximas semanas. Fale com a secretaria da Apollo.');
+  return { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
+}
+
+const hm = v => String(v || '').slice(0, 5);
+function sessionAt(p, date) {
+  const wd = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return p.schedule.find(s => Number(s.day) === wd) || {};
+}
+
+const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
+async function resume({ store, asaas, tryout, existing }) {
+  const team = await store.team(tryout.team_id);
+  const payment = await asaas(`/payments/${encodeURIComponent(existing.asaas_payment_id)}`);
+  const paid = existing.status === 'paid' || PAID.has(String(payment?.status));
+  const method = payment?.billingType === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
+  const pix = !paid && method === 'PIX' ? await asaas(`/payments/${encodeURIComponent(existing.asaas_payment_id)}/pixQrCode`).catch(() => null) : null;
+  const days = new Set((existing.form?.weekdays || []).map(Number));
+  const schedule = gridOf(team).filter(s => !days.size || days.has(Number(s.day)));
+  const session = sessionAt({ schedule }, existing.start_date);
+  const plan = parsePlans(team.plans).find(p => p.days === Number(existing.form?.planDays));
+  return {
+    resumed: true, paid, enrollmentId: existing.id, athleteId: existing.athlete_id, athleteName: existing.athlete_name || null, googleEmail: maskEmail(existing.google_email),
+    welcome: { startDate: existing.start_date, start: hm(session.start), end: hm(session.end), nucleus: team.location?.name || null, address: team.location?.address || null,
+      coach: team.coach_name || null, planName: `${team.name}${plan ? ` - ${plan.days}x por semana` : ''}`, monthlyCents: plan?.cents ?? null,
+      firstPaymentCents: existing.first_cents, explanation: existing.quote ? explainProration(existing.quote) : [] },
+    payment: { method, status: payment?.status || null, invoiceUrl: payment?.invoiceUrl || null, pix: pix ? { payload: pix.payload, encodedImage: pix.encodedImage, expirationDate: pix.expirationDate } : null }
+  };
+}
+
+export async function handleEnrollment(ctx) {
+  const { store, asaas, input, today, ip = null } = ctx;
+  const tryout = await identify({ store, input, ip });
+  // Já existe matrícula com cobrança (pagou ou fechou o chat antes de pagar): devolve a mesma cobrança e as boas-vindas.
+  const existing = await store.openEnrollment(tryout.id);
+  if (existing?.asaas_payment_id) return resume({ store, asaas, tryout, existing });
+  if (existing) {
+    // Matrícula sem cobrança: ou outra chamada ainda está em andamento, ou a função caiu no meio. Passados 2 minutos, desfaz e recomeça.
+    const age = (ctx.nowMs ?? Date.now()) - Date.parse(existing.created_at || 0);
+    if (!(age > 120000)) throw new UserError('Sua matrícula está sendo processada. Aguarde um instante e tente de novo.');
+    await store.rollback(existing.id);
+    tryout.athlete_id = null; tryout.status = 'IN_REGISTRATION';
+  }
+
+  if (input.action === 'options') {
+    const p = await plan({ store, tryout, today, input });
+    const head = { team: { name: p.team.name, location: p.team.location?.name || null, address: p.team.location?.address || null, coach: p.team.coach_name || null },
+      contractVersion: CONTRACT_VERSION, plans: p.plans.map(x => ({ days: x.days, monthlyCents: x.cents, label: `${x.days}x por semana` })), weekdays: p.weekdays, needs: p.needs };
+    if (p.needs) return { ...head, options: [] };
+    return { ...head, planDays: p.chosen.days, monthlyCents: p.chosen.cents,
+      options: p.opts.map(o => ({ startDate: o.startDate, start: hm(sessionAt(p, o.startDate).start), end: hm(sessionAt(p, o.startDate).end), cents: o.cents,
+        full: o.full, soonest: o.soonest, available: o.cents >= MIN_CHARGE_CENTS, explanation: explainProration(o) })) };
+  }
+
+  if (input.action !== 'finish') throw new UserError('Solicitação inválida.');
+
+  const pl = await plan({ store, tryout, today, input });
+  if (pl.needs === 'plan') throw new UserError('Escolha o plano (quantas vezes por semana).');
+  if (pl.needs === 'weekdays') throw new UserError(`Escolha ${pl.chosen.days === 1 ? 'o dia' : 'os dias'} de treino.`);
+  const { team, cancelled, opts } = pl, monthly = pl.chosen.cents;
+
+  const chosen = opts.find(o => o.startDate === input.startDate);
+  if (!chosen) throw new UserError('Escolha uma das datas de início oferecidas.');
+  const quote = quoteEnrollment({ monthlyCents: monthly, schedule: pl.schedule, cancelled, startDate: chosen.startDate });
+  if (quote.cents < MIN_CHARGE_CENTS) throw new UserError('O valor desta data é menor que o mínimo de R$ 5,00 do pagamento. Escolha outra data de início.');
+  if (input.acceptedCents !== undefined && Number(input.acceptedCents) !== quote.cents) throw new UserError('O valor mudou. Confira o novo valor e confirme de novo.');
+  assertValueWithinLimits({ valueCents: quote.cents, baseCents: monthly });
+
+  const { row, minor } = buildAthleteRow(input, today);
+  const method = input.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
+  const email = String(input.googleEmail || '').trim().toLowerCase();
+  if (!emailOk(email)) throw new UserError('Informe o e-mail da conta Google que vai usar para entrar na área do atleta.');
+  if (!cpfOk(input.payerCpf)) throw new UserError('CPF de quem paga inválido.');
+  assertPayer({ payerDoc: input.payerCpf, athlete: { cpf: row.cpf, parent_cpf: row.parent_cpf } });
+  const contract = input.contract || {};
+  if (contract.version !== CONTRACT_VERSION || !/^[0-9a-f]{64}$/.test(String(contract.hash || ''))) throw new UserError('Leia e aceite o contrato 2027 para continuar.');
+  const consents = { contract: input.consents?.contract === true, health: input.consents?.health === true, image: input.consents?.image === true };
+  if (!consents.contract || !consents.health) throw new UserError('É preciso aceitar o contrato e a declaração de saúde para continuar.');
+
+  const { enrollmentId, athleteId } = await store.commit(
+    { ...row, team_id: team.id, joined_at: chosen.startDate, training_days: pl.weekdays.map(d => d.name).join(', ') },
+    { tryout_id: tryout.id, respondent: minor ? 'guardian' : 'self', google_email: email, payer_cpf: digits(input.payerCpf), start_date: chosen.startDate,
+      quote, first_cents: quote.cents, form: { method, planDays: pl.chosen.days, weekdays: pl.weekdays.map(d => d.day), consents },
+      contract_version: CONTRACT_VERSION, contract_hash: contract.hash, accepted_meta: { ip, userAgent: String(input.userAgent || '').slice(0, 200) } });
+
+  let payment;
+  try {
+    const payer = { name: minor ? row.parent_name : row.full_name, doc: digits(input.payerCpf), email, phone: minor ? row.parent_phone : row.phone };
+    const customer = await store.customer(payer);
+    const due = ctx.dueDate || today;
+    payment = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: quote.cents / 100, dueDate: due,
+      description: `Primeira mensalidade Apollo (${quote.remaining} de ${quote.held} treinos de ${quote.month})`.slice(0, 200),
+      externalReference: enrollmentId, fine: { value: 0 }, interest: { value: 0 } });
+    await store.attachPayment(enrollmentId, payment.id);
+  } catch (error) {
+    await store.rollback(enrollmentId).catch(() => {});
+    throw error;
+  }
+  const pix = method === 'PIX' ? await asaas(`/payments/${encodeURIComponent(payment.id)}/pixQrCode`).catch(() => null) : null;
+  // Mensalidades seguintes: a família escolhe a forma na área do atleta (mesmo fluxo das demais famílias). Falha aqui não desfaz a matrícula.
+  try { await store.subscription({ athleteId, payerDoc: digits(input.payerCpf), baseCents: monthly, planDays: pl.chosen.days, startDate: chosen.startDate, teamName: team.name }); }
+  catch (error) { await store.audit({ action: 'enroll_subscription_failed', athleteId, detail: { message: String(error?.message || error).slice(0, 200) } }); }
+  await store.audit({ action: 'enroll', athleteId, valueCents: quote.cents, detail: { startDate: chosen.startDate, method, remaining: quote.remaining, held: quote.held } });
+
+  const session = sessionAt(pl, chosen.startDate);
+  const result = {
+    enrollmentId, athleteId, athleteName: row.full_name, minor, googleEmail: email,
+    welcome: { startDate: chosen.startDate, start: hm(session.start), end: hm(session.end), nucleus: team.location?.name || null, address: team.location?.address || null,
+      coach: team.coach_name || null, planName: `${team.name} - ${pl.chosen.days}x por semana`, monthlyCents: monthly, firstPaymentCents: quote.cents, explanation: explainProration(quote) },
+    payment: { method, invoiceUrl: payment.invoiceUrl || null, pix: pix ? { payload: pix.payload, encodedImage: pix.encodedImage, expirationDate: pix.expirationDate } : null }
+  };
+  return result;
+}

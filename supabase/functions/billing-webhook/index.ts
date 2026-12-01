@@ -119,7 +119,9 @@ Deno.serve(async request => {
       let sub = null;
       // Pix de pacote não tem assinatura e não é o primeiro pagamento do Pix Automático: não consulta aquela API
       const {data:ownPackage}=await admin.from('billing_packages').select('id').eq('env',ENV).eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
-      const initial=!ownPackage && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
+      // Primeira mensalidade da matrícula: avulsa, sem assinatura. Não consulta o Pix Automático e já nasce ligada ao atleta.
+      const {data:ownEnrollment}=await admin.from('enrollments').select('id,athlete_id').eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
+      const initial=!ownPackage && !ownEnrollment && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
       // Cobrança pode chegar antes de SUBSCRIPTION_CREATED. O checkout identifica
@@ -130,7 +132,7 @@ Deno.serve(async request => {
       }
       await mergePayment(admin, {
         env: ENV, asaas_payment_id: p.id, asaas_subscription_id: p.subscription || null,
-        subscription_id: sub?.id || null, athlete_id: sub?.athlete_id || null,
+        subscription_id: sub?.id || null, athlete_id: sub?.athlete_id || ownEnrollment?.athlete_id || null,
         value_cents: p.value == null ? null : cents(p.value), net_cents: p.netValue == null ? null : cents(p.netValue),
         billing_type: p.billingType || null, status: evt.event === 'PAYMENT_DELETED' || p.status === 'DELETED' ? 'DELETED' : p.status || null,
         due_date: p.dueDate || null, paid_at: p.clientPaymentDate || p.paymentDate || null,

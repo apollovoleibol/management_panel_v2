@@ -173,7 +173,13 @@ async function liveLoadPanel(forceHeavy = true) {
     trainingChanges.forEach(c => changesByTeam.set(c.team_id, [...(changesByTeam.get(c.team_id) || []), { id: c.id, date: c.training_date,
       kind: c.kind, start: String(c.start_time).slice(0, 5), end: String(c.end_time).slice(0, 5), makeupFor: c.makeup_for || null }]));
     TRAINING_SUBS = new Map(trainingSubs.map(x => [`${x.team_id}|${x.training_date}`, x.substitute_id]));
+    // Classificação e posições abertas (migração 060). Se ainda não foi aplicada, a tela segue sem esses dados.
+    const [competitiveRows, openRows] = await Promise.all([
+      liveAll('teams', 'id,competitive').catch(() => []), liveAll('team_open_positions', 'team_id,position', 'team_id,position').catch(() => [])]);
+    const competitiveOf = new Map(competitiveRows.map(r => [r.id, r.competitive === true]));
+    const positionOfTryout = new Map((await liveAll('tryouts', 'id,position').catch(() => [])).map(r => [r.id, r.position || '']));
     TEAMS = teams.map(t => ({
+      competitive: competitiveOf.get(t.id) === true, openPositions: openRows.filter(r => r.team_id === t.id).map(r => r.position),
       id: t.id, name: t.name, category: t.category || '', desc: t.description || '',
       ageMin: t.age_min ?? '', ageMax: t.age_max ?? null, gender: t.gender || 'Misto',
       n: t.location_id || locations.find(n => n.name === t.gym_location)?.id || null,
@@ -213,7 +219,7 @@ async function liveLoadPanel(forceHeavy = true) {
         || TEAMS.find(t => String(b.target_team || '').startsWith(`${t.name} - `))?.id || null,
       date: b.scheduled_at ? b.scheduled_at.slice(0, 16) : '', status: statuses[String(b.status || '').toUpperCase()] || 'Pendente',
       reag: b.reschedule_count || 0, archived: !!b.archived_at, createdAt: (b.created_at || '').slice(0, 10),
-      approvedAt: b.approved_at || '', athleteId: b.athlete_id || null, bookingConsent: b.booking_consent || null
+      approvedAt: b.approved_at || '', athleteId: b.athlete_id || null, bookingConsent: b.booking_consent || null, position: positionOfTryout.get(b.id) || ''
     })).filter(b => b.teamId && b.date);
     const attendanceByLog = new Map();
     attendance.forEach(a => { if (!attendanceByLog.has(a.log_id)) attendanceByLog.set(a.log_id, {});

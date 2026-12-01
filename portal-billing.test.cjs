@@ -250,3 +250,29 @@ test('future competence cannot be paid on its own and current month says pay',as
  await f.click('data-billing-pay','future');assert.deepEqual(f.requests,[]);                       // nem pelo clique direto
  await f.click('data-billing-confirm','future','PIX');assert.deepEqual(f.requests,[]);
 });
+
+test('resumo da Início: não afirma "em dia" antes da primeira carga e soma atrasos e próximo vencimento', async () => {
+  const f = portalFixture({ payments: [
+    { id: 'o1', athlete_id: 'a', status: 'OVERDUE', value_cents: 10000, due_date: '2020-01-10' },
+    { id: 'o2', athlete_id: 'a', status: 'OVERDUE', value_cents: 5000, due_date: '2020-02-10' },
+    { id: 'n', athlete_id: 'a', status: 'PENDING', value_cents: 8000, due_date: '2999-01-10' },
+    { id: 'x', athlete_id: 'b', status: 'OVERDUE', value_cents: 99900, due_date: '2020-01-10' }] });
+  const athlete = f.context.PORTAL.athletes[0];
+  assert.equal(f.api.attention(athlete).ready, false);
+  await f.api.load();
+  const a = f.api.attention(athlete);
+  assert.equal(a.ready, true); assert.equal(a.overdueCount, 2); assert.equal(a.overdueCents, 15000);
+  assert.equal(a.nextDue, '2999-01-10'); assert.equal(a.nextCents, 8000);
+  f.failRpc(); await f.api.load();
+  assert.deepEqual([f.api.attention(athlete).ready, f.api.attention(athlete).error], [false, true]);
+});
+
+test('assinatura da matrícula: explica que a primeira mensalidade já foi paga e quando começa a próxima', async () => {
+  const future = '2999-03-01';
+  const f = portalFixture({ payments: [], subscriptions: [{ id: 's1', athlete_id: 'a', status: 'awaiting_choice', base_cents: 10000, value_cents: 10000, due_day: 10, not_before: future }] });
+  await f.api.load(); const html = f.render();
+  assert.match(html, /Próximas mensalidades/); assert.match(html, /já foi paga na matrícula/); assert.match(html, /2999-03-10|10\/03\/2999|2999/);
+  assert.match(html, /Pix Automático fica disponível a partir do mês seguinte/);
+  const g = portalFixture({ payments: [], subscriptions: [{ id: 's1', athlete_id: 'a', status: 'awaiting_choice', base_cents: 10000, value_cents: 10000, due_day: 10, not_before: '2020-03-01' }] });
+  await g.api.load(); assert.match(g.render(), /Primeira mensalidade/); assert.doesNotMatch(g.render(), /já foi paga na matrícula/);
+});

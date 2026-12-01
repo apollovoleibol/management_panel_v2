@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## v2.19.0 · Equipes competitivas e posições abertas; base da matrícula v2 — 2026-12-01
+
+- Quadro de turmas: administradores marcam a equipe como **competitiva** (adulto competitivo e categorias de base). A equipe competitiva só recebe agendamento do chatbot para uma **posição aberta** (levantador, oposto, líbero, central ou ponteiro); quem agenda é avaliado só para ela. O editor da equipe mostra a classificação e as posições abertas, e o cartão da equipe mostra "Competitiva · N posições abertas". Fechar uma posição só impede novos agendamentos.
+- Agendamentos: a lista mostra a posição de cada teste (ou "Sem posição" em equipe competitiva), tem filtro por posição e o formulário manual exige a posição quando a equipe é competitiva (marcando quais estão abertas ou fechadas).
+- Banco (migração 060, não aplicada): `teams.competitive` (só admin altera), `team_open_positions`, `tryouts.position` e uma regra que recusa o agendamento sem posição aberta, inclusive de clientes anônimos. O atendimento do Huddle registra manualmente.
+- Matrícula v2 sem Tecnofit (migrações 058 e 059, não aplicadas; função `enroll`; ver `docs/MATRICULA_V2_E_PWA.md`): ficha, contrato, primeira mensalidade proporcional aos treinos restantes, acesso à área do atleta após o pagamento e assinatura mensal que só começa no mês seguinte (`billing-due.mjs`).
+- Área do atleta: aviso "primeira mensalidade já foi paga na matrícula" e Pix Automático liberado a partir do mês seguinte.
+
+## v2.18.0 · Área do atleta como aplicativo (PWA) e Início com a cobrança real — 2026-12-01
+
+- Aplicativo instalável (`manifest.webmanifest`, `sw.js`, `offline.html`, `js/pwa.js`): convite de instalação dentro da Área do atleta (Android e iPhone), tela "sem conexão" e tratadores prontos para avisos. O service worker só guarda arquivos do próprio site; nada de API, token ou cobrança.
+- Início: o cartão de atenção agora lê as mensalidades reais (atraso, total, próxima a vencer), com estados de carregando e de erro. Antes lia só o histórico importado do Tecnofit.
+- Textos do Tecnofit removidos da Área do atleta ("Histórico anterior").
+- Ausência, competição e imagem usam folha de decisão e aviso na tela em vez dos diálogos nativos; os botões lembram o que já foi respondido.
+- Proposta de matrícula v2 sem Tecnofit e de notificações: `docs/MATRICULA_V2_E_PWA.md`. Teste novo: `pwa.test.cjs`.
+
 ## v2.17.0 · Contrato 2027 igual à cobrança praticada — 2026-12-01
 
 - Contrato (ainda não lançado, segue como `contrato-2027-v1`): pacotes de 3 a 11 meses a partir de fevereiro, sem passar de dezembro, só para quem está em dia, um por atleta, pagos de uma vez por Pix ou cartão. Desconto pela escala do Huddle (Pix 7% + 1,5 ponto por mês até 13%; cartão 5% + 1 ponto até 9%), em tabela no Anexo II.

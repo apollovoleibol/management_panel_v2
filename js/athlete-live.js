@@ -69,9 +69,9 @@ async function portalLoad() {
     portalRead('v2_portal_notices', 'id,athlete_id,kind,subject_date,value,created_at'),
     portalRead('v2_training_cancellations', 'team_id,training_date,reason').catch(() => portalRead('v2_training_cancellations', 'team_id,training_date')),
     financeDbClient().rpc('v2_my_invoices').then(({ data, error }) => {
-      PORTAL.historyError = error ? 'Histórico Tecnofit indisponível no momento.' : '';
+      PORTAL.historyError = error ? 'O histórico anterior não pôde ser carregado agora.' : '';
       return error ? [] : data || [];
-    }).catch(() => { PORTAL.historyError = 'Histórico Tecnofit indisponível no momento.'; return []; }),
+    }).catch(() => { PORTAL.historyError = 'O histórico anterior não pôde ser carregado agora.'; return []; }),
     portalRead('v2_training_changes', 'team_id,training_date,kind,start_time,end_time,makeup_for').catch(() => [])
   ]);
   PORTAL.athletes = athletes.filter(a => ids.includes(a.id) && a.is_active);
@@ -80,7 +80,8 @@ async function portalLoad() {
   if (!PORTAL.athletes.some(a => a.id === PORTAL.selected)) PORTAL.selected = PORTAL.athletes[0]?.id || null;
   portalRender();
   await window.PortalBilling.load();
-  if (PORTAL.tab === 'pay') portalRender();
+  portalRender();
+  window.ApolloPwa?.invite();
 }
 function portalClearSkeleton() {
   portal$('#main').setAttribute('aria-busy', 'false');
@@ -91,7 +92,9 @@ function portalError(message) {
   PORTAL.error = message;
   portalClearSkeleton();
   for (const selector of ['#hello', '#deps', '#tabs', '#topRight']) portal$(selector).textContent = '';
-  portal$('#main').textContent = `Não foi possível carregar a área do atleta: ${message}`;
+  const offline = !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(message);
+  portal$('#main').innerHTML = `<section class="panel panel-pad portal-attention is-warn" role="alert"><h2>${offline ? 'Sem conexão' : 'Não foi possível carregar'}</h2><p>${offline ? 'Confira a internet do celular e tente de novo.' : portalEsc(message)}</p><button class="btn primary" id="portalRetry">Tentar de novo</button></section>`;
+  portal$('#portalRetry').onclick = () => location.reload();
 }
 function portalRender() {
   portalClearSkeleton();
@@ -107,7 +110,7 @@ function portalRender() {
   }
   const team = portalTeam(athlete);
   const name = APOLLO_AUTH.user?.user_metadata?.full_name || APOLLO_AUTH.user?.email || '';
-  portal$('#hello').innerHTML = `<div class="eyebrow">${PORTAL.athletes.length > 1 ? 'Família Apollo' : 'Área do atleta'}</div><h1>Olá, ${portalEsc(name.split(' ')[0])}</h1><p>Informações reais do cadastro, dos treinos e dos relatórios importados.</p>`;
+  portal$('#hello').innerHTML = `<div class="eyebrow">${PORTAL.athletes.length > 1 ? 'Família Apollo' : 'Área do atleta'}</div><h1>Olá, ${portalEsc(name.split(' ')[0])}</h1><p>${portalEsc(athlete.full_name)}${team ? ` · ${portalEsc(team.name)}` : ''}</p>`;
   portal$('#topRight').innerHTML = `${apolloHasStaffAccess() ? '<a class="btn sm" href="index.html">Painel de Gestão</a>' : ''}<button class="icon-btn" id="portalLogout" title="Sair" aria-label="Sair">Sair</button>`;
   portal$('#portalLogout').onclick = apolloSignOut;
   portal$('#deps').innerHTML = PORTAL.athletes.length > 1 ? PORTAL.athletes.map(a =>
@@ -121,32 +124,75 @@ function portalRender() {
 function portalHome(athlete, team) {
   const next = portalSchedule(team, 21)[0], loc = portalLocation(team);
   const attendance = PORTAL.attendance.filter(x => x.athlete_id === athlete.id);
-  const pending = portalInvoices(athlete).filter(portalPendingInvoice).length;
   return `<div class="agrid"><div class="stack">
     <section class="hero"><div class="eyebrow">Próximo treino</div><h2>${portalEsc(team?.name || 'Equipe a definir')}</h2>
       <div class="when">${next ? `${portalDate(next.date)} · ${portalEsc(next.start)} às ${portalEsc(next.end)}` : 'Agenda ainda não cadastrada'}</div>
       ${next?.note ? `<div class="meta"><span>${portalEsc(next.note)}</span></div>` : ''}
       <div class="meta"><span>${portalEsc(loc?.venue || loc?.name || '')}</span><span>${portalEsc(loc?.address || '')}</span></div>
-      ${next ? `<button class="btn primary sm" data-absence="${next.date}">Avisar ausência</button>` : ''}</section>
-    <section class="panel panel-pad"><h2>O que precisa da sua atenção</h2>
-      <p>${pending ? `${pending} cobrança(s) vencida(s) no último relatório do Tecnofit.` : 'Nenhuma mensalidade vencida vinculada a este atleta.'}</p>
-      ${pending ? '<button class="btn sm" data-tab="pay">Ver mensalidades</button>' : ''}</section>
+      ${next ? portalAbsenceButton(athlete, next.date, true) : ''}</section>
+    ${portalAttention(athlete)}
   </div><div class="stack"><section class="panel panel-pad"><h2>Presença registrada</h2>
     <div class="mini-stats"><div><b>${attendance.filter(x => x.status === 'present').length}</b><small>presenças</small></div>
     <div><b>${attendance.filter(x => x.status === 'absent').length}</b><small>faltas</small></div>
     <div><b>${attendance.filter(x => x.status === 'excused').length}</b><small>justificadas</small></div></div></section>
     <section class="panel panel-pad"><h2>Próxima competição</h2>${portalCompetitions(athlete, true)}</section></div></div>`;
 }
+// Início: a situação das mensalidades vem das cobranças reais (Asaas) e, só como histórico, do que veio do Tecnofit.
+function portalAttention(athlete) {
+  const a = window.PortalBilling.attention(athlete);
+  const legacy = portalInvoices(athlete).filter(portalPendingInvoice).length;
+  const go = '<button class="btn sm primary" data-tab="pay">Ver mensalidades</button>';
+  let tone = 'ok', title = 'Tudo em dia', text = 'Nenhuma mensalidade vencida.', action = '';
+  if (!a.ready && !a.error) { title = 'Conferindo suas mensalidades…'; text = 'Só um instante.'; tone = 'wait'; }
+  else if (a.error) { title = 'Mensalidades indisponíveis'; text = 'Não conseguimos conferir agora. Abra a aba Mensalidades para tentar de novo.'; tone = 'warn'; action = '<button class="btn sm" data-tab="pay">Abrir mensalidades</button>'; }
+  else if (a.overdueCount) {
+    tone = 'bad'; title = a.overdueCount === 1 ? '1 mensalidade em atraso' : `${a.overdueCount} mensalidades em atraso`;
+    text = `Total em atraso: ${portalMoney(a.overdueCents)}. Pague para evitar novos encargos.`; action = go;
+  } else if (a.nextDue) {
+    title = 'Tudo em dia'; text = `Próxima mensalidade: ${portalMoney(a.nextCents)}, vence em ${portalDate(a.nextDue)}.`; action = '<button class="btn sm" data-tab="pay">Ver mensalidades</button>';
+  } else if (legacy) { tone = 'warn'; title = 'Cobrança anterior em aberto'; text = `${legacy} cobrança(s) do período anterior ao Huddle ainda constam em aberto. Fale com a secretaria.`; }
+  return `<section class="panel panel-pad portal-attention is-${tone}" aria-live="polite"><h2>${portalEsc(title)}</h2><p>${portalEsc(text)}</p>${action}</section>`;
+}
+function portalAbsenceNoticed(athlete, date) {
+  return PORTAL.notices.some(n => n.athlete_id === athlete.id && n.kind === 'absence' && n.subject_date === date);
+}
+function portalAbsenceButton(athlete, date, primary = false) {
+  return portalAbsenceNoticed(athlete, date)
+    ? '<span class="tag nodot st-ok">Ausência avisada ✓</span>'
+    : `<button class="btn sm${primary ? ' primary' : ''}" data-absence="${date}">Avisar ausência</button>`;
+}
+function portalEventReply(athlete, competitionId) {
+  const reply = PORTAL.notices.filter(n => n.athlete_id === athlete.id && n.kind === 'event_response' && n.value?.competitionId === competitionId)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  return reply ? !!reply.value.attending : null;
+}
+function portalToast(text, error = false) {
+  const el = portal$('#toast');
+  el.textContent = text; el.classList.toggle('err', error); el.classList.remove('hide');
+  clearTimeout(portalToast.t); portalToast.t = setTimeout(() => el.classList.add('hide'), 4200);
+}
+// Folha de decisão no lugar dos diálogos nativos do navegador: serve para pedir motivo, confirmar e avisar.
+function portalSheet({ title, body = '', field = '', yes = 'Confirmar', no = 'Cancelar', third = '' }) {
+  return new Promise(resolve => {
+    const dlg = portal$('#dlg2');
+    dlg.innerHTML = `<form method="dialog" class="portal-sheet"><h2 id="dlg2Title">${portalEsc(title)}</h2>${body ? `<p class="muted">${portalEsc(body)}</p>` : ''}
+      ${field ? `<div class="field"><label for="sheetField">${portalEsc(field)}</label><textarea class="input" id="sheetField" maxlength="200" rows="3"></textarea></div>` : ''}
+      <div class="portal-sheet-actions"><button class="btn primary" value="yes">${portalEsc(yes)}</button>${third ? `<button class="btn" value="third">${portalEsc(third)}</button>` : ''}<button class="btn ghost" value="no">${portalEsc(no)}</button></div></form>`;
+    const done = () => { dlg.removeEventListener('close', done); resolve({ result: dlg.returnValue, value: (dlg.querySelector('#sheetField')?.value || '').trim() }); };
+    dlg.addEventListener('close', done);
+    dlg.returnValue = 'no'; dlg.showModal();
+  });
+}
 function portalCompetitions(athlete, one = false) {
   const list = PORTAL.competitions.filter(x => x.team_id === athlete.team_id && x.scheduled_at >= new Date().toISOString())
     .sort((a,b) => a.scheduled_at.localeCompare(b.scheduled_at));
   return (one ? list.slice(0, 1) : list).map(c => `<div class="stat-line"><span><b>${portalEsc(c.name)}</b><br><small>${portalDate(c.scheduled_at)} · ${portalEsc(c.venue_name || '')}</small></span>
-    <button class="btn sm" data-event="${c.id}">Responder</button></div>`).join('') || '<p class="muted">Nenhuma competição agendada.</p>';
+    ${(reply => `<button class="btn sm${reply === null ? ' primary' : ''}" data-event="${c.id}">${reply === null ? 'Responder' : reply ? 'Vou participar ✓' : 'Não vou ✓'}</button>`)(portalEventReply(athlete, c.id))}</div>`).join('') || '<p class="muted">Nenhuma competição agendada.</p>';
 }
 function portalAgenda(athlete, team) {
   const loc = portalLocation(team);
   return `<section class="panel panel-pad"><h2>Treinos das próximas quatro semanas</h2><p class="muted small">${portalEsc(team?.name || '')} · ${portalEsc(loc?.address || '')}</p>
-    ${portalSchedule(team, 28, true).map(s => `<div class="stat-line"><span>${s.cancelled ? '<s>' : ''}${portalDate(s.date)} · ${portalEsc(s.start)}–${portalEsc(s.end)}${s.cancelled ? '</s>' : ''}${s.note ? `<small class="muted" style="display:block">${portalEsc(s.note)}</small>` : ''}</span>${s.cancelled ? '' : `<button class="btn sm" data-absence="${s.date}">Avisar ausência</button>`}</div>`).join('') || '<p class="muted">Horários não cadastrados.</p>'}</section>
+    ${portalSchedule(team, 28, true).map(s => `<div class="stat-line"><span>${s.cancelled ? '<s>' : ''}${portalDate(s.date)} · ${portalEsc(s.start)}–${portalEsc(s.end)}${s.cancelled ? '</s>' : ''}${s.note ? `<small class="muted" style="display:block">${portalEsc(s.note)}</small>` : ''}</span>${s.cancelled ? '' : portalAbsenceButton(athlete, s.date)}</div>`).join('') || '<p class="muted">Horários não cadastrados.</p>'}</section>
     <section class="panel panel-pad mt"><h2>Competições</h2>${portalCompetitions(athlete)}</section>`;
 }
 function portalEvolution(athlete) {
@@ -161,8 +207,8 @@ function portalPayments(athlete) {
 }
 function portalPaymentHistory(athlete) {
   const rows = portalInvoices(athlete);
-  if (!rows.length) return PORTAL.historyError ? `<section class="panel panel-pad billing-history"><h2>Histórico Tecnofit</h2><p>${portalEsc(PORTAL.historyError)}</p></section>` : '';
-  return `<section class="panel panel-pad billing-history"><h2>Histórico Tecnofit</h2><p class="muted small">Espelho das exportações manuais do Tecnofit. Registros históricos; pagamentos devem ser consultados nos canais oficiais da Apollo.</p>
+  if (!rows.length) return PORTAL.historyError ? `<section class="panel panel-pad billing-history"><h2>Histórico anterior</h2><p>${portalEsc(PORTAL.historyError)}</p></section>` : '';
+  return `<section class="panel panel-pad billing-history"><h2>Histórico anterior</h2><p class="muted small">Mensalidades de antes do Huddle. São só consulta: o que vale para pagar está na aba Mensalidades.</p>
     ${rows.map(invoice => { const r = invoice.data || {}; const open = invoice.reportType === 'open';
       return `<div class="stat-line"><span><b>${portalEsc(r.item || 'Mensalidade')}</b><br><small>${open ? `Vencimento: ${portalDate(r.due)}` : `Recebido em: ${portalDate(r.date)}`}</small></span>
         <b>${portalMoney(open ? r.open : r.gross)} · ${open ? 'Em aberto' : 'Recebido'}</b></div>`; }).join('')}</section>`;
@@ -197,19 +243,20 @@ document.addEventListener('click', async event => {
   try {
     if (target.dataset.absence) {
       // O motivo aparece para o técnico na chamada do Manager App (já marcada como justificada)
-      const reason = prompt(`Avisar ausência em ${portalDate(target.dataset.absence)}.\nMotivo (opcional):`, '');
-      if (reason === null) return;
-      await portalNotice('absence', target.dataset.absence, { reason: reason.trim().slice(0, 200) || 'Ausência avisada pela família' });
-      alert('Ausência avisada. O técnico verá a falta como justificada na chamada.');
+      const { result, value } = await portalSheet({ title: `Avisar ausência em ${portalDate(target.dataset.absence)}`,
+        body: 'O técnico verá a falta como justificada na chamada.', field: 'Motivo (opcional)', yes: 'Avisar ausência', no: 'Voltar' });
+      if (result !== 'yes') return;
+      await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) || 'Ausência avisada pela família' });
+      portalToast('Ausência avisada.');
     } else if (target.dataset.event) {
-      const going = confirm('Confirma a participação nesta competição?');
-      if (!going && !confirm('Deseja registrar que não participará?')) return;
-      await portalNotice('event_response', null, { competitionId: target.dataset.event, attending: going });
-      alert('Resposta registrada.');
+      const { result } = await portalSheet({ title: 'Você vai participar desta competição?', yes: 'Vou participar', third: 'Não vou', no: 'Voltar' });
+      if (result === 'no') return;
+      await portalNotice('event_response', null, { competitionId: target.dataset.event, attending: result === 'yes' });
+      portalToast('Resposta registrada.');
     } else if (target.dataset.consent) {
       await portalNotice('image_consent', null, { authorized: target.dataset.consent === 'yes' });
-      alert('Sua resposta foi registrada.');
+      portalToast('Sua resposta foi registrada.');
     }
-  } catch (error) { alert(`Não foi possível registrar: ${error.message}`); }
+  } catch (error) { portalToast(`Não foi possível registrar: ${error.message}`, true); }
 });
 portalLoad().catch(error => portalError(error.message));

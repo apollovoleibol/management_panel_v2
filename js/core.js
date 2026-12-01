@@ -379,7 +379,7 @@ let FEEDER = {
 const S = {
   page: 'overview', userId: 'u1', previewRole: '', theme: 'light',
   cal: { cursor: TODAY, nuclei: new Set(NUCLEI.map(n => n.id)), showTests: true, showComps: true },
-  bk: { q: '', status: '', team: '', archived: false, sort: { col: 'data', dir: 'asc' }, kpi: '', pending: '', sel: new Set(), limit: 50 },
+  bk: { q: '', status: '', team: '', position: '', archived: false, sort: { col: 'data', dir: 'asc' }, kpi: '', pending: '', sel: new Set(), limit: 50 },
   at: { q: '', status: 'ativo', team: '', n: '', pending: '', sort: { col: 'nome', dir: 'asc' }, limit: 50 },
   tm: { n: 'all', q: '' },
   pk: { n: 'all', q: '', freq: 'all' },

@@ -15,6 +15,7 @@ export function authorizationRequest(sub, customerId, today, contractId) {
   if (!Number.isInteger(sub.value_cents) || sub.value_cents < 500 || sub.value_cents > 2147483647
       || !Number.isInteger(sub.due_day) || sub.due_day < 1 || sub.due_day > 28)
     throw new Error('Valor ou vencimento da autorização inválido.');
+  if(sub.not_before && String(sub.not_before)>today)throw new UserError('O Pix Automático fica disponível a partir do mês seguinte à sua matrícula, porque a primeira mensalidade já foi paga. Até lá, pague por Pix ou cartão.');
   const date=new Date(`${today}T00:00:00Z`);
   if(Number.isNaN(date.getTime()) || date.toISOString().slice(0,10)!==today)throw new Error('Data inválida.');
   const start=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,sub.due_day));

@@ -235,6 +235,7 @@ function renderBookings() {
     <div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="bkQ" type="search" placeholder="Buscar por nome ou WhatsApp..." value="${esc(S.bk.q)}" aria-label="Buscar agendamento"></div>
       <select class="select" id="bkStatus" aria-label="Filtrar status"><option value="">Todos os status</option>${STATUS.map(s => `<option ${S.bk.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      ${BOOKINGS.some(b => b.position) ? `<select class="select" id="bkPos" aria-label="Filtrar posição avaliada"><option value="">Todas as posições</option>${POSITIONS.map(p => `<option ${S.bk.position === p ? 'selected' : ''}>${p}</option>`).join('')}</select>` : ''}
       <select class="select" id="bkTeam" aria-label="Filtrar equipe"><option value="">Todas as equipes</option>${teams.map(t => `<option value="${t.id}" ${S.bk.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <div class="seg" role="group" aria-label="Visão"><button class="${S.bk.archived === false ? 'on' : ''}" data-act="bk-arch" data-v="0">Ativos <span class="muted">${BOOKINGS.filter(b => !b.archived).length}</span></button><button class="${S.bk.archived === true ? 'on' : ''}" data-act="bk-arch" data-v="1">${icon('archive')} Arquivados <span class="muted">${BOOKINGS.filter(b => b.archived).length}</span></button><button class="${S.bk.archived === 'all' ? 'on' : ''}" data-act="bk-arch" data-v="all">Todos <span class="muted">${BOOKINGS.length}</span></button></div>
     </div>
@@ -267,7 +268,7 @@ function bookingsFiltered() {
   const pending = BOOKING_FILTERS[S.bk.pending];
   return BOOKINGS.filter(b => mine.includes(b.teamId) && (pending ? pending[1](b) : S.bk.kpi || S.bk.archived === 'all' ? true : (S.bk.archived ? b.archived : !b.archived))
     && (!q || [b.nome, b.nomeMenor, b.whatsapp, fmtPhone(b.whatsapp)].some(v => String(v || '').toLowerCase().includes(q)))
-    && (!S.bk.status || b.status === S.bk.status) && (!S.bk.team || b.teamId === S.bk.team)
+    && (!S.bk.status || b.status === S.bk.status) && (!S.bk.team || b.teamId === S.bk.team) && (!S.bk.position || b.position === S.bk.position)
     && (!S.bk.kpi || ((S.bk.kpi === 'reag' ? b.reag > 0 : b.status.toLowerCase() === S.bk.kpi) && inRange(parseLocal(b.date), monthRange(0)))));
 }
 const bookingsSelectable = () => canEdit('bookings') && S.bk.archived !== true;
@@ -283,7 +284,7 @@ function bookingsTable() {
   const sorted = [...list].sort((a, b) => key(a) < key(b) ? -m : key(a) > key(b) ? m : 0);
   const futAll = sorted.filter(b => parseLocal(b.date) >= TODAY), pastAll = sorted.filter(b => parseLocal(b.date) < TODAY);
   if (col === 'data') pastAll.reverse();
-  const shown = new Set(listPage(S.bk, JSON.stringify([S.bk.q, S.bk.status, S.bk.team, S.bk.archived, S.bk.kpi, S.bk.pending, S.bk.sort]), [...futAll, ...pastAll]));
+  const shown = new Set(listPage(S.bk, JSON.stringify([S.bk.q, S.bk.status, S.bk.team, S.bk.position, S.bk.archived, S.bk.kpi, S.bk.pending, S.bk.sort]), [...futAll, ...pastAll]));
   const fut = futAll.filter(b => shown.has(b)), past = pastAll.filter(b => shown.has(b));
   const in48 = b => { const d = parseLocal(b.date); return d > NOW && d - NOW <= 48 * 36e5; };
   const sel = bookingsSelectable();
@@ -294,7 +295,7 @@ function bookingsTable() {
       <td class="c-main"><div class="person"><span class="avatar ${minor ? 'kid' : ''}">${minor ? icon('child') : initials(displayName(b.nome))}</span><div><strong>${esc(bookingName(b))}</strong>${minor ? `<small>Resp.: ${esc(displayName(b.nome))}</small>${bookingGuardianMissing(b) ? '<small style="color:var(--warn)">Faltam dados do responsável</small>' : ''}` : `<small>${fmtPhone(b.whatsapp)}</small>`}</div></div></td>
       <td class="c-act"><button class="btn sq wa-ghost" data-act="booking-wa" data-id="${b.id}" title="Mensagem no WhatsApp" aria-label="Mensagem no WhatsApp para ${esc(bookingName(b))}">${icon('whatsapp')}</button></td>
       <td class="c-sub" data-label="Teste"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap;flex-wrap:wrap">${fmtDT(b.date)}${b.reag ? `<span class="reag" title="${b.reag} reagendamento(s)">${b.reag}</span>` : ''}${in48(b) ? '<span class="tag st-ok nodot">em 48h</span>' : ''}</div></td>
-      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${esc(t.name)}</strong><div class="hint">${esc(nucleusOf(t.n)?.venue || '')}</div></td>
+      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${esc(t.name)}</strong>${b.position ? `<div><span class="tag nodot st-ok" title="Posição para a qual a pessoa será avaliada">${esc(b.position)}</span></div>` : t.competitive ? `<div><span class="tag nodot st-warn" title="Equipe competitiva sem posição registrada">Sem posição</span></div>` : ''}<div class="hint">${esc(nucleusOf(t.n)?.venue || '')}</div></td>
       <td class="c-status">${stTag(b.status)}${b.archived && S.bk.archived === 'all' ? `<div class="hint">${icon('archive')} Arquivado</div>` : ''}</td></tr>`;
   };
   const th = (c, l) => `<th><button class="sort ${col === c ? 'on' : ''}" data-act="bk-sort" data-col="${c}" aria-label="Ordenar por ${l}">${l} ${icon('sort')}</button></th>`;
@@ -378,6 +379,8 @@ function bookingForm(id, preset = {}) {
     body.querySelector('#fbWppHint').textContent = minor ? 'Os avisos do agendamento vão para este número.' + (b && b.whatsapp && digits(b.whatsapp) !== digits($('#fbWpp').value) ? ' Agendado pelo número ' + fmtPhone(b.whatsapp) + '.' : '') : '';
     body.querySelector('#fbMenorBox').classList.toggle('hide', !minor);
     body.querySelector('#fbRelBox').classList.toggle('hide', !minor);
+    const comp = !!t?.competitive; body.querySelector('#fbPosBox').classList.toggle('hide', !comp);
+    if (comp) { const sel = body.querySelector('#fbPos'), keep = sel.value || b?.position || ''; sel.innerHTML = '<option value="">Selecione</option>' + POSITIONS.map(p => `<option value="${p}" ${keep === p ? 'selected' : ''}>${p}${(t.openPositions || []).includes(p) ? ' (aberta)' : ' (fechada)'}</option>`).join(''); }
     body.querySelector('#fbAudience').textContent = !t ? '' : minor ? 'Equipe de base/escolinha: o agendamento fica no nome do pai, mãe ou responsável legal, com o WhatsApp dele.' : 'Equipe adulta: informe apenas o atleta.';
     body.querySelector('#fbDate').value = st.date ? fmtDT(st.date) : '';
     body.querySelector('#fbCal').innerHTML = t ? miniCal({ id: 'fbMcal', month: st.month, selected: st.date.slice(0, 10), isEnabled: d => d >= TODAY && t.schedule.some(s => s.day === d.getDay()) && !t.blocked.includes(ymd(d)) && !t.cancelled?.includes(ymd(d)), cls: d => (t.blocked.includes(ymd(d)) || t.cancelled?.includes(ymd(d))) && t.schedule.some(s => s.day === d.getDay()) ? 'block' : t.schedule.some(s => s.day === d.getDay()) && d >= TODAY ? 'train' : '' }) + `<div class="hint" style="margin-top:6px">Dias em verde: treinos de ${esc(t.name)} (${t.schedule.map(schedText).join(', ')}). O horário é preenchido automaticamente.</div>` : '<div class="preview muted small">Selecione a equipe para ver os dias de treino disponíveis.</div>';
@@ -390,6 +393,7 @@ function bookingForm(id, preset = {}) {
     <div class="field"><label for="fbNome" id="fbNomeLbl">Nome do atleta *</label><input class="input" id="fbNome" required value="${esc(b ? b.nome : '')}"><span class="hint" id="fbNomeHint"></span></div>
     <div class="field"><label for="fbWpp" id="fbWppLbl">WhatsApp *</label><input class="input" id="fbWpp" inputmode="tel" placeholder="(XX) XXXXX-XXXX" value="${esc(b ? fmtPhone(bookingGuardianPhone(b) || b.whatsapp) : '')}"><span class="hint" id="fbWppHint"></span><span class="err hide" id="fbWppErr">Número inválido — informe DDD e número.</span></div>
     <div class="field" id="fbRelBox"><label for="fbGuardianRelationship">Relação com o atleta *</label><select class="select" id="fbGuardianRelationship"><option value="">Selecione</option><option value="PARENT" ${b?.bookingConsent?.guardianRelationship === 'PARENT' ? 'selected' : ''}>Pai ou mãe</option><option value="LEGAL_GUARDIAN" ${b?.bookingConsent?.guardianRelationship === 'LEGAL_GUARDIAN' ? 'selected' : ''}>Responsável legal</option></select></div></div>
+    <div class="field hide" id="fbPosBox"><label for="fbPos">Posição avaliada *</label><select class="select" id="fbPos"></select><span class="hint">Equipe competitiva: o teste avalia somente esta posição. Para agendar pelo assistente, o técnico precisa ter aberto a posição.</span></div>
     <div class="field"><label for="fbDate">Data e hora *</label><input class="input" id="fbDate" readonly placeholder="Escolha no calendário abaixo"><div id="fbCal"></div></div>
     ${id ? `<div class="field"><label for="fbStatus">Status</label><select class="select" id="fbStatus">${[...STATUS, ...(STATUS.includes(b.status) ? [] : [b.status])].map(s => `<option ${b.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>` : ''}
     <div class="err" id="fbErr" role="alert"></div>
@@ -412,6 +416,8 @@ async function saveBooking(id) {
   const nome = $('#fbNome').value.trim(), menor = $('#fbMenor').value.trim(), wpp = digits($('#fbWpp').value);
   $('#fbWppErr').classList.toggle('hide', !wpp || wpp.length >= 10);
   if (!st.team || !nome || !wpp || !st.date || (minor && !menor)) { $('#fbErr').textContent = 'Preencha todos os campos obrigatórios.'; return false; }
+  const position = t.competitive ? $('#fbPos').value : '';
+  if (t.competitive && !position) { $('#fbErr').textContent = 'Escolha a posição avaliada: a equipe é competitiva.'; return false; }
   if (wpp.length < 10) { $('#fbErr').textContent = 'Número de WhatsApp inválido.'; return false; }
   if (minor && nome.localeCompare(menor, 'pt-BR', { sensitivity: 'base' }) === 0) { $('#fbErr').textContent = 'Informe o nome do responsável; ele deve ser diferente do nome do atleta menor.'; return false; }
   const rel = $('#fbGuardianRelationship').value;
@@ -428,6 +434,8 @@ async function saveBooking(id) {
   const payload = { name: nome, minor_name: minor ? menor : null, whatsapp_phone: minor && before?.whatsapp ? before.whatsapp : wpp, booking_consent: bookingConsent,
     scheduled_at: st.date, target_team: t.name, target_location: nucleusOf(t.n)?.venue || '', team_id: t.id,
     status: selectedStatus };
+  // Só envia a posição quando há o que gravar (equipe competitiva): assim o formulário segue funcionando antes da migração 060.
+  if (t.competitive) payload.position = position;
   // O resultado do teste costuma ser decidido pelo técnico no Manager App enquanto este formulário está aberto.
   // Só regrava o status se a pessoa o mudou aqui; senão o formulário devolveria o valor antigo ("Agendado").
   if (before && $('#fbStatus')?.value === before.status && !(minor && selectedStatus === 'PENDING')) delete payload.status;

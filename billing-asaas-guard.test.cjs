@@ -7,6 +7,7 @@ const { stripTypeScriptTypes } = require('node:module');
 // Os módulos ESM precisam ser carregados antes de qualquer import() dinâmico.
 const guard = require('./supabase/functions/_shared/billing-guard.mjs');
 const rules = require('./supabase/functions/_shared/billing-rules.mjs');
+const due = require('./supabase/functions/_shared/billing-due.mjs');
 
 const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/functions/billing-asaas/index.ts`, 'utf8').replace(/^import .*;\r?\n/gm, ''));
 const ORIGIN = 'https://apollovoleibol.github.io';
@@ -53,7 +54,7 @@ function harness({ production = false, edit = true, athlete, rule = policy(), co
     : { from };
   vm.runInNewContext(source, { Response, Request, Date, AbortSignal, URL, console: { error() {}, log() {} },
     fetch: async url => { state.providerCalls.push(String(url)); return new Response('{}', { status: 500 }); }, createClient, LOGO_BASE64: '',
-    calculateQuote: rules.calculateQuote, validatePolicy: rules.validatePolicy, mergePayment: async () => {}, assertEnabled: () => {}, finishReplacement: async () => {},
+    firstDue: due.firstDue, calculateQuote: rules.calculateQuote, validatePolicy: rules.validatePolicy, mergePayment: async () => {}, assertEnabled: () => {}, finishReplacement: async () => {},
     UserError: guard.UserError, publicMessage: guard.publicMessage, assertValueWithinLimits: guard.assertValueWithinLimits, limitsFrom: guard.limitsFrom,
     assertPayer: guard.assertPayer, assertPolicyWithinLimits: guard.assertPolicyWithinLimits, hasSecondFactor: guard.hasSecondFactor,
     mfaRequired: guard.mfaRequired, rateFrom: guard.rateFrom, assertUnderRate: guard.assertUnderRate,
