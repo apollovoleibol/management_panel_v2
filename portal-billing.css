@@ -237,3 +237,360 @@
 .pk-select{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--ink);font:inherit;margin-bottom:8px}
 @media(max-width:420px){.pk-gain b{font-size:26px}.pk-compare b{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.pk-card,.pk-gain{animation:none}.pk-tile{transition:none}}
+
+/* ═══ Mensalidades v3: situação no topo, mês a mês, cartões por mês, recibos ═══
+   Só tokens do Huddle (styles.css): azul-marinho da navegação, vermelho da marca, Inter. Funciona no tema escuro.
+   Hierarquia em 3 níveis em todo bloco: selo/rótulo pequeno → número ou título forte → texto de apoio. */
+
+/* Ícones em contorno, mesmo traço do icon() do painel */
+.pb-i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.pb-i-sm{width:16px;height:16px}
+.pb-i-xs{width:13px;height:13px;stroke-width:2.2}
+.pb-head .btn{display:inline-flex;align-items:center;gap:6px}
+
+/* ── Resumo da situação: cartão azul-marinho, continua o cabeçalho ── */
+.pb-sum{position:relative;overflow:hidden;border-radius:22px;padding:18px 18px 14px;color:#fff;--sum-accent:var(--ok);
+  background:radial-gradient(110% 120% at 100% 0%,color-mix(in srgb,var(--sum-accent) 30%,transparent) 0%,transparent 58%),linear-gradient(165deg,var(--nav-2),var(--nav));
+  border:1px solid var(--nav-3);box-shadow:0 20px 44px -26px #0f1332e6;animation:pb-rise .45s cubic-bezier(.2,.8,.2,1) both}
+.pb-sum.is-bad{--sum-accent:var(--brand)}
+.pb-sum.is-open{--sum-accent:#f5b544}
+.pb-sum-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 8px;border-radius:999px;font-size:12.5px;font-weight:700;letter-spacing:.01em;
+  background:color-mix(in srgb,var(--sum-accent) 22%,transparent);border:1px solid color-mix(in srgb,var(--sum-accent) 45%,transparent);color:#fff}
+.pb-sum-pill .pb-i{color:var(--sum-accent)}
+.pb-sum.is-bad .pb-sum-pill .pb-i{color:#ff8a82}
+.pb-sum-big{margin:10px 0 0;display:flex;flex-direction:column;gap:2px}
+.pb-sum-big small{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--nav-muted)}
+.pb-sum-big b{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.pb-sum-big.is-money b{font-size:32px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.pb-sum.is-bad .pb-sum-big.is-money b{color:#ff8a82}
+.pb-sum-note{margin:6px 0 0;color:var(--nav-ink);font-size:12.5px;line-height:1.5;max-width:52ch}
+.pb-sum-note em{color:var(--nav-muted)}
+
+/* ── Mês a mês ── */
+.pb-year{margin-top:12px;padding-top:10px;border-top:1px solid #ffffff1a}
+.pb-year-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--nav-muted)}
+.pb-year-head>span:first-child{display:inline-flex;align-items:center;gap:6px}
+.pb-year-head>span:last-child{letter-spacing:0;text-transform:none;font-weight:500;font-size:12px;color:var(--nav-ink)}
+.pb-year-head b{color:#fff;font-weight:800}
+.pb-months{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.pb-mt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;padding:5px 2px;border-radius:12px;border:1px solid #ffffff1f;background:#ffffff0d;color:var(--nav-ink);font:inherit;text-align:center;animation:pb-tile .35s calc(var(--i,0)*28ms + .1s) cubic-bezier(.2,.8,.2,1) both}
+@keyframes pb-tile{from{opacity:0;transform:translateY(6px) scale(.96)}}
+button.pb-mt{cursor:pointer;transition:transform .15s,border-color .2s}
+button.pb-mt:hover{border-color:#ffffff66}
+button.pb-mt:active{transform:scale(.95)}
+.pb-mt:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pb-mt b{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;line-height:1}
+.pb-mt-i{width:14px;height:14px;stroke-width:2.2}
+span.pb-mt-i{display:block}
+.pb-mt.is-paid{background:#5ffc7b;border-color:#5ffc7b;color:#0f1332;box-shadow:0 8px 18px -10px #5ffc7b}
+.pb-mt.is-late{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 8px 18px -8px var(--brand)}
+.pb-mt.is-open{background:color-mix(in srgb,#f5b544 20%,transparent);border-color:#f5b544;color:#ffd98f}
+.pb-mt.is-pkg{background:#833ab4;border-color:#833ab4;color:#fff;box-shadow:0 8px 18px -10px #833ab4}
+.pb-mt.is-pkgwait{background:color-mix(in srgb,#833ab4 35%,transparent);border:1.5px dashed #b57ae0;color:#f0e2ff}
+.pb-mt.is-refunded,.pb-mt.is-canceled{color:var(--nav-muted)}
+.pb-mt.is-refunded b,.pb-mt.is-canceled b{text-decoration:line-through;text-decoration-thickness:1.5px}
+.pb-mt.is-soon{background:transparent;border-style:dashed;color:var(--nav-muted)}
+.pb-mt.is-none{background:transparent;border-color:transparent;color:#ffffff47}
+.pb-mt.is-now::after{content:"";position:absolute;left:50%;bottom:-6px;width:16px;height:3px;margin-left:-8px;border-radius:3px;background:#fff}
+.pb-legend{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:var(--nav-ink)}
+.pb-legend li{display:inline-flex;align-items:center;gap:6px}
+.pb-legend i{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;background:#ffffff14;color:var(--nav-ink)}
+.pb-legend i .pb-i{width:11px;height:11px;stroke-width:2.4}
+.pb-legend .is-paid i{background:#5ffc7b;color:#0f1332}
+.pb-legend .is-late i{background:var(--brand);color:#fff}
+.pb-legend .is-open i{background:color-mix(in srgb,#f5b544 30%,transparent);color:#ffd98f}
+.pb-legend .is-pkg i{background:#833ab4;color:#fff}
+.pb-legend .is-pkgwait i{background:transparent;border:1px dashed #b57ae0;color:#f0e2ff}
+.pb-legend .is-soon i{background:transparent;border:1px dashed var(--nav-muted)}
+.pb-legend .is-now-key i{background:transparent;position:relative}
+.pb-legend .is-now-key i::after{content:"";position:absolute;left:2px;right:2px;bottom:4px;height:3px;border-radius:3px;background:#fff}
+
+/* ── Cartões de pagamento: um por mês, a mais antiga primeiro ── */
+.pb-paylist{display:grid;gap:12px}
+.pb-hero{position:relative;border-radius:20px;padding:0 16px 10px;overflow:hidden;--band:var(--surface-2);--band-line:var(--line-2)}
+.pb-hero.is-bad{--band:var(--brand-soft);--band-line:color-mix(in srgb,var(--brand) 18%,transparent);border-color:color-mix(in srgb,var(--brand) 28%,var(--line));box-shadow:0 18px 36px -22px color-mix(in srgb,var(--brand) 60%,transparent),var(--shadow)}
+.pb-hero.is-open{--band:var(--warn-soft);--band-line:color-mix(in srgb,var(--warn) 20%,transparent);box-shadow:0 16px 32px -22px color-mix(in srgb,var(--warn) 55%,transparent),var(--shadow)}
+.pb-hero.is-next{--band:var(--surface-3);--band-line:var(--line);box-shadow:none;border-color:var(--line)}
+.pb-hero-top{font-size:11.5px;letter-spacing:.06em;margin:0 -16px 14px;padding:12px 16px;background:var(--band);border-bottom:1px solid var(--band-line)}
+.pb-hero-top .pb-chip{background:var(--surface)}
+.pb-hero-top>span:first-child{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--ink-2);white-space:nowrap;min-width:0}
+.pb-hero.is-bad .pb-hero-top>span:first-child{color:var(--brand-ink)}
+.pb-step{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:var(--ink);color:var(--surface);text-transform:none;letter-spacing:0;white-space:nowrap}
+.pb-step.is-later{background:var(--surface);color:var(--ink-2);border:1px solid var(--line)}
+.pb-hero-amount{margin:8px 0 2px;font-size:34px}
+.pb-hero.is-next .pb-hero-amount{font-size:28px}
+.pb-hero-sub{display:flex;align-items:center;gap:7px;margin:0 0 14px;font-size:13.5px;font-weight:500}
+.pb-hero.is-bad .pb-hero-sub{color:var(--brand-ink)}
+.pb-cta{display:inline-flex;align-items:center;gap:8px}
+.pb-arrow{transition:transform .2s}
+.pb-cta:hover .pb-arrow{transform:translateX(3px)}
+.pb-cta-2{background:var(--surface);color:var(--brand-ink);border:1.5px solid color-mix(in srgb,var(--brand) 55%,var(--line));box-shadow:none}
+.pb-cta-2:hover{background:var(--brand-soft)}
+.pb-hero-more{margin-top:6px}
+.pb-hero-more>summary{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 0;font-weight:500}
+.pb-chev{transition:transform .2s;opacity:.7}
+details[open]>summary .pb-chev{transform:rotate(180deg)}
+.pb-chip{gap:4px}
+
+/* ── Títulos de seção, listas e selos de data ── */
+.pb-title{display:flex;align-items:center;gap:7px;margin:10px 2px -2px;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--muted)}
+.pb-list{border-radius:18px;box-shadow:var(--shadow)}
+.pb-date{width:46px;height:46px;flex:none;border-radius:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--surface-3);color:var(--ink)}
+.pb-date b{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;line-height:1}
+.pb-date small{font-size:10px;color:var(--muted);font-weight:600;line-height:1}
+.pb-open{border-left:0}
+.pb-open .pb-date{background:var(--warn-soft);color:var(--warn)}
+.pb-row>summary{gap:12px}
+.pb-row>summary .pb-chev{margin-left:-4px;color:var(--muted)}
+.pb-row-main strong{font-size:14.5px}
+.pb-row-end b{font-size:14.5px;font-weight:800}
+
+/* Histórico aberto = recibo */
+.pb-row[open]>summary{background:transparent}
+.pb-row-body{padding:0 14px 16px}
+.pb-rcpt-status{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px 12px 0 0;font-size:13px;font-weight:700}
+.pb-rcpt-status.is-ok{background:var(--ok-soft);color:var(--ok)}
+.pb-rcpt-status.is-bad{background:var(--brand-soft);color:var(--brand-ink)}
+.pb-rcpt-status.is-warn{background:var(--warn-soft);color:var(--warn)}
+.pb-rcpt-status.is-muted{background:var(--surface-3);color:var(--ink-2)}
+.pb .pb-receipt{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:14px}
+.pb-row-body .pb-rcpt-status+.pb-receipt{border-top:0;border-radius:0 0 12px 12px}
+.pb-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0}
+.pb-facts>div{min-width:0}
+.pb-facts .is-wide{grid-column:1/-1}
+.pb-facts dt{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:0 0 3px}
+.pb-facts dd{margin:0;font-size:13.5px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.pb .billing-composition{margin:14px 0 0;padding-top:12px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--ink-2)}
+.pb .billing-composition div{padding:4px 0}
+.pb .billing-composition div:last-child{border-top:0;margin-top:4px;padding-top:6px;font-size:17px;font-weight:800;color:var(--ink)}
+.pb .billing-note{color:var(--muted)}
+.pb-hero-more .pb-receipt{margin-top:6px}
+
+/* Nota fiscal como documento */
+.pb .pb-docs{border-top:0;padding-top:0;margin:16px 0 0}
+.pb-docs h5{display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pb-doc{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
+.pb-doc+.pb-doc{margin-top:8px}
+.pb-doc-row{display:flex;align-items:center;gap:12px}
+.pb-doc-ic{width:40px;height:40px;flex:none;border-radius:11px;display:grid;place-items:center;background:var(--info-soft);color:var(--info)}
+.pb-doc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pb-doc-main strong{font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pb-doc-main small{font-size:12px;color:var(--muted)}
+.pb-doc-note{margin:10px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.pb-doc-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pb-doc-actions .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;font-weight:600}
+.pb-doc-empty{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;font-size:12.5px;color:var(--muted)}
+
+/* Forma de pagamento no mesmo idioma dos cartões */
+.pb-auto{border-radius:18px;background:var(--surface);box-shadow:var(--shadow);padding:14px 16px}
+.pb-auto-icon{border-radius:12px;width:38px;height:38px}
+.pb-auto-icon .pb-i{width:19px;height:19px}
+.pb-auto-icon.is-off{background:var(--info-soft);color:var(--info)}
+
+.pb-hist-more>summary{display:flex;align-items:center;justify-content:center;gap:6px;list-style:none;cursor:pointer;padding:13px 14px;font-size:13px;font-weight:700;color:var(--brand-ink);border-top:1px solid var(--line-2)}
+.pb-hist-more>summary::-webkit-details-marker{display:none}
+.pb-hist-more>summary span{color:var(--muted);font-weight:500}
+.pb-hist-more[open]>summary{display:none}
+.pb-hist-more .pb-row{border-top:1px solid var(--line-2)}
+@keyframes pb-flash{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 50%,transparent)}100%{box-shadow:0 0 0 14px transparent}}
+.pb-flash{animation:pb-flash .9s ease-out}
+
+@media(min-width:720px){
+  .pb-sum{padding:24px 24px 18px}
+  .pb-sum-big.is-money b{font-size:42px}
+  .pb-months{grid-template-columns:repeat(12,1fr);gap:8px}
+  .pb-mt{min-height:58px}
+  .pb-paylist{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .pb-facts{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:400px){.pb-hero-top{font-size:11px;letter-spacing:.04em}}
+@media(max-width:360px){.pb-sum-big.is-money b{font-size:30px}.pb-mt b{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.pb-sum,.pb-mt,.pb-flash{animation:none}button.pb-mt,.pb-arrow,.pb-chev{transition:none}}
+.pb-hero.is-bad .pb-chip.is-bad::before{content:none}
+/* ═══ Microinterações v3 ═══
+   Regra: cada movimento explica algo (o que mudou, onde tocar, o que é prioridade) e acontece uma vez.
+   Repetição só no que pede ação (mês atrasado brilha 3 vezes e para). Tudo desligado com "reduzir movimento". */
+
+/* Entrada: cartões em sequência, do mais urgente ao próximo; "backwards" para não travar o hover depois */
+.pb-hero{animation:pb-rise .5s calc(var(--d,0)*70ms + .12s) cubic-bezier(.2,.8,.2,1) backwards;transition:translate .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.pb-mt{animation-fill-mode:backwards}
+@media(hover:hover){
+  .pb-hero:not(.is-next):hover{translate:0 -2px}
+  .pb-hero.is-bad:not(.is-next):hover{box-shadow:0 24px 40px -22px color-mix(in srgb,var(--brand) 70%,transparent),var(--shadow)}
+  button.pb-mt{transition:translate .18s cubic-bezier(.2,.8,.2,1),scale .12s,border-color .2s,opacity .2s,filter .2s}
+  button.pb-mt:hover{translate:0 -2px}
+}
+button.pb-mt:active{transform:none;scale:.94}
+
+/* Mês pago: o visto se desenha depois que o mês aparece */
+.pb-mt.is-paid .pb-mt-i path{stroke-dasharray:28;stroke-dashoffset:28;animation:pb-draw .45s calc(var(--i,0)*28ms + .38s) cubic-bezier(.4,0,.2,1) forwards}
+
+/* Mês atrasado: brilho que pulsa 3 vezes e para (chama atenção sem cansar) */
+.pb-mt.is-late{animation:pb-tile .35s calc(var(--i,0)*28ms + .1s) cubic-bezier(.2,.8,.2,1) backwards,pb-late 1.4s calc(var(--i,0)*28ms + .7s) ease-in-out 3}
+@keyframes pb-late{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 35%,transparent),0 8px 22px -6px var(--brand)}}
+
+/* Marcador do mês atual cresce do centro */
+.pb-mt.is-now::after{animation:pb-now .45s .75s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes pb-now{from{transform:scaleX(0);opacity:0}}
+
+/* Dica com o status ao passar o mouse (no toque, o rótulo acessível e a legenda já explicam) */
+@media(hover:hover){
+  .pb-mt[data-tip]::before{content:attr(data-tip);position:absolute;z-index:3;left:50%;top:calc(100% + 9px);padding:5px 9px;border-radius:8px;background:#fff;color:var(--nav);
+    font-size:11px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:none;box-shadow:0 8px 20px -8px #0008;
+    opacity:0;translate:-50% -4px;transition:opacity .15s,translate .2s cubic-bezier(.2,.8,.2,1)}
+  .pb-mt[data-tip]:hover::before,.pb-mt[data-tip]:focus-visible::before{opacity:1;translate:-50% 0;transition-delay:.12s}
+  .pb-mt[data-tip]:first-child::before{left:0;translate:0 -4px}
+  .pb-mt[data-tip]:first-child:hover::before,.pb-mt[data-tip]:first-child:focus-visible::before{translate:0 0}
+  .pb-mt[data-tip]:last-child::before{left:auto;right:0;translate:0 -4px}
+  .pb-mt[data-tip]:last-child:hover::before,.pb-mt[data-tip]:last-child:focus-visible::before{translate:0 0}
+}
+
+/* Legenda viva: apontar um status destaca só os meses dele */
+.pb-legend li{cursor:default;border-radius:8px;padding:2px 4px;margin:-2px -4px;transition:background-color .2s}
+.pb-legend li:is(:hover,:focus){background:#ffffff14;outline:none}
+.pb-legend li:focus-visible{box-shadow:0 0 0 2px #fff}
+.pb-mt{transition:opacity .2s,filter .2s,translate .18s,scale .12s,border-color .2s}
+.pb-year:has(.pb-legend .is-paid:is(:hover,:focus)) .pb-mt:not(.is-paid),
+.pb-year:has(.pb-legend .is-late:is(:hover,:focus)) .pb-mt:not(.is-late),
+.pb-year:has(.pb-legend .is-open:is(:hover,:focus)) .pb-mt:not(.is-open),
+.pb-year:has(.pb-legend .is-pkg:is(:hover,:focus)) .pb-mt:not(.is-pkg),
+.pb-year:has(.pb-legend .is-pkgwait:is(:hover,:focus)) .pb-mt:not(.is-pkgwait),
+.pb-year:has(.pb-legend .is-refunded:is(:hover,:focus)) .pb-mt:not(.is-refunded),
+.pb-year:has(.pb-legend .is-canceled:is(:hover,:focus)) .pb-mt:not(.is-canceled),
+.pb-year:has(.pb-legend .is-soon:is(:hover,:focus)) .pb-mt:not(.is-soon){opacity:.28;filter:saturate(.3)}
+
+/* Selo do resumo: o ícone de alerta balança duas vezes ao abrir */
+.pb-sum.is-bad .pb-sum-pill .pb-i{transform-origin:50% 15%;animation:pb-ring .9s .55s ease-in-out 2}
+@keyframes pb-ring{0%,100%{transform:none}20%{transform:rotate(14deg)}45%{transform:rotate(-11deg)}65%{transform:rotate(6deg)}85%{transform:rotate(-3deg)}}
+
+/* "Pague primeiro": a bandeira tremula para indicar a ordem */
+.pb-step .pb-i{transform-origin:22% 92%;animation:pb-wave 1.2s .9s ease-in-out 2}
+@keyframes pb-wave{0%,100%{transform:none}25%{transform:rotate(-12deg) skewY(4deg)}55%{transform:rotate(8deg) skewY(-3deg)}80%{transform:rotate(-4deg)}}
+
+/* Botão principal: um brilho atravessa uma vez quando o cartão chega e de novo no hover */
+.pb-cta,.pb-doc-actions .btn,.pb-open .btn{position:relative;overflow:hidden;isolation:isolate}
+.pb-cta.primary::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(105deg,transparent 30%,#ffffff47 48%,#ffffff1f 54%,transparent 70%);translate:-110% 0;animation:pb-shine 1s calc(var(--d,0)*70ms + .9s) cubic-bezier(.4,0,.2,1)}
+.pb-hero .pb-cta.primary::before{animation-delay:1s}
+@media(hover:hover){.pb-cta.primary:hover::before{animation:pb-shine2 .75s cubic-bezier(.4,0,.2,1)}}
+@keyframes pb-shine{from{translate:-110% 0}to{translate:110% 0}}
+@keyframes pb-shine2{from{translate:-110% 0}to{translate:110% 0}}
+.pb-cta.primary:hover{box-shadow:0 10px 22px -8px color-mix(in srgb,var(--brand) 80%,transparent)}
+
+/* Onda no toque (o JS cria o .pb-ripple no ponto tocado) */
+.pb-ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.22;scale:0;pointer-events:none;animation:pb-ripple .55s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes pb-ripple{to{scale:1;opacity:0}}
+
+/* Detalhes e recibos abrem e fecham com altura animada (navegadores com suporte) */
+@supports selector(::details-content){
+  .pb-hero-more,.pb-row{interpolate-size:allow-keywords}
+  .pb-hero-more::details-content,.pb-row::details-content{block-size:0;overflow:clip;transition:block-size .32s cubic-bezier(.2,.8,.2,1),content-visibility .32s allow-discrete}
+  .pb-hero-more[open]::details-content,.pb-row[open]::details-content{block-size:auto}
+}
+.pb-chev{transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s}
+.pb-row>summary:hover .pb-chev,.pb-hero-more>summary:hover .pb-chev{opacity:1}
+
+/* Recibo: status com visto desenhado e dados chegando em sequência */
+.pb-row[open] .pb-rcpt-status .pb-i{animation:pb-pop .35s .1s ease}
+.pb-row[open] .pb-rcpt-status.is-ok .pb-i path{stroke-dasharray:64;stroke-dashoffset:64;animation:pb-draw .6s .12s cubic-bezier(.4,0,.2,1) forwards}
+.pb-row[open] .pb-facts>div{animation:pb-rise .35s cubic-bezier(.2,.8,.2,1) backwards}
+.pb-row[open] .pb-facts>div:nth-child(1){animation-delay:80ms}
+.pb-row[open] .pb-facts>div:nth-child(2){animation-delay:125ms}
+.pb-row[open] .pb-facts>div:nth-child(3){animation-delay:170ms}
+.pb-row[open] .pb-facts>div:nth-child(4){animation-delay:215ms}
+.pb-row[open] .pb-facts>div:nth-child(5){animation-delay:260ms}
+.pb-row[open] .pb-facts>div:nth-child(6){animation-delay:305ms}
+.pb-row[open] .pb-facts>div:nth-child(7){animation-delay:350ms}
+.pb-row[open] .pb-facts>div:nth-child(8){animation-delay:395ms}
+.pb-row[open] .pb-docs{animation:pb-rise .35s .35s cubic-bezier(.2,.8,.2,1) backwards}
+
+/* Ícones que mostram o que vai acontecer: baixar desce, atualizar gira */
+@media(hover:hover){
+  .pb-doc-actions .btn:hover .pb-i{animation:pb-dl .6s ease-in-out}
+  [data-billing-refresh]:not(:disabled) .pb-i{transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  [data-billing-refresh]:not(:disabled):hover .pb-i{transform:rotate(180deg)}
+  .pb-doc{transition:border-color .2s,box-shadow .2s}
+  .pb-doc:hover{border-color:color-mix(in srgb,var(--info) 35%,var(--line));box-shadow:var(--shadow)}
+}
+@keyframes pb-dl{40%{transform:translateY(3px)}70%{transform:translateY(-1px)}}
+[data-billing-refresh].is-loading .pb-i,[data-billing-refresh]:disabled .pb-i{animation:pb-spin .8s linear infinite}
+
+/* Histórico revela conforme rola (só onde há animação por rolagem) */
+@supports (animation-timeline:view()){
+  .pb-list>.pb-row,.pb-hist-more .pb-row{animation:pb-reveal linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
+  @keyframes pb-reveal{from{opacity:0;translate:0 14px}}
+}
+
+/* ── "Você entrou aqui!" ── */
+.pb-mt.is-before{background:repeating-linear-gradient(135deg,#ffffff0b 0 4px,transparent 4px 9px);border:1px dashed #ffffff1a;color:#ffffff3d}
+.pb-mt.is-join{border-color:#fff;box-shadow:0 0 0 2px var(--nav-2),0 0 0 3.5px #fff}
+.pb-join-pin{position:absolute;top:-8px;right:-6px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--brand);box-shadow:0 4px 10px -3px #0009;
+  animation:pb-pin .55s calc(var(--i,0)*28ms + .55s) cubic-bezier(.3,1.6,.5,1) backwards}
+.pb-join-pin .pb-i{width:12px;height:12px;stroke-width:2.4;transform-origin:22% 92%;animation:pb-wave 1.2s calc(var(--i,0)*28ms + 1.1s) ease-in-out 2}
+@keyframes pb-pin{from{opacity:0;transform:translateY(-10px) scale(.4)}}
+.pb-join{position:relative;display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 12px 8px 9px;border-radius:14px;background:#ffffff12;border:1px solid #ffffff29;
+  animation:pb-rise .45s .85s cubic-bezier(.2,.8,.2,1) backwards}
+.pb-join::before{content:"";position:absolute;top:-7px;width:12px;height:12px;rotate:45deg;background:var(--nav-2);border:1px solid #ffffff29;border-right:0;border-bottom:0;
+  background-image:linear-gradient(#ffffff12,#ffffff12);left:calc((var(--col6,0) + .5) * (100% + 6px) / 6 - 3px - 6px)}
+.pb-join-ic{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--brand)}
+.pb-join b{display:block;font-size:13px;font-weight:800;color:#fff;letter-spacing:-.01em}
+.pb-join small{display:block;margin-top:1px;font-size:11.5px;line-height:1.4;color:var(--nav-ink)}
+@media(min-width:720px){.pb-join::before{left:calc((var(--col12,0) + .5) * (100% + 8px) / 12 - 4px - 6px)}}
+
+@media(prefers-reduced-motion:reduce){
+  .pb-hero,.pb-mt,.pb-mt.is-late,.pb-mt.is-now::after,.pb-join,.pb-join-pin,.pb-join-pin .pb-i,.pb-step .pb-i,.pb-sum-pill .pb-i,.pb-cta.primary::before,.pb-ripple,
+  .pb-row[open] .pb-facts>div,.pb-row[open] .pb-docs,.pb-row[open] .pb-rcpt-status .pb-i,.pb-list>.pb-row,.pb-hist-more .pb-row{animation:none!important}
+  .pb-mt.is-paid .pb-mt-i path,.pb-row[open] .pb-rcpt-status.is-ok .pb-i path{animation:none!important;stroke-dashoffset:0}
+  .pb-cta.primary::before{display:none}
+  .pb-hero-more::details-content,.pb-row::details-content{transition:none}
+}
+
+/* ── Pagamento automático: ícone centrado com o texto; ações numa linha própria, com contraste ── */
+.pb .pb-auto{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.pb-auto>div{display:contents}
+.pb-auto-icon{grid-column:1;grid-row:1/3;align-self:center}
+.pb-auto strong{grid-column:2;grid-row:1;align-self:end}
+.pb-auto p{grid-column:2;grid-row:2;align-self:start}
+.pb-auto-actions:empty{display:none}
+.pb .pb-auto-actions,.pb-auto>.btn{grid-column:1/-1;grid-row:3;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)}
+.pb-auto>.btn{border-top:1px solid var(--line);padding-top:8px;justify-self:stretch}
+.pb-auto-actions .btn{flex:1 1 auto;min-height:42px}
+.pb-auto .pb-auto-actions .btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700}
+.pb-auto .pb-auto-actions .btn.ghost:hover{border-color:var(--ink-2)}
+.pb-auto.is-on .pb-auto-actions{border-top-color:color-mix(in srgb,var(--ok) 22%,transparent)}
+.pb-auto.is-on .pb-auto-actions .btn.ghost{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));color:var(--ok)}
+.pb-auto.is-on .pb-auto-actions .btn.ghost:hover{background:color-mix(in srgb,var(--ok) 8%,var(--surface))}
+.pb-auto.is-on strong{color:var(--ink)}
+
+/* ── Previsão de atraso: lista em duas colunas, números alinhados, regra recolhida ── */
+.pb .pb-fc{margin:16px 0 0;padding-top:14px;border-top:1px dashed var(--line)}
+.pb-fc h4{display:flex;align-items:center;gap:6px;margin:0;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pb-fc-lead{margin:4px 0 10px;font-size:13px;color:var(--ink-2)}
+.pb-fc-list{list-style:none;margin:0;padding:0;border:1px solid var(--line-2);border-radius:12px;background:var(--surface);overflow:hidden}
+.pb-fc-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px}
+.pb-fc-list li+li{border-top:1px solid var(--line-2)}
+.pb-fc-list span{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pb-fc-total{text-align:right;align-items:flex-end}
+.pb-fc-list small{font-size:11.5px;color:var(--muted);line-height:1.35}
+.pb-fc-list small:first-child{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.pb-fc-list li+li small:first-child{display:none}
+.pb-auto p{margin-top:2px}
+.pb-fc-list strong{font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pb-fc-total strong{font-size:15px;font-weight:800}
+.pb-fc-list li:last-child .pb-fc-total strong{color:var(--brand-ink)}
+.pb-fc-rules{margin-top:8px}
+.pb-fc-rules>summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;padding:6px 0;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.pb-fc-rules>summary::-webkit-details-marker{display:none}
+.pb-fc-rules .billing-note{margin:4px 0 0;font-size:12px;line-height:1.55}
+@supports selector(::details-content){
+  .pb-fc-rules{interpolate-size:allow-keywords}
+  .pb-fc-rules::details-content{block-size:0;overflow:clip;transition:block-size .3s cubic-bezier(.2,.8,.2,1),content-visibility .3s allow-discrete}
+  .pb-fc-rules[open]::details-content{block-size:auto}
+}
+.pb-hero-more[open] .pb-fc-list li{animation:pb-rise .35s cubic-bezier(.2,.8,.2,1) backwards}
+.pb-hero-more[open] .pb-fc-list li:nth-child(1){animation-delay:60ms}
+.pb-hero-more[open] .pb-fc-list li:nth-child(2){animation-delay:110ms}
+.pb-hero-more[open] .pb-fc-list li:nth-child(3){animation-delay:160ms}
+.pb-hero-more[open] .pb-fc-list li:nth-child(4){animation-delay:210ms}
+.pb-hero-more[open] .pb-fc-list li:nth-child(5){animation-delay:260ms}
+.pb-hero-more[open] .pb-fc-list li:nth-child(6){animation-delay:310ms}
+@media(prefers-reduced-motion:reduce){.pb-hero-more[open] .pb-fc-list li{animation:none!important}.pb-fc-rules::details-content{transition:none}}

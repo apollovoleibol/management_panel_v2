@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { LOGO_BASE64 } from './logo.ts';
 import {calculateQuote,validatePolicy} from '../_shared/billing-rules.mjs';
+import { firstDue } from '../_shared/billing-due.mjs';
 import {mergePayment} from '../_shared/billing-webhook-merge.mjs';
 import {assertEnabled} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
@@ -45,13 +46,8 @@ async function audit(admin: any, row: Record<string, unknown>) {
 
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
-// Próximo vencimento no dia escolhido (hoje no fuso de Brasília conta como "já passou" se for o mesmo dia)
-function nextDue(day: number) {
-  const now = new Date(Date.now() - 3 * 3600e3);
-  let d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), day));
-  if (d <= now) d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, day));
-  return ymd(d);
-}
+// Próximo vencimento no dia escolhido (hoje no fuso de Brasília conta como "já passou"), nunca antes de `notBefore` (matrícula v2)
+function nextDue(day: number, notBefore: string | null = null) { return firstDue({ dueDay: day, notBefore }); }
 
 // deno-lint-ignore no-explicit-any
 async function upsertPayments(admin: any, sub: any, list: any[]) {
@@ -77,7 +73,7 @@ async function ensureAsaasCustomer(admin: any, customer: any, athleteId: string)
 }
 // deno-lint-ignore no-explicit-any
 async function startPix(admin: any, sub: any, customer: any, start?: string) {
-  const policy = validatePolicy(sub.policy_snapshot), quote = calculateQuote(sub.base_cents, 'PIX', policy, 0), due = start || nextDue(sub.due_day);
+  const policy = validatePolicy(sub.policy_snapshot), quote = calculateQuote(sub.base_cents, 'PIX', policy, 0), due = start || nextDue(sub.due_day, sub.not_before);
   const c = await ensureAsaasCustomer(admin, customer, sub.athlete_id);
   const s = await asaas('/subscriptions', { method: 'POST', body: JSON.stringify({ customer: c.asaas_id, billingType: 'PIX', value: quote.principalCents / 100,
     nextDueDate: due, cycle: 'MONTHLY', description: sub.description, externalReference: sub.id,
@@ -90,7 +86,7 @@ async function startPix(admin: any, sub: any, customer: any, start?: string) {
 }
 // deno-lint-ignore no-explicit-any
 async function startCard(admin: any, sub: any, start?: string) {
-  const policy = validatePolicy(sub.policy_snapshot), quote = calculateQuote(sub.base_cents, 'CREDIT_CARD', policy, 0), due = start || nextDue(sub.due_day);
+  const policy = validatePolicy(sub.policy_snapshot), quote = calculateQuote(sub.base_cents, 'CREDIT_CARD', policy, 0), due = start || nextDue(sub.due_day, sub.not_before);
   const ck = await asaas('/checkouts', { method: 'POST', body: JSON.stringify({
     billingTypes: ['CREDIT_CARD'], chargeTypes: ['RECURRENT'], minutesToExpire: 1440, externalReference: sub.id,
     callback: { successUrl: `${PANEL}/area-do-atleta.html?pagamento=ok`, cancelUrl: `${PANEL}/area-do-atleta.html?pagamento=cancelado`, expiredUrl: `${PANEL}/area-do-atleta.html?pagamento=expirado` },
@@ -110,7 +106,7 @@ async function changeStart(admin: any, old: any) {
   if (open.some((d: string) => d < today)) throw new UserError('Pague a mensalidade em atraso antes de trocar a forma de pagamento.');
   if (open.length) return open[0];
   const last = (pays || []).map((p: any) => String(p.due_date)).sort().pop();
-  let next = nextDue(old.due_day);
+  let next = nextDue(old.due_day, old.not_before);
   if (last && next <= last) { const d = new Date(`${last}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1, old.due_day); next = ymd(d); }
   return next;
 }
@@ -145,11 +141,12 @@ Deno.serve(async request => {
       const current = changing ? methodKey(sub) : null;
       const policy = validatePolicy(sub.policy_snapshot);
       const { data: config } = await admin.from('billing_pix_automatic_config').select('*').eq('env', ENV).maybeSingle();
+      const today = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
       let pixAuto = false; try { assertEnabled(config); pixAuto = true; } catch { pixAuto = false; }
       if (input.action === 'choice_quote') {
         const { data: inFlight } = await admin.from('billing_subscriptions').select('id,method,automatic_mode,checkout_url').eq('replaces_id', sub.id).eq('env', ENV).in('status', ['pending', 'choosing']).maybeSingle();
         return json(200, { dueDay: sub.due_day, baseCents: sub.base_cents, current, pending: inFlight ? { method: methodKey(inFlight), checkoutUrl: inFlight.checkout_url } : null, options: [
-          ...(pixAuto ? [{ method: 'PIX_AUTOMATIC', totalCents: calculateQuote(sub.base_cents, 'PIX', policy, 0).totalCents }] : []),
+          ...(pixAuto && !(sub.not_before && sub.not_before > today) ? [{ method: 'PIX_AUTOMATIC', totalCents: calculateQuote(sub.base_cents, 'PIX', policy, 0).totalCents }] : []),
           { method: 'CREDIT_CARD', totalCents: calculateQuote(sub.base_cents, 'CREDIT_CARD', policy, 0).totalCents },
           { method: 'PIX', totalCents: calculateQuote(sub.base_cents, 'PIX', policy, 0).totalCents }].filter(o => o.method !== current) });
       }
@@ -165,7 +162,7 @@ Deno.serve(async request => {
         }
         const { data: next } = await admin.from('billing_subscriptions').insert({ env: ENV, athlete_id: sub.athlete_id, customer_id: sub.customer_id,
           method: input.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX', value_cents: sub.value_cents, base_cents: sub.base_cents, base_override_reason: sub.base_override_reason,
-          package_name: sub.package_name, policy_version: sub.policy_version, policy_snapshot: sub.policy_snapshot, due_day: sub.due_day, description: sub.description,
+          package_name: sub.package_name, policy_version: sub.policy_version, policy_snapshot: sub.policy_snapshot, due_day: sub.due_day, not_before: sub.not_before, description: sub.description,
           created_by: u.user.id, status: 'choosing', replaces_id: sub.id }).select().single().throwOnError();
         try {
           if (input.method === 'PIX') {

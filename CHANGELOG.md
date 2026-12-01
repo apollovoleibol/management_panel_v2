@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## v2.19.0 · Equipes competitivas e posições abertas; base da matrícula v2 — 2026-12-01
+
+- Quadro de turmas: administradores marcam a equipe como **competitiva** (adulto competitivo e categorias de base). A equipe competitiva só recebe agendamento do chatbot para uma **posição aberta** (levantador, oposto, líbero, central ou ponteiro); quem agenda é avaliado só para ela. O editor da equipe mostra a classificação e as posições abertas, e o cartão da equipe mostra "Competitiva · N posições abertas". Fechar uma posição só impede novos agendamentos.
+- Agendamentos: a lista mostra a posição de cada teste (ou "Sem posição" em equipe competitiva), tem filtro por posição e o formulário manual exige a posição quando a equipe é competitiva (marcando quais estão abertas ou fechadas).
+- Banco (migração 060, não aplicada): `teams.competitive` (só admin altera), `team_open_positions`, `tryouts.position` e uma regra que recusa o agendamento sem posição aberta, inclusive de clientes anônimos. O atendimento do Huddle registra manualmente.
+- Matrícula v2 sem Tecnofit (migrações 058 e 059, não aplicadas; função `enroll`; ver `docs/MATRICULA_V2_E_PWA.md`): ficha, contrato, primeira mensalidade proporcional aos treinos restantes, acesso à área do atleta após o pagamento e assinatura mensal que só começa no mês seguinte (`billing-due.mjs`).
+- Área do atleta: aviso "primeira mensalidade já foi paga na matrícula" e Pix Automático liberado a partir do mês seguinte.
+
+## v2.18.0 · Área do atleta como aplicativo (PWA) e Início com a cobrança real — 2026-12-01
+
+- Aplicativo instalável (`manifest.webmanifest`, `sw.js`, `offline.html`, `js/pwa.js`): convite de instalação dentro da Área do atleta (Android e iPhone), tela "sem conexão" e tratadores prontos para avisos. O service worker só guarda arquivos do próprio site; nada de API, token ou cobrança.
+- Início: o cartão de atenção agora lê as mensalidades reais (atraso, total, próxima a vencer), com estados de carregando e de erro. Antes lia só o histórico importado do Tecnofit.
+- Textos do Tecnofit removidos da Área do atleta ("Histórico anterior").
+- Ausência, competição e imagem usam folha de decisão e aviso na tela em vez dos diálogos nativos; os botões lembram o que já foi respondido.
+- Proposta de matrícula v2 sem Tecnofit e de notificações: `docs/MATRICULA_V2_E_PWA.md`. Teste novo: `pwa.test.cjs`.
+
+## v2.17.0 · Contrato 2027 igual à cobrança praticada — 2026-12-01
+
+- Contrato (ainda não lançado, segue como `contrato-2027-v1`): pacotes de 3 a 11 meses a partir de fevereiro, sem passar de dezembro, só para quem está em dia, um por atleta, pagos de uma vez por Pix ou cartão. Desconto pela escala do Huddle (Pix 7% + 1,5 ponto por mês até 13%; cartão 5% + 1 ponto até 9%), em tabela no Anexo II.
+- Saída do pacote (item 3.4): meses iniciados voltam ao valor de pontualidade e é retida taxa de 20% sobre o saldo. Sem taxa nos 7 primeiros dias (devolução integral), com atestado, mudança de cidade ou turma extinta. A taxa nunca passa de 20% (item 4.9). Exemplo de cálculo no Anexo II.
+- Formas de pagamento (item 4.1): Pix mensal, Pix Automático e cartão recorrente. Plataforma (item 4.8): Área do Atleta do Huddle com Asaas. Regulamento (art. 5º) resumido igual.
+- Teste novo: o contrato precisa bater com a política de pacotes da migração 057 (meses, escala, taxa, arrependimento e o exemplo de saída).
+- Área do atleta: o texto "Como o valor é calculado" usa a linguagem do contrato ("multa única de 2% e juros simples de 1% ao mês, calculados dia a dia desde o dia seguinte ao vencimento"); a prévia usa a mesma regra do contrato.
+
+## v2.16.0 · Área do atleta: nova tela de Mensalidades — 2026-12-01
+
+- Resumo da situação no topo (total em atraso, próxima mensalidade ou "tudo em dia") com a faixa "Mês a mês" do ano: cada mês mostra se está pago (verde), atrasado, em aberto, coberto por pacote (roxo), aguardando o pacote, estornado, cancelado ou futuro. Tocar num mês leva à mensalidade dele.
+- "Você entrou aqui!": para quem entrou na Apollo no ano exibido (`athletes.joined_at`), o mês de entrada ganha uma bandeira e os meses anteriores ficam marcados como "antes da sua entrada", para não parecerem pendências.
+- Um cartão grande por mensalidade em atraso, da mais antiga para a mais nova ("Pague primeiro"), com o título "Mensalidade | MÊS" e "Vence em: dd/mm/aaaa - há X dias / em X dias / hoje". Sem atraso, o cartão é a próxima mensalidade em aberto.
+- Detalhes do valor e histórico em formato de recibo (dados em grade, nota fiscal como documento com PDF/XML). A previsão de atraso virou uma lista de datas com total, multa e juros; a regra completa fica em "Como o valor é calculado".
+- Cartão de pagamento automático com o ícone centralizado e o botão "Trocar forma de pagamento" com contraste adequado.
+- Microinterações: entrada em sequência, contagem do valor, visto desenhado nos meses pagos, brilho nos atrasados, dica ao passar o mouse, legenda que destaca os meses do status, onda e vibração curta ao tocar, abertura suave dos detalhes. Tudo desligado com "reduzir movimento".
+- `PortalPackages.monthsOf()` informa à faixa quais meses o pacote cobre, aguarda, usou ou estornou. Funciona no tema escuro.
+
 ## v2.15.0 · Pacotes de mensalidade adiantada — 2026-12-02
 
 - Área do atleta: nova seção "Pague adiantado e economize" (3 a 11 meses, Pix ou cartão), com prévia de preço, termo com a taxa de saída e pagamento por Pix ou cartão. O pacote ativo mostra os meses cobertos e permite pedir a saída com o cálculo real do que volta.

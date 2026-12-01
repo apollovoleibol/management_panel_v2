@@ -46,7 +46,7 @@ test('Google session receives its panel permission from the database', async () 
   const { calls, context } = harness({ access_token: token('oauth') });
   const result = await vm.runInContext("apolloRequireArea('panel')", context);
   assert.equal(result.ok, true);
-  assert.equal(calls.rpc, 1);
+  assert.equal(calls.rpc, 2);   // reivindica matrículas pagas e lê o acesso
   assert.deepEqual(calls.redirects, []);
 });
 
@@ -85,4 +85,36 @@ test('a network failure while checking does not log the user out', async () => {
   vm.runInContext('financeDbClient()', context).auth.getUser = async () => ({ data: { user: null }, error: { status: 0, message: 'Failed to fetch' } });
   assert.equal(await vm.runInContext('apolloCheckSession()', context), true);
   assert.deepEqual(calls.redirects, []);
+});
+
+test('o vínculo da matrícula é criado antes de ler o acesso (também para o irmão matriculado depois)', async () => {
+  const calls = [];
+  let linked = false;
+  const client = {
+    auth: {
+      getSession: async () => ({ data: { session: { access_token: token('oauth') } }, error: null }),
+      getUser: async () => ({ data: { user: { id: 'u1' } }, error: null })
+    },
+    rpc: async name => {
+      calls.push(name);
+      if (name === 'v2_claim_pending_access') { linked = true; return { data: 1, error: null }; }
+      return { data: { role: null, pages: {}, athleteIds: linked ? ['a1'] : [] }, error: null };
+    }
+  };
+  const context = vm.createContext({ financeDbClient: () => client, atob: s => Buffer.from(s, 'base64').toString('binary'), location: { replace() {} } });
+  vm.runInContext(source, context);
+  const access = await vm.runInContext('apolloLoadAccess()', context);
+  assert.deepEqual(calls, ['v2_claim_pending_access', 'v2_my_access']);
+  assert.deepEqual(Array.from(access.athleteIds), ['a1']);
+});
+
+test('falha ao reivindicar não derruba o login', async () => {
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { access_token: token('oauth') } }, error: null }), getUser: async () => ({ data: { user: { id: 'u1' } }, error: null }) },
+    rpc: async name => { if (name === 'v2_claim_pending_access') throw new Error('rede'); return { data: { role: null, pages: {}, athleteIds: ['a1'] }, error: null }; }
+  };
+  const context = vm.createContext({ financeDbClient: () => client, atob: s => Buffer.from(s, 'base64').toString('binary'), location: { replace() {} } });
+  vm.runInContext(source, context);
+  const access = await vm.runInContext('apolloLoadAccess()', context);
+  assert.deepEqual(Array.from(access.athleteIds), ['a1']);
 });

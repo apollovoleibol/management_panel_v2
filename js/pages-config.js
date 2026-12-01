@@ -13,7 +13,7 @@ function renderTeams() {
       <div class="top"><div><h3>${esc(t.name)}</h3><div class="hint">${esc(t.category)} · ${ageRange(t)} · ${genderLabel(t.gender)}</div></div>${t.available && t.active ? `<span class="tag st-ok nodot" title="O assistente oferece esta equipe">${icon('bot')} No assistente</span>` : `<span class="tag nodot">${t.active ? 'Fora do assistente' : 'Inativa'}</span>`}</div>
       <div class="sched">${t.schedule.map(s => `<span>${schedText(s)}</span>`).join('') || '<span>Sem horários</span>'}</div>
       <div class="stat-line" style="padding:0;border:0;font-size:12px"><span class="muted">${c ? esc(c.name) : 'Sem técnico'} · ${ath} atletas · ${plansOfTeam(t.id).length} pacotes</span></div>
-      ${w.length ? `<div class="chips">${w.map(x => `<span class="tag st-warn nodot">${icon('alert')} ${x}</span>`).join('')}</div>` : ''}</button>`;
+      ${w.length || t.competitive ? `<div class="chips">${competitiveTag(t)}${w.map(x => `<span class="tag st-warn nodot">${icon('alert')} ${x}</span>`).join('')}</div>` : ''}</button>`;
   };
   return `${viewBanner('teams')}
   <div class="page-head"><div><div class="eyebrow">Operação · estrutura</div><h1>Equipes e núcleos</h1><p>Os núcleos são os locais de treino; cada equipe pertence a um núcleo. Estas informações alimentam a agenda, o cadastro de atletas e o assistente.</p></div>
@@ -60,9 +60,13 @@ async function saveNucleus(id) {
   } catch (error) { $('#nuErr').textContent = `Não foi possível salvar: ${error.message}`; }
 }
 
+const POSITIONS = ['Levantador', 'Oposto', 'Líbero', 'Central', 'Ponteiro'];
+const isAdminUser = () => !S.previewRole && (me() || {}).role === 'admin';
+const competitiveTag = t => t.competitive ? `<span class="tag nodot ${t.openPositions?.length ? 'st-ok' : 'st-warn'}" title="Equipe competitiva: só recebe agendamento para posição aberta pelo técnico">Competitiva · ${t.openPositions?.length ? t.openPositions.length + (t.openPositions.length === 1 ? ' posição aberta' : ' posições abertas') : 'sem posição aberta'}</span>` : '';
+
 let TE = null; // cópia de trabalho da equipe em edição
 function teamEditor(id, tab = 'dados', preN = null) {
-  const src = id ? teamOf(id) : { id: uid('t'), name: '', category: '', desc: '', ageMin: '', ageMax: '', gender: '', n: preN || (S.tm.n !== 'all' ? S.tm.n : NUCLEI[0].id), coach: null, available: false, active: true, schedule: [], blocked: [], isNew: true };
+  const src = id ? teamOf(id) : { id: uid('t'), name: '', category: '', desc: '', ageMin: '', ageMax: '', gender: '', n: preN || (S.tm.n !== 'all' ? S.tm.n : NUCLEI[0].id), coach: null, available: false, active: true, schedule: [], blocked: [], competitive: false, openPositions: [], isNew: true };
   TE = { ...JSON.parse(JSON.stringify(src)), plans: PLANS.filter(p => p.teams.includes(src.id)).map(p => p.id), tab, month: new Date(TODAY) };
   drawTeamEditor(); $('#dlg').dataset.dirty = '0';
 }
@@ -74,6 +78,10 @@ function drawTeamEditor() {
   if (t.tab === 'dados') body = `
     <div class="banner ${t.available ? '' : 'note'}" style="align-items:center"><label class="toggle"><input type="checkbox" id="teAvail" ${t.available ? 'checked' : ''}><span></span></label><div><b>Disponível para agendamento</b><div class="hint">Quando ativo, o assistente oferece esta equipe nas conversas de auto-agendamento.</div></div></div>
     <div class="row2"><div class="field"><label for="teName">Nome da equipe *</label><input class="input" id="teName" value="${esc(t.name)}" placeholder="Ex.: Sub-15 Feminino"></div><div class="field"><label for="teCat">Categoria *</label><input class="input" id="teCat" value="${esc(t.category)}" placeholder="escolinha, base, competitivo, adulto..."></div></div>
+    <div class="fieldset" style="padding:14px"><label class="check" style="margin-bottom:6px"><input type="checkbox" id="teCompetitive" ${t.competitive ? 'checked' : ''} ${isAdminUser() ? '' : 'disabled'}><span><b>Equipe competitiva</b> <span class="hint">(adulto competitivo ou categoria de base)</span></span></label>
+      <p class="hint" style="margin:0 0 ${t.competitive ? '12px' : '0'}">${isAdminUser() ? 'Equipes competitivas só recebem agendamento para uma posição que o técnico abriu. Quem agenda é avaliado somente para aquela posição.' : 'Somente administradores alteram a classificação da equipe.'}</p>
+      ${t.competitive ? `<div class="lbl" style="margin-bottom:6px">Posições abertas para agendamento</div><div class="days-pick" role="group" aria-label="Posições abertas">${POSITIONS.map(p => `<button type="button" class="${t.openPositions.includes(p) ? 'on' : ''}" data-act="te-pos" data-pos="${p}" aria-pressed="${t.openPositions.includes(p)}" ${canEdit('teams') ? '' : 'disabled'}>${p}</button>`).join('')}</div>
+      <p class="hint" style="margin:8px 0 0">${t.openPositions.length ? 'Quem agendar escolhe entre as posições marcadas.' : 'Nenhuma posição aberta: o assistente não aceita novos agendamentos para esta equipe. O técnico também abre e fecha posições no Manager App.'}</p>` : ''}</div>
     <div class="field"><label for="teDesc">Descrição</label><textarea class="input" id="teDesc" placeholder="Como o assistente deve apresentar esta turma">${esc(t.desc)}</textarea><span class="hint">Texto enviado ao assistente para descrever a turma.</span></div>
     <div class="row2"><div class="field"><label>Faixa etária</label><div style="display:flex;gap:8px;align-items:center"><input class="input" type="number" min="0" max="120" id="teAgeMin" value="${t.ageMin ?? ''}" placeholder="Mín." aria-label="Idade mínima"><span class="muted">—</span><input class="input" type="number" min="0" max="120" id="teAgeMax" value="${t.ageMax ?? ''}" placeholder="Máx." aria-label="Idade máxima" ${Number(t.ageMin) >= 18 ? 'disabled' : ''}></div><span class="hint">Se a idade mínima for 18+, o máximo fica inativo. Menos de 18 exige responsável no cadastro.</span></div>
       <div class="field"><label for="teGender">Gênero</label><select class="select" id="teGender"><option value="">Selecione...</option><option value="Misto" ${t.gender === 'Misto' ? 'selected' : ''}>Misto</option><option value="F" ${t.gender === 'F' ? 'selected' : ''}>Feminino</option><option value="M" ${t.gender === 'M' ? 'selected' : ''}>Masculino</option></select></div></div>
@@ -120,7 +128,7 @@ function drawTeamEditor() {
 }
 function collectTE() {
   if (TE.tab !== 'dados' || !$('#teName')) return;
-  Object.assign(TE, { available: $('#teAvail').checked, name: $('#teName').value.trim(), category: $('#teCat').value.trim(), desc: $('#teDesc').value.trim(), ageMin: $('#teAgeMin').value === '' ? '' : Number($('#teAgeMin').value), ageMax: $('#teAgeMax').value === '' ? null : Number($('#teAgeMax').value), gender: $('#teGender').value, n: $('#teN').value, coach: $('#teCoach').value || null });
+  Object.assign(TE, { competitive: $('#teCompetitive') ? $('#teCompetitive').checked : TE.competitive, available: $('#teAvail').checked, name: $('#teName').value.trim(), category: $('#teCat').value.trim(), desc: $('#teDesc').value.trim(), ageMin: $('#teAgeMin').value === '' ? '' : Number($('#teAgeMin').value), ageMax: $('#teAgeMax').value === '' ? null : Number($('#teAgeMax').value), gender: $('#teGender').value, n: $('#teN').value, coach: $('#teCoach').value || null });
 }
 async function saveTeam() {
   collectTE();
@@ -136,6 +144,8 @@ async function saveTeam() {
     gender: data.gender || null, location_id: data.n || null, is_active: data.active,
     available_for_booking: data.available,
     training_schedule: data.schedule.map(s => ({ day: s.day, start: s.start, end: s.end })) };
+  // Só envia a classificação quando mudou (e só administrador): assim equipes continuam salvando mesmo antes da migração 060.
+  if (isAdminUser() && !!before?.competitive !== !!data.competitive) payload.competitive = !!data.competitive;
   if (seesFinance()) payload.available_payment_plans = PLANS.filter(p => plans.includes(p.id)).map(planLabel);
   try {
     const saved = await liveWrite('teams', payload, isNew ? null : data.id);
@@ -151,6 +161,16 @@ async function saveTeam() {
           .upsert({ team_id: teamId, coach_id: data.coach, is_head: true }, { onConflict: 'team_id,coach_id' });
         if (addError) throw addError;
       }
+    }
+    // Posições abertas: grava só a diferença
+    const oldPos = new Set(before?.openPositions || []), newPos = new Set(data.competitive ? data.openPositions : []);
+    for (const position of oldPos) if (!newPos.has(position)) {
+      const { error } = await financeDbClient().from('team_open_positions').delete().eq('team_id', teamId).eq('position', position);
+      if (error) throw error;
+    }
+    for (const position of newPos) if (!oldPos.has(position)) {
+      const { error } = await financeDbClient().from('team_open_positions').insert({ team_id: teamId, position });
+      if (error) throw error;
     }
     const oldDates = new Set(before?.blocked || []), newDates = new Set(data.blocked);
     for (const date of oldDates) if (!newDates.has(date)) {

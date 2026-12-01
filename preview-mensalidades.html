@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/apollo-huddle.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="atleta.css">
-  <link rel="stylesheet" href="portal-billing.css">
+  <link rel="stylesheet" href="portal-billing.css?v=21">
 
   <style>
     .preview-banner { background:#fffbeb; border-bottom:1px solid #fcd34d; color:#78350f; padding:12px 20px; text-align:center; font-size:13px; line-height:1.55; }
@@ -31,7 +31,9 @@
   <div id="toast" class="toast hide" role="status" aria-live="polite"></div>
   <script>
     'use strict';
-    const PORTAL = { selected: 'demo-ana', tab: 'pay', athletes: [{ id: 'demo-ana', full_name: 'Ana Oliveira' }, { id: 'demo-pedro', full_name: 'Ana Oliveira' }, {id:'demo-julia',full_name:'Ana Oliveira'}] };
+    const PORTAL = { selected: 'demo-ana', tab: 'pay', athletes: [{ id: 'demo-ana', full_name: 'Ana Oliveira', joined_at: '2026-07-05' }, { id: 'demo-pedro', full_name: 'Ana Oliveira', joined_at: '2026-10-02' }, {id:'demo-julia',full_name:'Ana Oliveira',joined_at:'2026-11-20'}, {id:'demo-lia',full_name:'Ana Oliveira',joined_at:'2024-03-10'}, {id:'demo-leo',full_name:'Ana Oliveira',joined_at:'2025-02-14'}] };
+    // Demonstração dos meses cobertos por pacote (na versão real isso vem da função de pacotes)
+    window.PortalPackages = { render: () => '', monthsOf: id => id === 'demo-lia' ? { '2026-01':'used','2026-02':'used','2026-03':'covered','2026-04':'covered','2026-05':'covered','2026-06':'refunded' } : {} };
     const portalEsc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
     const esc = portalEsc;
     const $ = selector => document.querySelector(selector);
@@ -39,7 +41,7 @@
     const portalMoney = value => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0) / 100);
     const money = portalMoney;
     const portalDate = value => value ? new Date(String(value).slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-    const demoPolicy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 5 }, graceDays: 0, fine: { type: 'FIXED', value: 400 }, tiers: [{ fromDay: 1, rate: 2, period: 'month' }, { fromDay: 8, rate: 5, period: 'month' }, { fromDay: 15, rate: 7, period: 'month' }, { fromDay: 31, rate: 10, period: 'month' }] };
+    const demoPolicy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 5 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }] }; // igual ao contrato 2027 (cláusula 5.1): multa única de 2% e juros simples de 1% ao mês
     let demoEngine, demoData;
     const demoReady = import('./js/billing-rules.mjs').then(engine => {
       demoEngine = engine;
@@ -56,6 +58,11 @@
           { id:'demo-paid', athlete_id:'demo-ana', asaas_payment_id:'demo-pay-paid', package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-08-01', due_date:'2026-08-20', paid_at:'2026-08-19', billing_type:'PIX', status:'RECEIVED', ...paid },
           { id:'demo-canceled', athlete_id:'demo-ana', asaas_payment_id:'demo-pay-canceled', package_name:'Treino adicional · exemplo cancelado', reference_month:'2026-08-01', due_date:'2026-08-15', billing_type:'PIX', status:'CANCELED', value_cents:5000 },
           { id:'demo-legacy', athlete_id:'demo-ana', asaas_payment_id:'demo-pay-legacy', package_name:'Mensalidade anterior sem composição', reference_month:'2026-07-01', due_date:'2026-07-20', paid_at:'2026-07-20', billing_type:'PIX', status:'RECEIVED', value_cents:18000, quote_state:'legacy' },
+          ...[['07','RECEIVED'],['08','CANCELED'],['09','REFUNDED'],['11','RECEIVED']].map(([m,st])=>({ id:'lia-'+m, athlete_id:'demo-lia', subscription_id:'sub-demo-lia', asaas_payment_id:'demo-pay-lia-'+m, package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-'+m+'-01', due_date:'2026-'+m+'-20', paid_at:st==='RECEIVED'?'2026-'+m+'-19':undefined, billing_type:'PIX', status:st, value_cents:20000 })),
+          { id:'lia-10', athlete_id:'demo-lia', subscription_id:'sub-demo-lia', asaas_payment_id:'demo-pay-lia-10', package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-10-01', due_date:'2026-10-20', billing_type:'PIX', status:'OVERDUE', demo_days:42, ...demoQuote('PIX',42) },
+          { id:'lia-12', athlete_id:'demo-lia', subscription_id:'sub-demo-lia', asaas_payment_id:'demo-pay-lia-12', package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-12-01', due_date:'2026-12-20', billing_type:'PIX', status:'PENDING', demo_days:0, ...paid },
+          ...['01','02','03','04','05','06','07','08','09','10','11'].map(m=>({ id:'leo-'+m, athlete_id:'demo-leo', subscription_id:'sub-demo-leo', asaas_payment_id:'demo-pay-leo-'+m, package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-'+m+'-01', due_date:'2026-'+m+'-20', paid_at:'2026-'+m+'-18', billing_type:'PIX', status:'RECEIVED', value_cents:20000 })),
+          { id:'leo-12', athlete_id:'demo-leo', subscription_id:'sub-demo-leo', asaas_payment_id:'demo-pay-leo-12', package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-12-01', due_date:'2026-12-20', billing_type:'PIX', status:'PENDING', demo_days:0, ...paid },
           { automatic_debit_status:'SCHEDULED',automatic_debit_ready:true,id:'demo-pedro-pending', athlete_id:'demo-pedro', subscription_id:'sub-demo-pedro', asaas_payment_id:'demo-pay-pedro', package_name:'Vôlei · 2 treinos por semana', reference_month:'2026-10-01', due_date:'2026-10-20', billing_type:'PIX', status:'PENDING', demo_days:0, ...paid }
         ],
         invoices: [{ asaas_invoice_id:'demo-nf-1', asaas_payment_id:'demo-pay-paid', status:'AUTHORIZED', number:'000123 · exemplo', effective_date:'2026-08-19', pdf_url:'https://sandbox.asaas.com/DEMONSTRACAO-nf.pdf', xml_url:'https://sandbox.asaas.com/DEMONSTRACAO-nf.xml', status_description:'Documento fictício para visualizar a apresentação. Os links não abrem nesta prévia.' }]
@@ -106,7 +113,7 @@
     }
     function toast(text) { const el=$('#toast'); el.textContent=text; el.classList.remove('hide'); }
     function portalRender() {
-      const scen={'demo-ana':'Mensalidade em atraso','demo-pedro':'Pagamento automático ativo','demo-julia':'Escolher forma de pagamento'};
+      const scen={'demo-ana':'Mensalidade em atraso','demo-pedro':'Pagamento automático ativo','demo-julia':'Escolher forma de pagamento','demo-lia':'Pacote, estorno e cancelada','demo-leo':'Tudo pago, mês em aberto'};
       $('#previewAthletes').innerHTML='<span>Situação de exemplo:</span>'+PORTAL.athletes.map(a=>`<button class="${a.id === PORTAL.selected ? 'on' : ''}" data-demo-athlete="${esc(a.id)}">${scen[a.id]}</button>`).join('');
       $('#main').innerHTML=window.PortalBilling.render(portalCurrent()) + '<section class="panel panel-pad billing-history"><h2>Histórico Tecnofit</h2><p class="muted small">Exemplo de exportação manual identificada separadamente das cobranças atuais.</p><div class="stat-line"><span><b>Mensalidade histórica</b><br><small>Recebido em 20/06/2026 · dados fictícios</small></span><b>R$ 180,00 · Recebido</b></div></section>';
     }
@@ -125,7 +132,7 @@
       });
     }).observe(document.body,{ childList:true,subtree:true });
   </script>
-  <script src="js/portal-billing.js"></script>
+  <script src="js/portal-billing.js?v=22"></script>
 
   <script>
     demoReady.then(async () => { await window.PortalBilling.load(); portalRender(); }).catch(error => { $('#main').textContent='Não foi possível carregar a prévia local: '+error.message; });

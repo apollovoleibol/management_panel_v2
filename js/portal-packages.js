@@ -242,5 +242,18 @@ window.PortalPackages = (() => {
     else if (t.hasAttribute('data-pkg-exit')) await openExit(t.dataset.pkgExit, t);
     else await sendExit(t);
   });
-  return { load, render, discount, total };
+  // Situação de cada mês coberto por pacote do atleta, para a faixa "Mês a mês" ('covered', 'wait', 'used' ou 'refunded')
+  function monthsOf(athleteId) {
+    const out = {};
+    for (const p of state.packages) {
+      if (p.athlete_id !== athleteId) continue;
+      for (const m of p.covered_months || []) {
+        const k = String(m.month).slice(0, 7);
+        out[k] = m.status === 'refunded' ? 'refunded' : m.status === 'used' ? 'used' : p.status === 'awaiting_payment' ? 'wait' : OPEN.includes(p.status) ? 'covered' : out[k];
+        if (!out[k]) delete out[k];
+      }
+    }
+    return out;
+  }
+  return { load, render, discount, total, monthsOf };
 })();
