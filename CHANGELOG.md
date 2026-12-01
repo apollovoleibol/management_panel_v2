@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.15.0 · Pacotes de mensalidade adiantada — 2026-12-02
+
+- Área do atleta: nova seção "Pague adiantado e economize" (3 a 11 meses, Pix ou cartão), com prévia de preço, termo com a taxa de saída e pagamento por Pix ou cartão. O pacote ativo mostra os meses cobertos e permite pedir a saída com o cálculo real do que volta.
+- O botão "Antecipar" deixou de existir: só se paga a mensalidade do mês (ou em atraso) ou um pacote. Meses futuros ficam informativos.
+- Servidor: função `billing-package` (cotação, compra, saída, aprovação pela equipe com segundo fator, encerramento) e ativação do pacote pelo webhook. Migração 057. O preço é sempre calculado no servidor.
+- A política de pacotes nasce desligada (`enabled=false`): nada aparece para as famílias até ser ligada.
+
 ## v2.14.0 · Cobrança: revisão de segurança — 2026-11-30
 
 - Mensalidades: teto de R$ 1.000 por mensalidade e no máximo o dobro do pacote do atleta; o pagador precisa ser o atleta ou o responsável cadastrado (outro CPF exige motivo, que fica registrado; atleta sem CPF no cadastro não pode ter mensalidade criada); limite diário de criações.

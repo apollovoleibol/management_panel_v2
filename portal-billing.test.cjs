@@ -163,9 +163,10 @@ test('refused automatic Pix recovery opens existing fixed title without selectin
  await f.api.load();await f.click('data-billing-pay','auto');assert.deepEqual(f.requests,[{action:'preview',paymentId:'auto'},{action:'payment',paymentId:'auto'}]);assert.match(f.dialog.innerHTML,/sandbox\.asaas\.com\/i\/existing/);assert.doesNotMatch(f.dialog.innerHTML,/data-billing-confirm/);
 });
 
-test('future competence says anticipate and current month says pay',async()=>{
+test('future competence cannot be paid on its own and current month says pay',async()=>{
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),current=today.slice(0,7),d=new Date(today+'T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+1,20);const next=d.toISOString().slice(0,7);
  const f=portalFixture({payments:[{id:'current',athlete_id:'a',status:'PENDING',reference_month:current,due_date:current+'-28',value_cents:20000},{id:'future',athlete_id:'a',status:'PENDING',reference_month:next,due_date:next+'-20',value_cents:20000}]});await f.api.load();const html=f.render();
- assert.match(html,/data-billing-pay="current"[^>]*>Pagar R\$ 200/);assert.match(html,/data-billing-pay="future"[^>]*>Antecipar/);assert.match(html,/Prevista/);
- await f.click('data-billing-pay','future');assert.deepEqual(f.requests,[{action:'preview',paymentId:'future'},{action:'payment',paymentId:'future'}]);
+ assert.match(html,/data-billing-pay="current"[^>]*>Pagar R\$ 200/);assert.doesNotMatch(html,/data-billing-pay="future"|Antecipar/);assert.match(html,/Prevista/);
+ await f.click('data-billing-pay','future');assert.deepEqual(f.requests,[]);                       // nem pelo clique direto
+ await f.click('data-billing-confirm','future','PIX');assert.deepEqual(f.requests,[]);
 });

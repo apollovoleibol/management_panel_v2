@@ -164,3 +164,75 @@
 .pbd-option b small{font-size:11px;font-weight:500;color:var(--muted)}
 .pb-choose{border-color:color-mix(in srgb,var(--brand) 35%,var(--line));background:var(--surface)}
 .pb-choose .pb-auto-icon{background:var(--brand-soft);color:var(--brand)}
+
+/* ─── Pacotes (pague adiantado) ─── */
+.pk-card{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;box-shadow:var(--shadow);animation:pb-rise .45s cubic-bezier(.2,.8,.2,1) .08s both}
+.pk-card strong{display:block;font-size:15px;color:var(--ink)}
+.pk-card p{margin:4px 0 10px;color:var(--ink-2);font-size:13.5px}
+.pk-icon{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--brand-ink);background:var(--brand-soft)}
+.pk-card.is-on .pk-icon{color:var(--ok);background:var(--ok-soft)}
+.pk-card.is-wait .pk-icon{color:var(--warn);background:var(--warn-soft)}
+.pk-months{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pk-m{font-size:11.5px;font-weight:700;text-transform:uppercase;padding:4px 9px;border-radius:999px;color:var(--ok);background:var(--ok-soft)}
+.pk-m.is-used{color:var(--muted);background:var(--surface-3)}
+.pk-m.is-refunded{color:var(--muted);background:var(--surface-3);text-decoration:line-through}
+.pk-glyph{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pk-dialog .pk-label{display:block;font-size:14px;font-weight:600;margin:4px 0 8px}
+
+/* Os 12 meses do ano */
+.pk-tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:0 0 10px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pk-tile{position:relative;height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 13px/1 inherit;text-transform:uppercase;letter-spacing:.02em;display:grid;place-items:center;cursor:pointer;
+  transition:transform .18s cubic-bezier(.2,.9,.3,1.2),background-color .2s,color .2s,border-color .2s,box-shadow .2s}
+.pk-tile i{position:absolute;right:5px;top:4px;font-size:12px;display:grid;font-style:normal}
+.pk-tile.is-open:hover{border-color:color-mix(in srgb,var(--brand) 50%,var(--line))}
+.pk-tile.is-on{background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 82%,#fff),var(--brand));border-color:var(--brand);color:#fff;transform:translateY(-2px);box-shadow:0 6px 14px -8px var(--brand)}
+.pk-tile.is-off{background:var(--surface-3);border-color:transparent;color:var(--muted);cursor:not-allowed}
+.pk-tile.is-off[aria-label*="pago"] i{color:var(--ok)}
+.pk-tile.is-late{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink);cursor:not-allowed}
+.pk-tiles.is-locked .pk-tile.is-off{opacity:.55;border:1.5px dashed var(--line)}
+.pk-tile:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.pk-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;color:var(--muted);font-size:12px;margin:0 0 14px}
+.pk-key{display:inline-flex;align-items:center;gap:6px}
+.pk-key i{display:inline-block;width:12px;height:12px;border-radius:4px}
+.pk-key .k-on{background:var(--brand)}.pk-key .k-off{background:var(--surface-3);border:1px solid var(--line)}
+
+/* O ganho em destaque */
+.pk-summary{margin-bottom:12px}
+.pk-gain{display:flex;align-items:center;gap:14px;background:var(--ok-soft);color:var(--ok);border-radius:16px;padding:14px 16px;animation:pk-bump .35s ease}
+.pk-gain-ic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--ok);color:#fff;font-size:24px}
+.pk-gain small{display:block;font-size:13px;font-weight:600}
+.pk-gain b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pk-pill{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;background:var(--ok);color:#fff;font-size:12px;font-weight:700}
+@keyframes pk-bump{40%{transform:scale(1.02)}}
+.pk-compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pk-compare>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.pk-compare small{display:block;color:var(--muted);font-size:12px}
+.pk-compare s{font-size:17px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pk-compare b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.pk-compare .is-pkg{border-color:var(--ok);background:var(--surface)}
+.pk-sub{margin:10px 0 0;color:var(--ink-2);font-size:13px}
+
+/* Forma de pagamento com ícones */
+.pk-methods{display:grid;gap:8px;margin-bottom:12px}
+.pk-method{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;background:var(--surface);transition:border-color .2s,background-color .2s}
+.pk-method:has(input:checked){border-color:var(--brand);background:var(--brand-soft)}
+.pk-method input{accent-color:var(--brand);width:18px;height:18px;flex:none}
+.pk-brand{width:26px;height:26px;flex:none}
+.pk-cardic{fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pk-method span{flex:1;display:flex;flex-direction:column}
+.pk-method small{color:var(--ok);font-size:12.5px;font-weight:600}
+.pk-method em{font-style:normal;font-size:11px;font-weight:700;color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:3px 8px;white-space:nowrap}
+.pk-terms{font-size:12.5px}
+.pk-block{display:flex;gap:12px;align-items:flex-start;background:var(--brand-soft);color:var(--brand-ink);border-radius:14px;padding:14px;margin:6px 0 14px}
+.pk-block-ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#fff;font-size:20px}
+.pk-block strong{display:block;font-size:15px}.pk-block p{margin:4px 0 0;font-size:13.5px}
+
+/* Saída */
+.pk-line{display:flex;justify-content:space-between;gap:12px;margin:6px 0;font-size:14px}
+.pk-line b{font-variant-numeric:tabular-nums}
+.pk-strong{border-top:1px solid var(--line-2);padding-top:8px;font-weight:700}
+.pk-dialog .pk-summary{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:14px}
+.pk-dialog #pkgSummary{background:none;border:0;padding:0}
+.pk-select{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 10px;background:var(--surface);color:var(--ink);font:inherit;margin-bottom:8px}
+@media(max-width:420px){.pk-gain b{font-size:26px}.pk-compare b{font-size:18px}}
+@media(prefers-reduced-motion:reduce){.pk-card,.pk-gain{animation:none}.pk-tile{transition:none}}

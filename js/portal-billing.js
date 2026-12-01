@@ -108,8 +108,10 @@ window.PortalBilling = (() => {
     }
     const pending=['pending','updating'].includes(String(payment.quote_state).toLowerCase());
     const failed=['REFUSED','CANCELLED'].includes(payment.automatic_debit_status);
-    const future=monthKey(payment)!=='unknown' && monthKey(payment)>todayKey().slice(0,7) && !isOverdue(payment);
-    const label=pending ? 'Atualizando valor…' : compact ? (future ? 'Antecipar' : 'Pagar') : `${future ? 'Antecipar' : 'Pagar'} ${amount(total(payment)) ? portalMoney(total(payment)) : 'mensalidade'}`;
+    const future=isFuture(payment);
+    // Mês futuro não se paga avulso: só a mensalidade do mês ou um pacote (seção "Pague adiantado")
+    if(future) return compact ? '' : `<p class="pb-auto-line"><span class="pb-dot" aria-hidden="true"></span>Disponível para pagar em ${esc(monthName(monthKey(payment)))}.</p>`;
+    const label=pending ? 'Atualizando valor…' : compact ? 'Pagar' : `Pagar ${amount(total(payment)) ? portalMoney(total(payment)) : 'mensalidade'}`;
     return `${failed ? '<p class="pb-auto-line is-bad">O débito automático não foi confirmado. Pague manualmente.</p>' : ''}<button class="btn ${compact ? 'sm' : 'primary pb-cta'}" data-billing-pay="${esc(payment.id)}" ${state.busy || pending ? 'disabled' : ''}>${label}</button>`;
   }
   function forecastBlock(row) {
@@ -123,6 +125,7 @@ window.PortalBilling = (() => {
   }
   const todayKey = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const up = row => String(row.status || '').toUpperCase();
+  const isFuture = row => monthKey(row) !== 'unknown' && monthKey(row) > todayKey().slice(0, 7) && !isOverdue(row);
   function isOverdue(row) { return payable.has(up(row)) && (up(row)==='OVERDUE' || (/^\d{4}-\d{2}-\d{2}$/.test(row.due_date||'') && row.due_date<todayKey())); }
   function chip(row) {
     const st=up(row);
@@ -192,6 +195,7 @@ window.PortalBilling = (() => {
       state.error = 'Não foi possível carregar as cobranças. Tente atualizar em instantes.';
     } finally { state.loading = false; }
     try {const {data,error}=await financeDbClient().rpc('billing_delinquency_state');state.delinquency=!error && Array.isArray(data)?data:[];}catch{state.delinquency=[];}
+    try { await window.PortalPackages?.load(); } catch { /* Pacotes são opcionais: a mensalidade segue funcionando. */ }
     notify();
   }
   async function autoRequest(action,subscriptionId,extra={}) {
@@ -257,6 +261,7 @@ window.PortalBilling = (() => {
       ${overdueAlert(athlete, overdue)}
       ${state.error ? '' : hero}
       ${state.error ? '' : autoCard(athlete)}
+      ${state.error ? '' : (window.PortalPackages?.render(athlete, { base: state.subscriptions.find(s => s.athlete_id === athlete.id && ['active', 'pending', 'awaiting_choice'].includes(s.status) && s.base_cents > 0)?.base_cents }) || '')}
       ${others.length ? `<h3 class="pb-title">Também em aberto</h3><div class="pb-list">${others.map(p=>`<div class="pb-open"><span class="pb-row-month">${esc(shortMonth(monthKey(p)))}</span><span class="pb-row-main"><strong>${amount(total(p)) ? portalMoney(total(p)) : '—'}</strong><small>Vence ${portalDate(p.due_date)} · ${esc(chip(p)[0])}</small></span>${payButton(p,true)}</div>`).join('')}</div>` : ''}
       ${rest.length ? `<h3 class="pb-title">Histórico</h3><div class="pb-list">${rest.map(historyRow).join('')}</div>` : ''}
     </section>`;
@@ -275,7 +280,7 @@ window.PortalBilling = (() => {
   async function preview(id, trigger) {
     if (state.busy || state.error) return;
     const row = state.payments.find(p => p.id === id && p.athlete_id === PORTAL.selected);
-    if (!row || automaticPayment(row) || !payable.has(String(row.status).toUpperCase()) || ['pending', 'updating'].includes(String(row.quote_state).toLowerCase())) return;
+    if (!row || isFuture(row) || automaticPayment(row) || !payable.has(String(row.status).toUpperCase()) || ['pending', 'updating'].includes(String(row.quote_state).toLowerCase())) return;
     state.busy = true; trigger.disabled = true; loading(trigger, true); state.choice = null;
     try {
       message('Consultando as formas de pagamento…');
@@ -303,7 +308,7 @@ window.PortalBilling = (() => {
     if (state.busy || state.error) return;
     if (method && (!state.choice || state.choice.id !== id || state.choice.athleteId !== PORTAL.selected || !state.choice.methods.includes(method))) return;
     const row = state.payments.find(p => p.id === id && p.athlete_id === PORTAL.selected);
-    if (!row || automaticPayment(row) || !payable.has(String(row.status).toUpperCase()) || ['pending', 'updating'].includes(String(row.quote_state).toLowerCase())) return;
+    if (!row || isFuture(row) || automaticPayment(row) || !payable.has(String(row.status).toUpperCase()) || ['pending', 'updating'].includes(String(row.quote_state).toLowerCase())) return;
     state.busy = true; trigger.disabled = true; loading(trigger, true);
     let opened = false;
     try {
@@ -406,5 +411,7 @@ window.PortalBilling = (() => {
       if (row && paid.has(up(row))) celebrate(row); else message('Ainda não recebemos a confirmação do Asaas. Se você já pagou, aguarde alguns instantes e atualize.'); }
   });
   document.addEventListener('close', event => { if (event.target.id === 'billingDialog') { state.choice = null; portalRender(); } }, true);
-  return { load, render, safeUrl, notify };
+  // Para a tela de pacotes: cobranças do atleta (só leitura) e a data de hoje em Brasília
+  const paymentsOf = athleteId => state.payments.filter(p => p.athlete_id === athleteId && up(p) !== 'DELETED').map(p => ({ status: up(p), due_date: p.due_date, reference_month: p.reference_month }));
+  return { load, render, safeUrl, notify, ui: { openSheet, dialogHead, loading, message, safeUrl, monthName, shortMonth, payments: paymentsOf, today: todayKey } };
 })();
