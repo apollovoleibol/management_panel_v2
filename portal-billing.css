@@ -173,6 +173,7 @@
 .pk-card.is-on .pk-icon{color:var(--ok);background:var(--ok-soft)}
 .pk-card.is-wait .pk-icon{color:var(--warn);background:var(--warn-soft)}
 .pk-months{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pk-ending{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fff7e0;color:#6b4a00;font-size:.9rem;line-height:1.4}
 .pk-m{font-size:11.5px;font-weight:700;text-transform:uppercase;padding:4px 9px;border-radius:999px;color:var(--ok);background:var(--ok-soft)}
 .pk-m.is-used{color:var(--muted);background:var(--surface-3)}
 .pk-m.is-refunded{color:var(--muted);background:var(--surface-3);text-decoration:line-through}

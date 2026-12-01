@@ -100,6 +100,18 @@ export async function activatePackage({ admin, env, asaas, paymentId }) {
   const { data: pkg } = await admin.from('billing_packages').select('*').eq('env', env).eq('asaas_payment_id', paymentId).maybeSingle().throwOnError();
   if (!pkg) return { handled: false };
   if (['active', 'completed', 'exit_requested', 'exited'].includes(pkg.status)) return { handled: true, already: true };
+  // Pagamento que chegou depois de a tentativa ser descartada: só ativa se a família não tiver outro pacote em aberto.
+  // Se tiver, o dinheiro já entrou e a equipe precisa decidir (devolver ou manter): fica registrado na auditoria.
+  const { data: others } = await admin.from('billing_packages').select('id,status').eq('env', env).eq('athlete_id', pkg.athlete_id).in('status', ['awaiting_payment', 'active', 'exit_requested']).throwOnError();
+  if ((others || []).some(o => o.id !== pkg.id)) {
+    await audit(admin, env, { action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, value_cents: pkg.total_cents, detail: { reason: 'paid_after_cancel', payment_id: paymentId } });
+    return { handled: true, blocked: true };
+  }
+  // Mensalidade avulsa paga dentro do período entre a compra e a confirmação: cobrança em dobro a devolver, registrada para a equipe.
+  const covered = coveredMonths(pkg.start_month, pkg.months).map(m => m.slice(0, 7));
+  const { data: monthly } = await admin.from('billing_payments').select('status,due_date,asaas_payment_id').eq('env', env).eq('athlete_id', pkg.athlete_id).is('package_id', null).throwOnError();
+  const doublePaid = (monthly || []).filter(p => PAID.has(p.status) && p.asaas_payment_id !== paymentId && covered.includes(String(p.due_date || '').slice(0, 7)));
+  if (doublePaid.length) await audit(admin, env, { action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, detail: { reason: 'month_paid_twice', months: doublePaid.map(p => String(p.due_date).slice(0, 7)) } });
   const replaced = await stopRecurrence(admin, asaas, env, pkg.athlete_id);
   const now = new Date().toISOString();
   await admin.from('billing_packages').update({ status: 'active', paid_at: now, updated_at: now, replaced_subscription_id: replaced || pkg.replaced_subscription_id }).eq('id', pkg.id).throwOnError();
@@ -107,6 +119,15 @@ export async function activatePackage({ admin, env, asaas, paymentId }) {
   await admin.from('billing_payments').update({ package_id: pkg.id }).eq('env', env).eq('asaas_payment_id', paymentId).throwOnError();
   await audit(admin, env, { action: 'package_activate', athlete_id: pkg.athlete_id, package_id: pkg.id, value_cents: pkg.total_cents, detail: { months: pkg.months } });
   return { handled: true, activated: true };
+}
+
+// Aviso de estorno do Asaas: a devolução aprovada pela equipe passa a "devolvida". Idempotente.
+export async function settleExitRefund({ admin, env, paymentId }) {
+  const { data: pkg } = await admin.from('billing_packages').select('id,athlete_id').eq('env', env).eq('asaas_payment_id', paymentId).maybeSingle().throwOnError();
+  if (!pkg) return { handled: false };
+  const { data: done } = await admin.from('billing_package_exits').update({ status: 'refunded' }).eq('package_id', pkg.id).eq('env', env).eq('status', 'approved').select('id').throwOnError();
+  if (done?.length) await audit(admin, env, { action: 'package_exit_approve', athlete_id: pkg.athlete_id, package_id: pkg.id, detail: { exit_id: done[0].id, refund_confirmed: true } });
+  return { handled: true, settled: done?.length || 0 };
 }
 
 // Fim do pacote: encerra e devolve a família à mensalidade (nova escolha da forma de pagamento).
@@ -150,6 +171,12 @@ export async function handlePackage(ctx) {
     const elig = eligibility({ subscription: c.subscription, payments: c.payments, hasPackage: c.hasActive, today });
     if (!elig.ok) { if (a === 'purchase') throw new UserError(elig.reason); return { eligible: false, reason: elig.reason }; }
     const start = packageStart(c.paidMonths, today);
+    // Pacote nunca atravessa o ano: sem meses suficientes até dezembro, só resta a mensalidade avulsa.
+    if (12 - Number(start.slice(5, 7)) + 1 < policy.minMonths || start.slice(0, 4) !== today.slice(0, 4)) {
+      const reason = 'Não há meses suficientes neste ano para um pacote. Continue pagando a mensalidade mês a mês.';
+      if (a === 'purchase') throw new UserError(reason);
+      return { eligible: false, reason, calendar: true };
+    }
     const quote = quotePackage({ baseCents: c.subscription.base_cents, months: Number(input.months), method: input.method, policy, start });
     // Um mês já pago dentro do período escolhido seria cobrado duas vezes.
     if (quote.coveredMonths.some(m => c.paidMonths.has(m.slice(0, 7)))) {
@@ -166,6 +193,13 @@ export async function handlePackage(ctx) {
 
     // Uma tentativa por vez: a anterior aguardando pagamento é descartada.
     const { data: stale } = await admin.from('billing_packages').select('id,asaas_payment_id').eq('env', env).eq('athlete_id', input.athleteId).eq('status', 'awaiting_payment').throwOnError();
+    for (const s of stale || []) {
+      // Pagamento já feito e ainda não processado pelo aviso: descartar a tentativa faria o pacote pago ser ativado depois de outro.
+      if (s.asaas_payment_id) {
+        const remote = await asaas(`/payments/${encodeURIComponent(s.asaas_payment_id)}`).catch(() => null);
+        if (PAID.has(String(remote?.status))) throw new UserError('Seu pagamento anterior está sendo confirmado. Aguarde alguns minutos e atualize a página.');
+      }
+    }
     for (const s of stale || []) {
       if (s.asaas_payment_id) { try { await asaas(`/payments/${encodeURIComponent(s.asaas_payment_id)}`, 'DELETE'); } catch { /* já removida */ } }
       await admin.from('billing_packages').update({ status: 'canceled', updated_at: new Date().toISOString() }).eq('id', s.id).throwOnError();
@@ -218,6 +252,8 @@ export async function handlePackage(ctx) {
     if (!ex || ex.status !== 'requested') throw new UserError('Pedido de saída não encontrado ou já decidido.');
     const { data: pkg } = await admin.from('billing_packages').select('*').eq('id', ex.package_id).single().throwOnError();
     const now = new Date().toISOString();
+    // Quem pediu a saída (por exemplo, um responsável que também é da equipe) não a aprova sozinho.
+    if (a === 'exit_approve' && ex.requested_by && ex.requested_by === userId) throw new UserError('Outra pessoa da equipe precisa aprovar este pedido.');
     if (a === 'exit_reject') {
       await admin.from('billing_package_exits').update({ status: 'rejected', decided_by: userId, decided_at: now }).eq('id', ex.id).eq('status', 'requested').throwOnError();
       await admin.from('billing_packages').update({ status: 'active', updated_at: now }).eq('id', pkg.id).throwOnError();
@@ -237,13 +273,19 @@ export async function handlePackage(ctx) {
     try {
       if (calc.refundCents > 0) {
         const r = await asaas(`/payments/${encodeURIComponent(pkg.asaas_payment_id)}/refund`, 'POST', { value: calc.refundCents / 100, description: `Saída do pacote Apollo: devolução de ${money(calc.refundCents)}` });
-        ref = r?.id || r?.status || 'ok';
+        if (!r?.id) throw new UserError('O Asaas não confirmou o pedido de devolução. Tente novamente.');
+        ref = r.id;
       }
     } catch (e) {
-      await admin.from('billing_package_exits').update({ status: 'requested', decided_by: null, decided_at: null }).eq('id', ex.id);
+      // Recusa clara do Asaas: nada foi devolvido, o pedido volta para decisão. Falha sem resposta (tempo esgotado, erro 5xx):
+      // o estorno pode ter sido criado, então o pedido fica "aprovado" e a equipe confere no Asaas antes de qualquer nova tentativa.
+      if (e?.userFacing) await admin.from('billing_package_exits').update({ status: 'requested', decided_by: null, decided_at: null }).eq('id', ex.id);
+      else { await audit(admin, env, { actor: userId, action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, detail: { reason: 'refund_unconfirmed', exit_id: ex.id } });
+        throw new UserError('O Asaas não respondeu. Confira em Cobranças do Asaas se a devolução foi criada antes de tentar de novo.'); }
       throw e;
     }
-    await admin.from('billing_package_exits').update({ status: 'refunded', asaas_refund_ref: ref }).eq('id', ex.id).throwOnError();
+    // O Asaas pode exigir autorização do dono da conta: só vira "devolvido" quando o aviso de estorno chega (settleExitRefund).
+    await admin.from('billing_package_exits').update({ status: calc.refundCents > 0 ? 'approved' : 'refunded', asaas_refund_ref: ref }).eq('id', ex.id).throwOnError();
     await admin.from('billing_packages').update({ status: 'exited', updated_at: now }).eq('id', pkg.id).throwOnError();
     await admin.from('billing_package_months').update({ status: 'refunded' }).eq('package_id', pkg.id).eq('status', 'covered').gt('month', monthStart(today)).throwOnError();
     await audit(admin, env, { actor: userId, action: 'package_exit_approve', athlete_id: pkg.athlete_id, package_id: pkg.id, value_cents: calc.refundCents, detail: { exit_id: ex.id, exemption_accepted: input.exemptionAccepted === true } });

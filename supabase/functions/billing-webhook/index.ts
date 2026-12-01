@@ -5,7 +5,7 @@ import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
-import {activatePackage,PAID as PACKAGE_PAID} from '../_shared/billing-packages.mjs';
+import {activatePackage,settleExitRefund,PAID as PACKAGE_PAID} from '../_shared/billing-packages.mjs';
 
 const BASE = Deno.env.get('ASAAS_BASE_URL') || 'https://api-sandbox.asaas.com/v3';
 const ENV = BASE.includes('sandbox') ? 'sandbox' : 'production';
@@ -117,7 +117,9 @@ Deno.serve(async request => {
     if (p?.id && String(evt.event).startsWith('PAYMENT_')) p = await confirmedPayment(p, evt.event);
     if (p?.id) {
       let sub = null;
-      const initial=p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
+      // Pix de pacote não tem assinatura e não é o primeiro pagamento do Pix Automático: não consulta aquela API
+      const {data:ownPackage}=await admin.from('billing_packages').select('id').eq('env',ENV).eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
+      const initial=!ownPackage && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
       // Cobrança pode chegar antes de SUBSCRIPTION_CREATED. O checkout identifica
@@ -138,6 +140,8 @@ Deno.serve(async request => {
       if(initial?.authorization && sub)await reconcileFirstPayment(admin,initial.authorization,sub,ENV);
       // Pagamento de pacote confirmado: ativa o pacote (idempotente; o aviso pode repetir)
       if (PACKAGE_PAID.has(String(p.status)) && String(evt.event).startsWith('PAYMENT_')) await activatePackage({ admin, env: ENV, asaas: providerCall, paymentId: p.id });
+      // Estorno confirmado pelo Asaas (o pagamento foi reconsultado acima): a devolução do pacote aprovada vira "devolvida"
+      if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED'].includes(evt.event)) await settleExitRefund({ admin, env: ENV, paymentId: p.id });
     }
     if (evt.event.startsWith('INVOICE_')) {
       if (!evt.invoice?.id) throw new Error('Invoice payload missing');

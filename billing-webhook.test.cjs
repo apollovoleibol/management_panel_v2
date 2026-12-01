@@ -11,7 +11,7 @@ const replaceModule = import('./supabase/functions/_shared/billing-replace.mjs')
 const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/functions/billing-webhook/index.ts`, 'utf8').replace(/^import .*;\r?\n/gm, ''));
 
 function harness(failures = [], paymentExtra = {}) {
-  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
+  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], packagePayments:new Set(), policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
   const admin = { from(table) {
     const query = { op: 'select', value: null, filters: {}, throwing: false,
       select() { return this; }, eq(k, v) { this.filters[k] = v; return this; },
@@ -60,7 +60,8 @@ function harness(failures = [], paymentExtra = {}) {
             if(this.op==='select')data=this.singleResult?rows[0]||null:rows;
             if(this.op==='update'){rows.forEach(row=>Object.assign(row,this.value));data=this.singleResult?rows[0]||null:rows;}
           }
-          if (table === 'billing_policy_versions') data = state.policyVersions.filter(row => !this.upperBound || Date.parse(row[this.upperBound[0]]) <= Date.parse(this.upperBound[1])).sort((a, b) => b.version - a.version)[0] || null;
+          if (table === 'billing_packages') data = state.packagePayments.has(this.filters.asaas_payment_id) ? { id: 'pkg' } : null;
+          if (table === 'billing_policy_versions') data =state.policyVersions.filter(row => !this.upperBound || Date.parse(row[this.upperBound[0]]) <= Date.parse(this.upperBound[1])).sort((a, b) => b.version - a.version)[0] || null;
           if (table === 'billing_subscriptions') {
             const rows = [...state.subscriptions.values()].filter(row => Object.entries(this.filters).every(([k,v]) => row[k] === v));
             if (this.op === 'select') data = rows[0] || null;
@@ -112,6 +113,13 @@ function pixInitialFixture({conciliation='qr_first',customer='cus_demo',env='san
 test('a received payment asks for package activation and a pending one does not',async()=>{
  const paid=harness();assert.equal((await paid.send()).status,200);assert.deepEqual(paid.state.packageActivations,['pay-test']);
  const pending=harness([],{status:'PENDING'});await pending.send('test-secret',{id:'evt-p',event:'PAYMENT_CREATED',payment:{id:'pay-pend',value:105.9,status:'PENDING'}});assert.deepEqual(pending.state.packageActivations,[]);
+});
+test('a package Pix payment (has a pixTransaction, no subscription) never queries the Pix Automático API and activates the package',async()=>{
+ const h=harness([],{pixTransaction:'tx-package'});h.state.packagePayments.add('pay-test');
+ const reply=await h.send();assert.equal(reply.status,200);
+ assert.deepEqual(h.state.packageActivations,['pay-test']);assert.ok(!h.state.lookups.some(url=>url.includes('/pix/transactions')),'package payments must not trigger the first-payment lookup');
+ const other=harness([],{pixTransaction:'tx-other'});          // um Pix avulso que não é de pacote continua passando pela conferência
+ assert.equal((await other.send()).status,500);               // a consulta de teste não está simulada: segue o caminho antigo (e falha como antes)
 });
 test('verified first Pix received remains paid and family-linked after authorization refusal',async()=>{
  const h=pixInitialFixture();assert.equal((await h.send('test-secret',h.event)).status,200);

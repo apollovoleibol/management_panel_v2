@@ -1,6 +1,7 @@
 // Regras e ações de pacote, com banco e Asaas falsos em memória.
+import { UserError } from './supabase/functions/_shared/billing-guard.mjs';
 import assert from 'node:assert/strict';
-import { discountPercent, quotePackage, exitCalc, eligibility, packageStart, monthsUsed, withinRegret, handlePackage, activatePackage, finishDuePackages, TERMS_VERSION } from './supabase/functions/_shared/billing-packages.mjs';
+import { discountPercent, quotePackage, exitCalc, eligibility, packageStart, monthsUsed, withinRegret, handlePackage, activatePackage, finishDuePackages, settleExitRefund, TERMS_VERSION } from './supabase/functions/_shared/billing-packages.mjs';
 
 const policy = { enabled: true, minMonths: 3, maxMonths: 11, exitFeePercent: 20, regretDays: 7, pix: { start: 7, step: 1.5, cap: 13 }, card: { start: 5, step: 1, cap: 9 } };
 
@@ -136,6 +137,20 @@ for (const [name, opts, over, msg] of [
   assert.equal((await buy(s, { months: 3 })).quote.totalCents, 41850);                // fev a abr não toca no mês pago
 }
 
+{ // pacote nunca atravessa o ano: sem 3 meses livres até dezembro só resta a mensalidade avulsa
+  const at2 = d => ({ now: new Date(d) });
+  const ok = setup(); const oct = await handlePackage(ok.ctx({ action: 'quote', athleteId: ok.athlete, months: 3, method: 'PIX' }, at2('2027-10-05T15:00:00Z'))); assert.equal(oct.eligible, true); assert.equal(oct.quote.endMonth, '2027-12-01');
+  for (const day of ['2027-11-05T15:00:00Z', '2027-12-05T15:00:00Z']) {
+    const s = setup(); const q = await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 3, method: 'PIX' }, at2(day)));
+    assert.equal(q.eligible, false); assert.match(q.reason, /mês a mês/);
+    await assert.rejects(handlePackage(s.ctx({ action: 'purchase', athleteId: s.athlete, months: 3, method: 'PIX', acceptTerms: true, termsVersion: TERMS_VERSION }, at2(day))), /mês a mês/);
+    assert.equal(s.db.t.billing_packages.length, 0); assert.equal(s.calls.filter(c => c.path === '/payments').length, 0);
+  }
+  // dezembro com os meses seguintes "pagos": começar em janeiro do ano seguinte também é recusado
+  const s = setup({ payments: ['10', '11', '12'].map(m => ({ status: 'RECEIVED', due_date: `2027-${m}-10` })) });
+  assert.equal((await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 3, method: 'PIX' }, at2('2027-10-05T15:00:00Z')))).eligible, false);
+}
+
 // ---- Ativação (webhook) --------------------------------------------------------------
 const s = setup({ payments: [{ status: 'RECEIVED', due_date: '2027-01-10' }, { status: 'PENDING', due_date: '2027-02-10' }] });
 await buy(s); const payId = s.db.t.billing_packages[0].asaas_payment_id;
@@ -152,6 +167,18 @@ assert.equal(s.calls.filter(c => c.method === 'DELETE').length, deletes);       
 await assert.rejects(buy(s), /já tem um pacote|configurada/);                                    // um pacote por atleta
 
 // ---- Saída ------------------------------------------------------------------------------
+{ // casos raros de pagamento
+  const noAsaas = async () => ({});
+  const late = setup(); await buy(late); const first = late.db.t.billing_packages[0]; first.status = 'canceled';                 // tentativa descartada, mas o pagamento chegou
+  await buy(late, { months: 4 });                                                                                                    // e a família abriu outra
+  const blocked = await activatePackage({ admin: late.db, env: 'sandbox', asaas: noAsaas, paymentId: first.asaas_payment_id });
+  assert.equal(blocked.blocked, true); assert.equal(first.status, 'canceled'); assert.ok(late.db.t.billing_audit_log.some(r => r.detail?.reason === 'paid_after_cancel'));
+  const solo = setup(); await buy(solo); solo.db.t.billing_packages[0].status = 'canceled';
+  assert.equal((await activatePackage({ admin: solo.db, env: 'sandbox', asaas: noAsaas, paymentId: solo.db.t.billing_packages[0].asaas_payment_id })).activated, true);   // sem outro pacote: dinheiro recebido vira pacote
+  const dbl = setup(); await buy(dbl); dbl.db.t.billing_payments.push({ env: 'sandbox', athlete_id: dbl.athlete, status: 'RECEIVED', due_date: '2027-03-10', asaas_payment_id: 'pay_monthly', package_id: null });
+  await activatePackage({ admin: dbl.db, env: 'sandbox', asaas: noAsaas, paymentId: dbl.db.t.billing_packages[0].asaas_payment_id });
+  assert.deepEqual(dbl.db.t.billing_audit_log.find(r => r.detail?.reason === 'month_paid_twice').detail.months, ['2027-03']);
+}
 const at = now => ({ now: new Date(now) });
 const quoteExit = (extra = {}, when = '2027-03-10T15:00:00Z') => handlePackage(s.ctx({ action: 'exit_quote', packageId: pkg.id, ...extra }, at(when)));
 pkg.paid_at = '2027-01-20T10:00:00Z';
@@ -166,10 +193,17 @@ const exitId = s.db.t.billing_package_exits[0].id;
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, { staff: false, isStaff: async () => false })), /Apenas administração/);
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, { mfaOk: false })), /segundo fator/);
 // sem conferir o atestado, a taxa de 20% é aplicada na aprovação
-const done = await handlePackage(s.ctx({ action: 'exit_approve', exitId, exemptionAccepted: false }, at('2027-03-10T15:00:00Z')));
+await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, at('2027-03-10T15:00:00Z'))), /Outra pessoa da equipe/);   // quem pediu não aprova
+assert.equal(s.calls.filter(c => c.path.endsWith('/refund')).length, 0);
+const done = await handlePackage(s.ctx({ action: 'exit_approve', exitId, exemptionAccepted: false }, { userId: 'staff1', ...at('2027-03-10T15:00:00Z') }));
 assert.equal(done.refundCents, 39720);
 const refund = s.calls.filter(c => c.path.endsWith('/refund')).pop(); assert.equal(refund.body.value, 397.2);
-assert.deepEqual([s.db.t.billing_packages[0].status, s.db.t.billing_package_exits[0].status], ['exited', 'refunded']);
+// o Asaas pode esperar a autorização do dono da conta: só vira "devolvido" quando o aviso de estorno chega
+assert.deepEqual([s.db.t.billing_packages[0].status, s.db.t.billing_package_exits[0].status, s.db.t.billing_package_exits[0].asaas_refund_ref], ['exited', 'approved', 'ref_1']);
+assert.deepEqual(await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: 'outro' }), { handled: false });
+assert.equal((await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: payId })).settled, 1);
+assert.equal(s.db.t.billing_package_exits[0].status, 'refunded');
+assert.equal((await settleExitRefund({ admin: s.db, env: 'sandbox', paymentId: payId })).settled, 0);                 // repetir o aviso não muda nada
 assert.equal(s.db.t.billing_package_months.filter(m => m.status === 'refunded').length, 4);        // abril a julho: só os meses futuros são devolvidos
 await assert.rejects(handlePackage(s.ctx({ action: 'exit_approve', exitId }, at('2027-03-10T15:00:00Z'))), /já decidido/);
 assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.billing_audit_log.some(r => r.action === a)));
@@ -183,5 +217,25 @@ assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.bil
   assert.equal(f.db.t.billing_packages[0].status, 'completed');
   const resumed = f.db.t.billing_subscriptions.find(x => x.status === 'awaiting_choice'); assert.equal(resumed.base_cents, 15000); assert.equal(resumed.due_day, 10);
   assert.equal((await finishDuePackages({ admin: f.db, env: 'sandbox', today: '2027-09-01' })).finished, 0);                       // idempotente
+}
+{ // Asaas fora do ar na devolução: nada de nova tentativa às cegas; recusa clara volta para decisão
+  const mk = async () => { const f = setup(); await buy(f); const id = f.db.t.billing_packages[0].asaas_payment_id; await activatePackage({ admin: f.db, env: 'sandbox', asaas: async () => ({}), paymentId: id });
+    const k = f.db.t.billing_packages[0]; k.paid_at = '2027-01-20T10:00:00Z';
+    await handlePackage(f.ctx({ action: 'exit_request', packageId: k.id }, at('2027-03-10T15:00:00Z'))); return f; };
+  const approve = (f, asaas) => { const c = f.ctx({ action: 'exit_approve', exitId: f.db.t.billing_package_exits[0].id }, { userId: 'staff1', ...at('2027-03-10T15:00:00Z') }); c.asaas = asaas; return handlePackage(c); };
+  const down = await mk(); await assert.rejects(approve(down, async () => { throw new Error('timeout'); }), /Confira em Cobranças/);
+  assert.equal(down.db.t.billing_package_exits[0].status, 'approved'); assert.equal(down.db.t.billing_packages[0].status, 'exit_requested');
+  assert.ok(down.db.t.billing_audit_log.some(r => r.detail?.reason === 'refund_unconfirmed'));
+  await assert.rejects(approve(down, async () => ({ id: 'x' })), /já decidido/);
+  const refused = await mk(); await assert.rejects(approve(refused, async () => { throw new UserError('Valor maior que o disponível'); }), /Valor maior/);
+  assert.equal(refused.db.t.billing_package_exits[0].status, 'requested');
+  const silent = await mk(); await assert.rejects(approve(silent, async () => null), /não confirmou/); assert.equal(silent.db.t.billing_package_exits[0].status, 'requested');
+}
+{ // pagamento anterior já feito: a nova tentativa não descarta o pacote que está prestes a ser ativado
+  const f = setup(); await buy(f);
+  const c = f.ctx({ action: 'purchase', athleteId: f.athlete, months: 4, method: 'PIX', acceptTerms: true, termsVersion: TERMS_VERSION }); const base = c.asaas;
+  c.asaas = async (p, m = 'GET', b) => (m === 'GET' && p.startsWith('/payments/pay_') ? { status: 'RECEIVED' } : base(p, m, b));
+  await assert.rejects(handlePackage(c), /está sendo confirmado/);
+  assert.deepEqual(f.db.t.billing_packages.map(x => x.status), ['awaiting_payment']); assert.equal(f.calls.filter(x => x.method === 'DELETE').length, 0);
 }
 console.log('Pacotes passed: scale, quote, exit math, eligibility, purchase guards, activation, exit approval and package end.');

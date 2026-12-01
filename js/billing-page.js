@@ -34,6 +34,7 @@ const billAutomatic = s => s.status === 'active' && (s.method === 'CREDIT_CARD' 
 async function billingLoad(force = false) {
   if (BILL.loading || (BILL.loaded && !force)) return;
   BILL.loading = true; BILL.error = '';
+  if (typeof billPackagesLoad === 'function') billPackagesLoad(force); // pacotes e pedidos de saída (aba "Pacotes")
   try {
     const db = financeDbClient();
     const [s, p, c] = await Promise.all([
@@ -78,11 +79,12 @@ function renderBilling() {
     ['Em atraso', money(sum(overdue)), `${new Set(overdue.map(p => p.athlete_id)).size} atleta(s)`, 'alert'],
     ['Pagamento automático', live.length ? `${Math.round(auto / live.length * 100)}%` : '—', `${auto} de ${live.length} mensalidades${waiting ? ` · ${waiting} aguardando escolha` : ''}`, 'check'],
   ];
-  const tabs = [['month', 'Este mês', monthPays.length], ['overdue', 'Em atraso', overdue.length], ['subs', 'Mensalidades', live.length]];
+  const tabs = [['month', 'Este mês', monthPays.length], ['overdue', 'Em atraso', overdue.length], ['subs', 'Mensalidades', live.length], ['packages', 'Pacotes', typeof billPkPending === 'function' ? billPkPending().length : 0]];
   const linkBtns = (p, s) => { const link = p?.invoice_url || (s?.status === 'pending' ? s.checkout_url : null);
     return `${link ? `<button class="btn sm" data-act="bl-copy" data-url="${esc(link)}" title="Copiar link de pagamento">${icon('copy')}</button>` : ''}<button class="btn sm wa" data-act="bl-wa" data-id="${s?.id || ''}" ${p ? `data-pay="${p.id}"` : ''} title="Enviar mensagem pelo WhatsApp">${icon('whatsapp')}</button>`; };
   let body = '';
   if (!BILL.loaded) body = '<div class="panel-pad muted">Carregando mensalidades…</div>';
+  else if (BILL_VIEW.tab === 'packages') body = billPackagesBody();
   else if (BILL_VIEW.tab === 'month' || BILL_VIEW.tab === 'overdue') {
     const list = (BILL_VIEW.tab === 'month' ? monthPays : overdue).filter(p => billMatches(p.athlete_id));
     body = list.length ? `<div class="table-wrap"><table><thead><tr><th>Atleta</th><th>Vencimento</th><th>Valor</th><th>Forma</th><th>Situação</th><th></th></tr></thead><tbody>${list.map(p => {
@@ -107,7 +109,7 @@ function renderBilling() {
   ${BILL_SANDBOX ? `<div class="banner warn bl-sandbox">${icon('alert')}<span><b>Ambiente de testes do Asaas.</b> Nenhuma cobrança é real.</span></div>` : ''}
   ${BILL.error ? `<div class="banner warn">${icon('alert')}<span>${esc(BILL.error)}</span></div>` : ''}
   <div class="grid g4 mb">${kpis.map(([l, v, f, i]) => `<div class="kpi">${kpiIcon(i)}<div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-foot">${f}</div></div>`).join('')}</div>
-  <section class="panel"><div class="panel-head bl-toolbar"><div class="seg" role="tablist">${tabs.map(([id, l, n]) => `<button class="${BILL_VIEW.tab === id ? 'on' : ''}" data-act="bl-tab" data-tab="${id}" role="tab" aria-selected="${BILL_VIEW.tab === id}">${l}${n ? ` <span class="bl-count ${id === 'overdue' ? 'is-bad' : ''}">${n}</span>` : ''}</button>`).join('')}</div>
+  <section class="panel"><div class="panel-head bl-toolbar"><div class="seg" role="tablist">${tabs.map(([id, l, n]) => `<button class="${BILL_VIEW.tab === id ? 'on' : ''}" data-act="bl-tab" data-tab="${id}" role="tab" aria-selected="${BILL_VIEW.tab === id}">${l}${n ? ` <span class="bl-count ${id === 'overdue' || id === 'packages' ? 'is-bad' : ''}">${n}</span>` : ''}</button>`).join('')}</div>
     <div class="search">${icon('search')}<input class="input" id="blQ" type="search" placeholder="Buscar atleta…" value="${esc(BILL_VIEW.q)}" aria-label="Buscar atleta"></div>
     <button class="btn sm ghost" data-act="bl-reload" title="Atualizar">${icon('refresh')}</button></div>
   ${body}</section>`;
