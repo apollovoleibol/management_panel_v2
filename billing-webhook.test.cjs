@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
+const guard = require('./supabase/functions/_shared/billing-guard.mjs');
 const mergeModule = import('./supabase/functions/_shared/billing-webhook-merge.mjs');
 const pixModule = import('./supabase/functions/_shared/billing-pix-automatic.mjs');
 const replaceModule = import('./supabase/functions/_shared/billing-replace.mjs');
@@ -10,7 +11,7 @@ const replaceModule = import('./supabase/functions/_shared/billing-replace.mjs')
 const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/functions/billing-webhook/index.ts`, 'utf8').replace(/^import .*;\r?\n/gm, ''));
 
 function harness(failures = [], paymentExtra = {}) {
-  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
+  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
   const admin = { from(table) {
     const query = { op: 'select', value: null, filters: {}, throwing: false,
       select() { return this; }, eq(k, v) { this.filters[k] = v; return this; },
@@ -73,15 +74,22 @@ function harness(failures = [], paymentExtra = {}) {
   } };
   let handle;
   const env = { ASAAS_WEBHOOK_TOKEN: 'test-secret', SUPABASE_URL: 'https://example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'fake' };
-  const providerFetch=async url=>{const body=state.provider.get(String(url));if(!body)throw new Error(`Unexpected provider lookup ${url}`);return new Response(JSON.stringify(body),{status:200});};
-  vm.runInNewContext(source, { Response, Request, fetch:providerFetch, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
+  const providerFetch=async url=>{const key=String(url);state.lookups.push(key);const paymentId=(key.match(/\/v3\/payments\/([^/?]+)$/)||[])[1];
+    if(paymentId){const remote=state.remote.has(paymentId)?state.remote.get(paymentId):(state.lastPayment?.id===paymentId?state.lastPayment:undefined);
+      if(remote instanceof Error)throw remote;
+      if(remote===undefined||remote===null)return new Response('{}',{status:404});
+      if(typeof remote==='number')return new Response('{}',{status:remote});
+      return new Response(JSON.stringify(remote),{status:200});}
+    const body=state.provider.get(key);if(!body)throw new Error(`Unexpected provider lookup ${url}`);return new Response(JSON.stringify(body),{status:200});};
+  vm.runInNewContext(source, { Response, Request, fetch:providerFetch, safeEqual: guard.safeEqual, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
     applyPixAutomaticEvent:(...args)=>pixModule.then(m=>m.applyPixAutomaticEvent(...args)),finishReplacement:(...args)=>replaceModule.then(m=>m.finishReplacement(...args)),
+    activatePackage:async args=>{state.packageActivations.push(args.paymentId);return {handled:false};},PACKAGE_PAID:new Set(['RECEIVED','CONFIRMED','RECEIVED_IN_CASH']),
     firstPaymentContext:(...args)=>pixModule.then(m=>m.firstPaymentContext(...args)),reconcileFirstPayment:(...args)=>pixModule.then(m=>m.reconcileFirstPayment(...args)),
     Deno: { env: { get: key => env[key] }, serve: handler => { handle = handler; } } });
   const event = { id: 'evt-test', event: 'PAYMENT_RECEIVED', payment: { id: 'pay-test', value: 105.9, status: 'RECEIVED', paymentDate: '2026-10-12', ...paymentExtra } };
-  const send = (token = 'test-secret', body = event) => handle(new Request('https://example.invalid', {
+  const send = (token = 'test-secret', body = event) => { state.lastPayment = body?.payment || null; return handle(new Request('https://example.invalid', {
     method: 'POST', headers: { 'asaas-access-token': token, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  }));
+  })); };
   return { state, send };
 }
 
@@ -101,6 +109,10 @@ function pixInitialFixture({conciliation='qr_first',customer='cus_demo',env='san
  return {...h,event};
 }
 
+test('a received payment asks for package activation and a pending one does not',async()=>{
+ const paid=harness();assert.equal((await paid.send()).status,200);assert.deepEqual(paid.state.packageActivations,['pay-test']);
+ const pending=harness([],{status:'PENDING'});await pending.send('test-secret',{id:'evt-p',event:'PAYMENT_CREATED',payment:{id:'pay-pend',value:105.9,status:'PENDING'}});assert.deepEqual(pending.state.packageActivations,[]);
+});
 test('verified first Pix received remains paid and family-linked after authorization refusal',async()=>{
  const h=pixInitialFixture();assert.equal((await h.send('test-secret',h.event)).status,200);
  const p=h.state.payments.get('pay_first');assert.equal(p.subscription_id,'sub_local');assert.equal(p.athlete_id,'athlete_local');
@@ -318,3 +330,54 @@ for (const operation of ['billing_events:select', 'billing_events:insert', 'bill
     assert.ok(state.events.get('evt-test').processed_at);
   });
 }
+
+
+// ---- Conferência no Asaas antes de gravar (o token é a única autenticação do aviso) ----
+test('a forged paid notice cannot mark a charge paid: status, value and dates come from the provider lookup', async () => {
+  const h = harness([], { value: 1, status: 'RECEIVED', paymentDate: '2026-10-12', billingType: 'PIX' });
+  h.state.remote.set('pay-test', { id: 'pay-test', status: 'PENDING', value: 105.9, billingType: 'PIX', dueDate: '2026-10-12', deleted: false });
+  assert.equal((await h.send()).status, 200);
+  const p = h.state.payments.get('pay-test');
+  assert.equal(p.status, 'PENDING'); assert.equal(p.value_cents, 10590); assert.equal(p.paid_at, null);
+});
+test('a genuine paid notice is stored with the provider values', async () => {
+  const h = harness();
+  h.state.remote.set('pay-test', { id: 'pay-test', status: 'RECEIVED', value: 105.9, netValue: 104.91, billingType: 'PIX', dueDate: '2026-10-12', paymentDate: '2026-10-12', clientPaymentDate: '2026-10-11' });
+  assert.equal((await h.send()).status, 200);
+  const p = h.state.payments.get('pay-test');
+  assert.equal(p.status, 'RECEIVED'); assert.equal(p.value_cents, 10590); assert.equal(p.net_cents, 10491); assert.equal(p.paid_at, '2026-10-11');
+});
+test('a notice for a payment the provider does not know is refused and retried, never stored', async () => {
+  const h = harness();
+  h.state.remote.set('pay-test', null);
+  assert.equal((await h.send()).status, 500);
+  assert.equal(h.state.payments.size, 0);
+  assert.match(h.state.events.get('evt-test').error, /not found at provider/);
+});
+test('provider failures and mismatched lookups keep the event pending for retry', async () => {
+  for (const remote of [500, new Error('network down'), { id: 'other-payment', status: 'RECEIVED', value: 105.9 }]) {
+    const h = harness(); h.state.remote.set('pay-test', remote);
+    assert.equal((await h.send()).status, 500);
+    assert.equal(h.state.payments.size, 0);
+    assert.equal(h.state.events.get('evt-test').processed_at ?? null, null);
+  }
+});
+test('deletion is accepted from the provider flag and from a 404 on the deletion event', async () => {
+  const del = { id: 'evt-del', event: 'PAYMENT_DELETED', payment: { id: 'pay-test', value: 105.9, status: 'DELETED' } };
+  const gone = harness(); gone.state.remote.set('pay-test', null);
+  assert.equal((await gone.send('test-secret', del)).status, 200); assert.equal(gone.state.payments.get('pay-test').status, 'DELETED');
+  const flagged = harness(); flagged.state.remote.set('pay-test', { id: 'pay-test', status: 'PENDING', value: 105.9, deleted: true });
+  assert.equal((await flagged.send()).status, 200); assert.equal(flagged.state.payments.get('pay-test').status, 'DELETED');
+});
+test('a missing or wrong token never reaches the provider lookup', async () => {
+  const h = harness();
+  assert.equal((await h.send('wrong')).status, 401); assert.equal((await h.send('')).status, 401);
+  assert.equal(h.state.lookups.length, 0); assert.equal(h.state.payments.size, 0);
+});
+test('invoice notices do not trigger a payment lookup', async () => {
+  const h = harness();
+  h.state.payments.set('pay-test', { asaas_payment_id: 'pay-test', env: 'sandbox', status: 'RECEIVED' });
+  const reply = await h.send('test-secret', invoiceEvent());
+  assert.equal(reply.status, 200);
+  assert.equal(h.state.lookups.filter(url => url.includes('/payments/')).length, 0);
+});

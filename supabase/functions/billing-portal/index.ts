@@ -2,11 +2,12 @@ import { callerClient,adminClient,response,ENV,provider,paymentStore } from '../
 import { revalidatePayment } from '../_shared/billing-payment.mjs';
 import {calculateQuote} from '../_shared/billing-rules.mjs';
 import {brasiliaDate,daysOverdue} from '../_shared/billing-payment.mjs';
+import {publicMessage} from '../_shared/billing-guard.mjs';
 Deno.serve(async(request:Request)=>{
  if(request.method==='OPTIONS')return response(204,null);
  if(request.method!=='POST')return response(405,{error:'Método não permitido.'});
  let caller;
- try{caller=await callerClient(request);}catch(e){return response(401,{error:(e as Error).message});}
+ try{caller=await callerClient(request);}catch(e){return response(401,{error:publicMessage(e)});}
  let input;
  try{input=await request.json();}catch{return response(400,{error:'JSON inválido.'});}
  if(!['payment','preview'].includes(input.action) || typeof input.paymentId!=='string' || !/^[0-9a-f-]{36}$/i.test(input.paymentId))return response(400,{error:'Solicitação inválida.'});
@@ -33,5 +34,5 @@ Deno.serve(async(request:Request)=>{
   const p=result.quote;
   return response(200,{paid:result.paid||false,invoiceUrl:result.invoiceUrl,pix:result.pix?{payload:result.pix.payload,encodedImage:result.pix.encodedImage,expirationDate:result.pix.expirationDate}:null,
    quote:{status:p.status,quote_state:p.quote_state,base_cents:p.base_cents,method_adjustment_percent:p.method_adjustment_percent,method_adjustment_cents:p.method_adjustment_cents,principal_cents:p.principal_cents,fine_cents:p.fine_cents,interest_cents:p.interest_cents,value_cents:p.value_cents,total_cents:p.value_cents,quote_date:p.quote_date}});
- }catch(e){return response(409,{error:(e as Error).message});}
+ }catch(e){if(!(e as any)?.userFacing)console.error('billing-portal failed',(e as Error)?.message);return response(409,{error:publicMessage(e)});}
 });

@@ -114,6 +114,20 @@ function renderBilling() {
 }
 
 // Nova mensalidade: atleta → quem paga → valor e vencimento. A forma fica com a família.
+// Chama a função de administração. Se o servidor pedir o segundo fator, abre a confirmação e repete uma vez.
+async function billingErrorCode(error) {
+  try { return (await error.context.clone().json()).code || null; } catch { return null; }
+}
+async function billingInvoke(body) {
+  const call = () => financeDbClient().functions.invoke('billing-asaas', { body });
+  let result = await call();
+  if (result.error && await billingErrorCode(result.error) === 'MFA_REQUIRED') {
+    if (!(typeof apolloEnsureMfa === 'function' && await apolloEnsureMfa())) throw new Error('Confirme o segundo fator para continuar.');
+    result = await call();
+  }
+  return result;
+}
+
 async function billingForm() {
   if (!canEdit('billing')) return toast('Seu perfil não pode criar mensalidades.', true);
   const busy = new Set(BILL.subs.filter(s => !['canceled', 'expired'].includes(s.status)).map(s => s.athlete_id));
@@ -125,6 +139,7 @@ async function billingForm() {
         <div class="field"><label for="blDoc">CPF *</label><input class="input" id="blDoc" inputmode="numeric" placeholder="000.000.000-00"></div></div>
       <div class="row2"><div class="field"><label for="blEmail">E-mail</label><input class="input" id="blEmail" type="email"></div>
         <div class="field"><label for="blPhone">WhatsApp</label><input class="input" id="blPhone" inputmode="tel"></div></div></fieldset>
+    <div class="field hide" id="blPayerReasonBox"><label for="blPayerReason">Por que quem paga não é o atleta nem o responsável cadastrado? *</label><input class="input" id="blPayerReason" maxlength="300" placeholder="Ex.: o tio paga a mensalidade"></div>
     <div class="row2"><div class="field"><label for="blValue">Valor mensal (R$) *</label><input class="input" id="blValue" inputmode="decimal" placeholder="0,00"><span class="hint" id="blPlanHint"></span></div>
       <div class="field"><label for="blDay">Vence todo dia *</label><input class="input" id="blDay" type="number" min="1" max="28" value="10"></div></div>
     <div class="field hide" id="blOverrideBox"><label for="blOverride">Por que o valor é diferente do pacote? *</label><input class="input" id="blOverride" maxlength="300" placeholder="Ex.: bolsa parcial, irmãos, valor antigo"></div>
@@ -175,15 +190,18 @@ async function billingForm() {
     const a = ATHLETES.find(x => x.id === ath), btn = $('#blSave');
     btn.disabled = true; btn.textContent = 'Criando…';
     try {
-      const { data, error } = await financeDbClient().functions.invoke('billing-asaas', { body: { action: 'create', athleteId: ath, method, valueCents: value, dueDay: day, baseOverrideReason: reason,
+      const { data, error } = await billingInvoke({ action: 'create', athleteId: ath, method, valueCents: value, dueDay: day, baseOverrideReason: reason, payerOverrideReason: ($('#blPayerReason')?.value || '').trim(),
         description: `Mensalidade Apollo · ${a.name} · ${teamOf(a.teamId)?.name || ''}`.trim(),
-        payer: { name, cpfCnpj: doc, email: $('#blEmail').value.trim(), phone: digits($('#blPhone').value) } } });
+        payer: { name, cpfCnpj: doc, email: $('#blEmail').value.trim(), phone: digits($('#blPhone').value) } });
       if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch { } throw new Error(msg); }
       closeDialog(); BILL_VIEW.tab = 'subs'; await billingLoad(true);
       const sub = BILL.subs.find(s => s.id === data.id);
       toast(method === 'FAMILY' ? 'Mensalidade criada. Avise a família para escolher a forma de pagamento.' : 'Mensalidade criada.');
       if (sub && (method === 'FAMILY' || data.checkoutUrl || data.invoiceUrl)) billingShare(sub, data.checkoutUrl || data.invoiceUrl || null);
-    } catch (e) { err.textContent = e.message; btn.disabled = false; btn.innerHTML = `${icon('check')} Criar mensalidade`; }
+    } catch (e) {
+      err.textContent = e.message; btn.disabled = false; btn.innerHTML = `${icon('check')} Criar mensalidade`;
+      if (/quem paga não é o do atleta|CPF de quem paga não é/.test(e.message)) { $('#blPayerReasonBox')?.classList.remove('hide'); $('#blPayerReason')?.focus(); }
+    }
   };
 }
 
@@ -213,7 +231,7 @@ async function billingAction(act, el) {
   if (act === 'bl-sync' || act === 'bl-cancel') {
     if (act === 'bl-cancel' && !(await confirmBox({ title: 'Cancelar mensalidade?', text: 'As próximas cobranças deixam de ser geradas. Cobranças já emitidas continuam valendo.', ok: 'Cancelar mensalidade', danger: true }))) return;
     loadingBtn(el, true);
-    const { error } = await financeDbClient().functions.invoke('billing-asaas', { body: { action: act === 'bl-cancel' ? 'cancel' : 'sync', id } });
+    const { error } = await billingInvoke({ action: act === 'bl-cancel' ? 'cancel' : 'sync', id });
     loadingBtn(el, false);
     if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch { } return toast(msg, true); }
     await billingLoad(true); return toast(act === 'bl-cancel' ? 'Mensalidade cancelada.' : 'Cobranças atualizadas.');

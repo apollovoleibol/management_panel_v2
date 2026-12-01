@@ -7,6 +7,7 @@ import {calculateQuote,validatePolicy} from '../_shared/billing-rules.mjs';
 import {mergePayment} from '../_shared/billing-webhook-merge.mjs';
 import {assertEnabled} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
+import {UserError,publicMessage,assertValueWithinLimits,limitsFrom,assertPayer,assertPolicyWithinLimits,hasSecondFactor,mfaRequired,rateFrom,assertUnderRate} from '../_shared/billing-guard.mjs';
 
 const origin = 'https://apollovoleibol.github.io';
 const cors = { 'Access-Control-Allow-Origin': origin,
@@ -28,9 +29,18 @@ async function asaas(path: string, init: RequestInit = {}) {
   let body: any = null; try { body = text ? JSON.parse(text) : null; } catch { body = { raw: text }; }
   if (!res.ok) {
     const msg = body?.errors?.map((e: any) => e.description).join(' ') || `Asaas respondeu ${res.status}`;
+    // Só recusas de validação (400) trazem texto útil e seguro para a equipe; o resto é interno.
+    if (res.status === 400 && body?.errors?.length) throw new UserError(msg);
+    console.error('billing-asaas provider error', res.status, msg.slice(0, 300));
     throw new Error(msg);
   }
   return body;
+}
+
+// Registro de quem fez o quê. Falhar aqui não pode derrubar a operação nem vazar detalhe.
+async function audit(admin: any, row: Record<string, unknown>) {
+  try { await admin.from('billing_audit_log').insert({ env: ENV, ...row }).throwOnError(); }
+  catch (e) { console.error('billing-asaas audit failed', (e as Error).message); }
 }
 
 const digits = (s: unknown) => String(s ?? '').replace(/\D/g, '');
@@ -97,7 +107,7 @@ async function changeStart(admin: any, old: any) {
   const { data: pays } = await admin.from('billing_payments').select('due_date,status').eq('env', ENV).eq('subscription_id', old.id).not('status', 'in', '(DELETED,REFUNDED)');
   const today = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   const open = (pays || []).filter((p: any) => ['PENDING', 'OVERDUE'].includes(p.status)).map((p: any) => String(p.due_date)).sort();
-  if (open.some((d: string) => d < today)) throw new Error('Pague a mensalidade em atraso antes de trocar a forma de pagamento.');
+  if (open.some((d: string) => d < today)) throw new UserError('Pague a mensalidade em atraso antes de trocar a forma de pagamento.');
   if (open.length) return open[0];
   const last = (pays || []).map((p: any) => String(p.due_date)).sort().pop();
   let next = nextDue(old.due_day);
@@ -181,22 +191,27 @@ Deno.serve(async request => {
         if (input.method === 'PIX') return json(200, { ok: true, method: 'PIX', ...(await startPix(admin, sub, customer)) });
         if (input.method === 'CREDIT_CARD') return json(200, { ok: true, method: 'CREDIT_CARD', ...(await startCard(admin, sub)) });
         if (input.method === 'PIX_AUTOMATIC') {
-          if (!pixAuto) throw new Error('O Pix Automático ainda não está disponível.');
+          if (!pixAuto) throw new UserError('O Pix Automático ainda não está disponível.');
           await admin.from('billing_subscriptions').update({ method: 'PIX', automatic_mode: 'PIX_AUTOMATIC', status: 'pending', updated_at: new Date().toISOString() }).eq('id', sub.id).throwOnError();
           return json(200, { ok: true, method: 'PIX_AUTOMATIC', authorizationRequired: true });
         }
-        throw new Error('Forma de pagamento inválida.');
+        throw new UserError('Forma de pagamento inválida.');
       } catch (e) {
         // Devolve a mensalidade para a escolha se nada foi criado no Asaas
         const { data: now } = await admin.from('billing_subscriptions').select('asaas_subscription_id,asaas_checkout_id').eq('id', sub.id).single();
         if (!now?.asaas_subscription_id && !now?.asaas_checkout_id) await admin.from('billing_subscriptions').update({ status: 'awaiting_choice' }).eq('id', sub.id).eq('status', 'choosing');
         throw e;
       }
-    } catch (e) { return json(409, { error: e instanceof Error ? e.message : String(e) }); }
+    } catch (e) { if (!(e as any)?.userFacing) console.error('billing-asaas choice failed', (e as Error)?.message); return json(409, { error: publicMessage(e) }); }
   }
 
   const { data: access } = await caller.rpc('v2_my_access');
   if (access?.pages?.billing?.edit !== true) return json(403, { error: 'Apenas administração e financeiro gerenciam mensalidades.' });
+  const guardEnv = Object.fromEntries(['BILLING_REQUIRE_MFA', 'BILLING_MAX_MONTHLY_CENTS', 'BILLING_MAX_PACKAGE_FACTOR',
+    'BILLING_MAX_CREATES_PER_USER_DAY', 'BILLING_MAX_CREATES_PER_DAY'].map(key => [key, Deno.env.get(key)]));
+  // Em produção, ações de administração exigem o segundo fator (token com aal2).
+  if (mfaRequired(guardEnv, ENV) && !hasSecondFactor(token))
+    return json(403, { error: 'Confirme o segundo fator (aplicativo autenticador) para gerenciar mensalidades.', code: 'MFA_REQUIRED' });
 
   try {
     if (input.action === 'create') {
@@ -206,15 +221,25 @@ Deno.serve(async request => {
       const name = String(payer.name || '').trim(), description = String(input.description || '').trim().slice(0, 200);
       if (!input.athleteId || ![11, 14].includes(doc.length) || !name || !Number.isSafeInteger(Number(input.valueCents)) || !(value >= 500 && value <= 2147483647) || !Number.isInteger(day) || !(day >= 1 && day <= 28)
         || !['PIX', 'CREDIT_CARD'].includes(method) || !description) return json(400, { error: 'Dados da mensalidade incompletos ou inválidos.' });
-      const { data: athlete } = await admin.from('athletes').select('id,full_name,payment_plan').eq('id', input.athleteId).maybeSingle().throwOnError();
+      const { data: athlete } = await admin.from('athletes').select('id,full_name,payment_plan,cpf,parent_cpf').eq('id', input.athleteId).maybeSingle().throwOnError();
       if (!athlete) return json(404, { error: 'Atleta não encontrado.' });
       const raw=String(athlete.payment_plan||'');
       const amount=(raw.match(/R\$\s*([\d.]+,\d{2})/)||[])[1];
       const packageBase=amount?Math.round(Number(amount.replace(/\./g,'').replace(',','.'))*100):0;
       const override=String(input.baseOverrideReason||'').trim().slice(0,300);
       if((!packageBase || packageBase!==value) && !override)return json(400,{error:'Informe o motivo do valor individual diferente do pacote.'});
+      // Tetos de valor, conferência de quem paga e limite de volume diário.
+      const limits=limitsFrom(guardEnv);
+      assertValueWithinLimits({valueCents:value,baseCents:packageBase,limits});
+      const payerOverride=String(input.payerOverrideReason||'').trim().slice(0,300);
+      const payerResult=assertPayer({payerDoc:doc,athlete,overrideReason:payerOverride});
+      const since=new Date(Date.now()-24*3600e3).toISOString();
+      const {count:userCount}=await admin.from('billing_audit_log').select('id',{count:'exact',head:true}).eq('env',ENV).eq('action','create').eq('actor',u.user.id).gte('at',since).throwOnError();
+      const {count:dayCount}=await admin.from('billing_audit_log').select('id',{count:'exact',head:true}).eq('env',ENV).eq('action','create').gte('at',since).throwOnError();
+      try{assertUnderRate({userCount:userCount||0,dayCount:dayCount||0,rate:rateFrom(guardEnv)});}
+      catch(e){await audit(admin,{actor:u.user.id,action:'create_blocked',athlete_id:athlete.id,value_cents:value,detail:{userCount,dayCount}});throw e;}
       const {data:rule}=await admin.from('billing_policy_versions').select('version,policy').order('version',{ascending:false}).limit(1).single().throwOnError();
-      const policy=validatePolicy(rule.policy),quote=calculateQuote(value,method,policy,0);
+      const policy=validatePolicy(rule.policy);assertPolicyWithinLimits(policy);const quote=calculateQuote(value,method,policy,0);
       if(automatic){const {data:config}=await admin.from('billing_pix_automatic_config').select('*').eq('env',ENV).single().throwOnError();assertEnabled(config);}
       if(quote.totalCents<500 || quote.totalCents>2147483647)return json(400,{error:'Preço final fora dos limites da cobrança.'});
       const { data: open } = await admin.from('billing_subscriptions').select('id').eq('athlete_id', athlete.id)
@@ -243,8 +268,11 @@ Deno.serve(async request => {
       const { data: sub, error: subErr } = await admin.from('billing_subscriptions').insert({ env: ENV, athlete_id: athlete.id,
         customer_id: customer.id, method, value_cents: quote.principalCents,base_cents:value,base_override_reason:override||null,package_name:raw||'Valor individual',
         policy_version:rule.version,policy_snapshot:policy,automatic_mode:automatic?'PIX_AUTOMATIC':null,due_day: day, description, created_by: u.user.id,
+        payer_check:payerResult,payer_override_reason:payerOverride||null,
         ...(family ? { status: 'awaiting_choice' } : {}) }).select().single();
       if (subErr) throw subErr;
+      await audit(admin,{actor:u.user.id,action:'create',athlete_id:athlete.id,subscription_id:sub.id,value_cents:value,
+        detail:{method:input.method||'FAMILY',payer_check:payerResult,value_override:!!override,payer_override:!!payerOverride}});
       const due = nextDue(day);
       // Intent only: Journey 3 authorization is created later by the payer after
       // explicit first-payment/recurring-debit consent. Never create ordinary PIX.
@@ -285,6 +313,7 @@ Deno.serve(async request => {
       const { data: sub } = await admin.from('billing_subscriptions').select('*').eq('id', input.id).eq('env',ENV).maybeSingle().throwOnError();
       if (!sub) return json(404, { error: 'Mensalidade não encontrada.' });
       if(sub.automatic_mode==='PIX_AUTOMATIC' && input.action==='cancel')return json(409,{error:'Cancele pelo fluxo de autorização do Pix Automático para confirmar a interrupção no provedor.'});
+      await audit(admin,{actor:u.user.id,action:input.action,athlete_id:sub.athlete_id,subscription_id:sub.id,value_cents:sub.value_cents,detail:{status:sub.status,method:sub.method}});
       if (input.action === 'cancel' && sub.status === 'awaiting_choice') {
         await admin.from('billing_subscriptions').update({ status: 'canceled', updated_at: new Date().toISOString() }).eq('id', sub.id).throwOnError();
         return json(200, { ok: true });
@@ -308,6 +337,8 @@ Deno.serve(async request => {
     }
     return json(400, { error: 'Ação desconhecida.' });
   } catch (e) {
-    return json(502, { error: e instanceof Error ? e.message : String(e) });
+    // Recusas deliberadas (UserError) mostram o motivo; qualquer outro erro fica só no registro do servidor.
+    if (!(e as any)?.userFacing) console.error('billing-asaas failed', (e as Error)?.message);
+    return json((e as any)?.userFacing ? 400 : 502, { error: publicMessage(e) });
   }
 });
