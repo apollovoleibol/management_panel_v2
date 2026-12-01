@@ -65,6 +65,7 @@ document.addEventListener('click', async e => {
   if (el.tagName === 'INPUT' && el.type === 'checkbox' && !a.startsWith('fd-visible')) return;
   switch (a) {
     case 'bl-new': case 'bl-tab': case 'bl-reload': case 'bl-goto-payroll': case 'bl-copy': case 'bl-wa': case 'bl-sync': case 'bl-cancel': e.preventDefault(); return billingAction(a, el);
+    case 'pk-review': e.preventDefault(); return billingPackageAction(a, el);
     case 'service-queue': return openServiceQueue();
     case 'service-replied': return serviceRecordReply(id);
     case 'service-refresh': await serviceMetricsLoad(); return render();
@@ -252,7 +253,7 @@ document.addEventListener('change', e => {
 });
 
 /* ─── Topo ─── */
-const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','bl-new','bl-cancel','bl-sync','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
+const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
 $('#viewAs').addEventListener('change', event => {
   if (APOLLO_AUTH.access?.role !== 'admin') return;
   S.previewRole = event.target.value in ROLE_PRESETS && event.target.value !== 'Administrador' ? event.target.value : '';

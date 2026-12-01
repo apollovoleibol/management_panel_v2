@@ -90,3 +90,8 @@ dialog.billing-rules-dialog{container-type:inline-size}
 @container (max-width:820px){.billing-rules-body{grid-template-columns:1fr}.br-preview{position:static}}
 @container (max-width:560px){.br-method-grid,.br-fine-grid{grid-template-columns:1fr}}
 .br-preview-controls .br-pkg{grid-column:1/-1}
+
+/* Pacotes (equipe) */
+.bl-pk-block{padding:4px 0 8px}
+.bl-pk-block h3{margin:14px 18px 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.stat-line.strong{border-top:1px solid var(--line-2);padding-top:10px;font-size:15px}
