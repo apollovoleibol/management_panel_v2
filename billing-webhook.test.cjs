@@ -11,7 +11,7 @@ const replaceModule = import('./supabase/functions/_shared/billing-replace.mjs')
 const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/functions/billing-webhook/index.ts`, 'utf8').replace(/^import .*;\r?\n/gm, ''));
 
 function harness(failures = [], paymentExtra = {}) {
-  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
+  const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
   const admin = { from(table) {
     const query = { op: 'select', value: null, filters: {}, throwing: false,
       select() { return this; }, eq(k, v) { this.filters[k] = v; return this; },
@@ -83,6 +83,7 @@ function harness(failures = [], paymentExtra = {}) {
     const body=state.provider.get(key);if(!body)throw new Error(`Unexpected provider lookup ${url}`);return new Response(JSON.stringify(body),{status:200});};
   vm.runInNewContext(source, { Response, Request, fetch:providerFetch, safeEqual: guard.safeEqual, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
     applyPixAutomaticEvent:(...args)=>pixModule.then(m=>m.applyPixAutomaticEvent(...args)),finishReplacement:(...args)=>replaceModule.then(m=>m.finishReplacement(...args)),
+    activatePackage:async args=>{state.packageActivations.push(args.paymentId);return {handled:false};},PACKAGE_PAID:new Set(['RECEIVED','CONFIRMED','RECEIVED_IN_CASH']),
     firstPaymentContext:(...args)=>pixModule.then(m=>m.firstPaymentContext(...args)),reconcileFirstPayment:(...args)=>pixModule.then(m=>m.reconcileFirstPayment(...args)),
     Deno: { env: { get: key => env[key] }, serve: handler => { handle = handler; } } });
   const event = { id: 'evt-test', event: 'PAYMENT_RECEIVED', payment: { id: 'pay-test', value: 105.9, status: 'RECEIVED', paymentDate: '2026-10-12', ...paymentExtra } };
@@ -108,6 +109,10 @@ function pixInitialFixture({conciliation='qr_first',customer='cus_demo',env='san
  return {...h,event};
 }
 
+test('a received payment asks for package activation and a pending one does not',async()=>{
+ const paid=harness();assert.equal((await paid.send()).status,200);assert.deepEqual(paid.state.packageActivations,['pay-test']);
+ const pending=harness([],{status:'PENDING'});await pending.send('test-secret',{id:'evt-p',event:'PAYMENT_CREATED',payment:{id:'pay-pend',value:105.9,status:'PENDING'}});assert.deepEqual(pending.state.packageActivations,[]);
+});
 test('verified first Pix received remains paid and family-linked after authorization refusal',async()=>{
  const h=pixInitialFixture();assert.equal((await h.send('test-secret',h.event)).status,200);
  const p=h.state.payments.get('pay_first');assert.equal(p.subscription_id,'sub_local');assert.equal(p.athlete_id,'athlete_local');

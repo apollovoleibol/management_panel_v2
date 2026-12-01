@@ -5,6 +5,7 @@ import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
+import {activatePackage,PAID as PACKAGE_PAID} from '../_shared/billing-packages.mjs';
 
 const BASE = Deno.env.get('ASAAS_BASE_URL') || 'https://api-sandbox.asaas.com/v3';
 const ENV = BASE.includes('sandbox') ? 'sandbox' : 'production';
@@ -12,6 +13,15 @@ const ok = () => new Response('ok', { status: 200 });
 async function pixApi(path:string){
  const r=await fetch(BASE+path,{signal:AbortSignal.timeout(15000),headers:{access_token:Deno.env.get('ASAAS_API_KEY')||'','User-Agent':'Apollo-Huddle'}});
  if(!r.ok)throw new Error(`Pix Automatic lookup failed (${r.status})`);return r.json();
+}
+
+// Chamadas de escrita ao Asaas usadas ao ativar um pacote (encerrar a recorrência dos meses cobertos).
+async function providerCall(path: string, method = 'GET', body?: unknown) {
+  const r = await fetch(BASE + path, { method, signal: AbortSignal.timeout(15000), headers: { access_token: Deno.env.get('ASAAS_API_KEY') || '', 'User-Agent': 'Apollo-Huddle', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`Asaas ${r.status}`);
+  const text = await r.text(); return text ? JSON.parse(text) : null;
 }
 
 function cents(value: unknown) {
@@ -126,6 +136,8 @@ Deno.serve(async request => {
         ,pix_transaction_id:p.pixTransaction || null,pix_conciliation_id:initial?.conciliationId || null
       }, { subscription: sub, providerPayment: p });
       if(initial?.authorization && sub)await reconcileFirstPayment(admin,initial.authorization,sub,ENV);
+      // Pagamento de pacote confirmado: ativa o pacote (idempotente; o aviso pode repetir)
+      if (PACKAGE_PAID.has(String(p.status)) && String(evt.event).startsWith('PAYMENT_')) await activatePackage({ admin, env: ENV, asaas: providerCall, paymentId: p.id });
     }
     if (evt.event.startsWith('INVOICE_')) {
       if (!evt.invoice?.id) throw new Error('Invoice payload missing');
