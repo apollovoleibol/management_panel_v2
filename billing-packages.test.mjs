@@ -137,6 +137,20 @@ for (const [name, opts, over, msg] of [
   assert.equal((await buy(s, { months: 3 })).quote.totalCents, 41850);                // fev a abr não toca no mês pago
 }
 
+{ // pacote nunca atravessa o ano: sem 3 meses livres até dezembro só resta a mensalidade avulsa
+  const at2 = d => ({ now: new Date(d) });
+  const ok = setup(); const oct = await handlePackage(ok.ctx({ action: 'quote', athleteId: ok.athlete, months: 3, method: 'PIX' }, at2('2027-10-05T15:00:00Z'))); assert.equal(oct.eligible, true); assert.equal(oct.quote.endMonth, '2027-12-01');
+  for (const day of ['2027-11-05T15:00:00Z', '2027-12-05T15:00:00Z']) {
+    const s = setup(); const q = await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 3, method: 'PIX' }, at2(day)));
+    assert.equal(q.eligible, false); assert.match(q.reason, /mês a mês/);
+    await assert.rejects(handlePackage(s.ctx({ action: 'purchase', athleteId: s.athlete, months: 3, method: 'PIX', acceptTerms: true, termsVersion: TERMS_VERSION }, at2(day))), /mês a mês/);
+    assert.equal(s.db.t.billing_packages.length, 0); assert.equal(s.calls.filter(c => c.path === '/payments').length, 0);
+  }
+  // dezembro com os meses seguintes "pagos": começar em janeiro do ano seguinte também é recusado
+  const s = setup({ payments: ['10', '11', '12'].map(m => ({ status: 'RECEIVED', due_date: `2027-${m}-10` })) });
+  assert.equal((await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 3, method: 'PIX' }, at2('2027-10-05T15:00:00Z')))).eligible, false);
+}
+
 // ---- Ativação (webhook) --------------------------------------------------------------
 const s = setup({ payments: [{ status: 'RECEIVED', due_date: '2027-01-10' }, { status: 'PENDING', due_date: '2027-02-10' }] });
 await buy(s); const payId = s.db.t.billing_packages[0].asaas_payment_id;
@@ -153,6 +167,18 @@ assert.equal(s.calls.filter(c => c.method === 'DELETE').length, deletes);       
 await assert.rejects(buy(s), /já tem um pacote|configurada/);                                    // um pacote por atleta
 
 // ---- Saída ------------------------------------------------------------------------------
+{ // casos raros de pagamento
+  const noAsaas = async () => ({});
+  const late = setup(); await buy(late); const first = late.db.t.billing_packages[0]; first.status = 'canceled';                 // tentativa descartada, mas o pagamento chegou
+  await buy(late, { months: 4 });                                                                                                    // e a família abriu outra
+  const blocked = await activatePackage({ admin: late.db, env: 'sandbox', asaas: noAsaas, paymentId: first.asaas_payment_id });
+  assert.equal(blocked.blocked, true); assert.equal(first.status, 'canceled'); assert.ok(late.db.t.billing_audit_log.some(r => r.detail?.reason === 'paid_after_cancel'));
+  const solo = setup(); await buy(solo); solo.db.t.billing_packages[0].status = 'canceled';
+  assert.equal((await activatePackage({ admin: solo.db, env: 'sandbox', asaas: noAsaas, paymentId: solo.db.t.billing_packages[0].asaas_payment_id })).activated, true);   // sem outro pacote: dinheiro recebido vira pacote
+  const dbl = setup(); await buy(dbl); dbl.db.t.billing_payments.push({ env: 'sandbox', athlete_id: dbl.athlete, status: 'RECEIVED', due_date: '2027-03-10', asaas_payment_id: 'pay_monthly', package_id: null });
+  await activatePackage({ admin: dbl.db, env: 'sandbox', asaas: noAsaas, paymentId: dbl.db.t.billing_packages[0].asaas_payment_id });
+  assert.deepEqual(dbl.db.t.billing_audit_log.find(r => r.detail?.reason === 'month_paid_twice').detail.months, ['2027-03']);
+}
 const at = now => ({ now: new Date(now) });
 const quoteExit = (extra = {}, when = '2027-03-10T15:00:00Z') => handlePackage(s.ctx({ action: 'exit_quote', packageId: pkg.id, ...extra }, at(when)));
 pkg.paid_at = '2027-01-20T10:00:00Z';

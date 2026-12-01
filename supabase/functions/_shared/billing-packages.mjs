@@ -100,6 +100,18 @@ export async function activatePackage({ admin, env, asaas, paymentId }) {
   const { data: pkg } = await admin.from('billing_packages').select('*').eq('env', env).eq('asaas_payment_id', paymentId).maybeSingle().throwOnError();
   if (!pkg) return { handled: false };
   if (['active', 'completed', 'exit_requested', 'exited'].includes(pkg.status)) return { handled: true, already: true };
+  // Pagamento que chegou depois de a tentativa ser descartada: só ativa se a família não tiver outro pacote em aberto.
+  // Se tiver, o dinheiro já entrou e a equipe precisa decidir (devolver ou manter): fica registrado na auditoria.
+  const { data: others } = await admin.from('billing_packages').select('id,status').eq('env', env).eq('athlete_id', pkg.athlete_id).in('status', ['awaiting_payment', 'active', 'exit_requested']).throwOnError();
+  if ((others || []).some(o => o.id !== pkg.id)) {
+    await audit(admin, env, { action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, value_cents: pkg.total_cents, detail: { reason: 'paid_after_cancel', payment_id: paymentId } });
+    return { handled: true, blocked: true };
+  }
+  // Mensalidade avulsa paga dentro do período entre a compra e a confirmação: cobrança em dobro a devolver, registrada para a equipe.
+  const covered = coveredMonths(pkg.start_month, pkg.months).map(m => m.slice(0, 7));
+  const { data: monthly } = await admin.from('billing_payments').select('status,due_date,asaas_payment_id').eq('env', env).eq('athlete_id', pkg.athlete_id).is('package_id', null).throwOnError();
+  const doublePaid = (monthly || []).filter(p => PAID.has(p.status) && p.asaas_payment_id !== paymentId && covered.includes(String(p.due_date || '').slice(0, 7)));
+  if (doublePaid.length) await audit(admin, env, { action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, detail: { reason: 'month_paid_twice', months: doublePaid.map(p => String(p.due_date).slice(0, 7)) } });
   const replaced = await stopRecurrence(admin, asaas, env, pkg.athlete_id);
   const now = new Date().toISOString();
   await admin.from('billing_packages').update({ status: 'active', paid_at: now, updated_at: now, replaced_subscription_id: replaced || pkg.replaced_subscription_id }).eq('id', pkg.id).throwOnError();
@@ -159,6 +171,12 @@ export async function handlePackage(ctx) {
     const elig = eligibility({ subscription: c.subscription, payments: c.payments, hasPackage: c.hasActive, today });
     if (!elig.ok) { if (a === 'purchase') throw new UserError(elig.reason); return { eligible: false, reason: elig.reason }; }
     const start = packageStart(c.paidMonths, today);
+    // Pacote nunca atravessa o ano: sem meses suficientes até dezembro, só resta a mensalidade avulsa.
+    if (12 - Number(start.slice(5, 7)) + 1 < policy.minMonths || start.slice(0, 4) !== today.slice(0, 4)) {
+      const reason = 'Não há meses suficientes neste ano para um pacote. Continue pagando a mensalidade mês a mês.';
+      if (a === 'purchase') throw new UserError(reason);
+      return { eligible: false, reason, calendar: true };
+    }
     const quote = quotePackage({ baseCents: c.subscription.base_cents, months: Number(input.months), method: input.method, policy, start });
     // Um mês já pago dentro do período escolhido seria cobrado duas vezes.
     if (quote.coveredMonths.some(m => c.paidMonths.has(m.slice(0, 7)))) {

@@ -52,6 +52,24 @@ test('nothing is offered when the policy is off, but an existing package is stil
   const on = fixture(); await on.api.load(); assert.match(on.api.render(on.athlete, { base: 15000 }), /até 13% de desconto no Pix[\s\S]*data-pkg-open="a"/);
 });
 
+test('the family is warned 30 days before the package ends, never earlier or after', async () => {
+  const pkg = { id: 'k', athlete_id: 'a', status: 'active', start_month: '2027-02-01', months: 6, total_cents: 79650, discount_percent: 11.5, covered_months: [] };   // termina em 31/07
+  const html = today => { const f = fixture({ today, packages: [pkg] }); return f.api.load().then(() => f.api.render(f.athlete, {})); };
+  assert.match(await html('2027-07-02'), /termina em 30 dias/); assert.match(await html('2027-07-30'), /termina em 2 dias/); assert.match(await html('2027-07-31'), /termina em 1 dia\./);
+  assert.doesNotMatch(await html('2027-07-01'), /termina em/); assert.doesNotMatch(await html('2027-05-10'), /termina em/); assert.doesNotMatch(await html('2027-08-01'), /termina em/);
+  const dec = { ...pkg, start_month: '2027-07-01', months: 6 };                                                   // termina em 31/12: sem erro de virada de ano
+  const f = fixture({ today: '2027-12-20', packages: [dec] }); await f.api.load(); assert.match(f.api.render(f.athlete, {}), /termina em 12 dias/);
+});
+
+test('a package never crosses the year: with fewer than 3 free months left the offer is not shown', async () => {
+  for (const [today, shown] of [['2027-10-05', true], ['2027-11-05', false], ['2027-12-05', false]]) {
+    const f = fixture({ today }); await f.api.load();
+    assert.equal(/data-pkg-open/.test(f.api.render(f.athlete, { base: 15000 })), shown, today);
+  }
+  const lateNov = fixture({ today: '2027-11-20', payments: [{ status: 'OVERDUE', due_date: '2027-11-10' }] }); await lateNov.api.load();
+  assert.match(lateNov.api.render(lateNov.athlete, { base: 15000 }), /data-pkg-open/);                        // com atraso a oferta explica o que fazer
+});
+
 test('the dialog shows the 12 months: past and paid in gray, the package highlighted, the gain emphasized', async () => {
   const f = fixture({ handlers: { quote }, payments: [jan] }); await f.api.load(); await f.click({ 'data-pkg-open': 'a' });
   const html = f.dialog.innerHTML;

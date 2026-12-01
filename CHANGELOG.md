@@ -6,6 +6,9 @@
 - O botão "Antecipar" deixou de existir: só se paga a mensalidade do mês (ou em atraso) ou um pacote. Meses futuros ficam informativos.
 - Servidor: função `billing-package` (cotação, compra, saída, aprovação pela equipe com segundo fator, encerramento) e ativação do pacote pelo webhook. Migração 057. O preço é sempre calculado no servidor.
 - Painel da equipe: nova aba "Pacotes" em Mensalidades, com os pedidos de saída para decidir (valores reais, conferência do comprovante antes de isentar a taxa, aprovar com devolução pelo Asaas ou recusar, tudo com segundo fator) e a lista de todos os pacotes.
+- Pacote nunca atravessa o ano: sem 3 meses livres até dezembro, a oferta some e o servidor recusa; só resta a mensalidade avulsa.
+- Estorno de saída só vira "devolvido" quando o Asaas avisa (a equipe vê "Devoluções aguardando o Asaas"); quem pediu a saída não a aprova; Asaas sem resposta nunca reabre o pedido (evita devolver duas vezes).
+- Pagamento de pacote que chega depois de a tentativa ser descartada, ou mensalidade avulsa paga no meio do período, ficam registrados na auditoria para a equipe decidir. Aviso na área do atleta 30 dias antes do fim do pacote.
 - A política de pacotes nasce desligada (`enabled=false`): nada aparece para as famílias até ser ligada.
 
 ## v2.14.0 · Cobrança: revisão de segurança — 2026-11-30

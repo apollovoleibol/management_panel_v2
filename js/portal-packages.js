@@ -51,6 +51,9 @@ window.PortalPackages = (() => {
     const own = current(athlete);
     if (own) return ownCard(own);
     if (!state.policy.enabled || !(base > 0)) return '';
+    // Pacote não atravessa o ano: sem meses livres suficientes até dezembro (e sem atraso a explicar), a oferta nem aparece.
+    const tiles = yearTiles(athlete.id, ''), first = tiles.findIndex(t => t.state === 'open');
+    if (!tiles.some(t => t.state === 'late') && (first < 0 || capMonths(tiles, tiles[first].key + '-01') < state.policy.minMonths)) return '';
     return `<section class="pk-card"><span class="pk-icon" aria-hidden="true">★</span><div><strong>Pague adiantado e economize</strong>
       <p>Escolha de ${state.policy.minMonths} a ${state.policy.maxMonths} meses de uma vez, com até ${pct(state.policy.pix.cap)} de desconto no Pix.</p>
       <div class="pb-auto-actions"><button class="btn primary" data-pkg-open="${esc(athlete.id)}">Ver pacotes</button></div></div></section>`;
@@ -62,9 +65,13 @@ window.PortalPackages = (() => {
       <div class="pb-auto-actions"><button class="btn" data-billing-return>Já paguei · atualizar</button><button class="btn ghost" data-pkg-open="${esc(pkg.athlete_id)}">Escolher outro</button></div></div></section>`;
     if (pkg.status === 'exit_requested') return `<section class="pk-card is-wait"><span class="pk-icon" aria-hidden="true">…</span><div><strong>Pedido de saída em análise</strong>
       <p>A administração confere e confirma a devolução${pkg.exit ? ` de ${portalMoney(pkg.exit.refund_cents)}` : ''}. Você será avisado.</p></div></section>`;
+    // Aviso a 30 dias do fim: depois do último mês a família volta à mensalidade e escolhe como pagar.
+    const endsIn = Math.ceil((Date.UTC(Number(String(pkg.start_month).slice(0, 4)), Number(String(pkg.start_month).slice(5, 7)) - 1 + pkg.months, 1) - Date.parse(`${ui().today()}T00:00:00Z`)) / 86400000);
+    const ending = pkg.status === 'active' && endsIn > 0 && endsIn <= 30
+      ? `<p class="pk-ending" role="status"><b>Seu pacote termina em ${endsIn} ${endsIn === 1 ? 'dia' : 'dias'}.</b> Depois disso você volta a pagar a mensalidade e escolhe a forma de pagamento. Nada é cobrado sem a sua escolha.</p>` : '';
     return `<section class="pk-card is-on"><span class="pk-icon" aria-hidden="true">✓</span><div><strong>Pacote ativo · ${esc(range(String(pkg.start_month).slice(0, 7) + '-01', pkg.months))}</strong>
       <p>${pkg.months} meses pagos adiantado (${portalMoney(pkg.total_cents)}, ${pct(pkg.discount_percent)} de desconto). Não há mensalidade a pagar nesse período.</p>
-      <div class="pk-months" aria-label="Meses do pacote">${months}</div>
+      <div class="pk-months" aria-label="Meses do pacote">${months}</div>${ending}
       <div class="pb-auto-actions"><button class="btn sm ghost" data-pkg-exit="${esc(pkg.id)}">Quero sair do pacote</button></div></div></section>`;
   }
 
