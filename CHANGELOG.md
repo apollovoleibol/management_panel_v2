@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.17.0 · Contrato 2027 igual à cobrança praticada — 2026-12-01
+
+- Contrato (ainda não lançado, segue como `contrato-2027-v1`): pacotes de 3 a 11 meses a partir de fevereiro, sem passar de dezembro, só para quem está em dia, um por atleta, pagos de uma vez por Pix ou cartão. Desconto pela escala do Huddle (Pix 7% + 1,5 ponto por mês até 13%; cartão 5% + 1 ponto até 9%), em tabela no Anexo II.
+- Saída do pacote (item 3.4): meses iniciados voltam ao valor de pontualidade e é retida taxa de 20% sobre o saldo. Sem taxa nos 7 primeiros dias (devolução integral), com atestado, mudança de cidade ou turma extinta. A taxa nunca passa de 20% (item 4.9). Exemplo de cálculo no Anexo II.
+- Formas de pagamento (item 4.1): Pix mensal, Pix Automático e cartão recorrente. Plataforma (item 4.8): Área do Atleta do Huddle com Asaas. Regulamento (art. 5º) resumido igual.
+- Teste novo: o contrato precisa bater com a política de pacotes da migração 057 (meses, escala, taxa, arrependimento e o exemplo de saída).
+- Área do atleta: o texto "Como o valor é calculado" usa a linguagem do contrato ("multa única de 2% e juros simples de 1% ao mês, calculados dia a dia desde o dia seguinte ao vencimento"); a prévia usa a mesma regra do contrato.
+
 ## v2.16.0 · Área do atleta: nova tela de Mensalidades — 2026-12-01
 
 - Resumo da situação no topo (total em atraso, próxima mensalidade ou "tudo em dia") com a faixa "Mês a mês" do ano: cada mês mostra se está pago (verde), atrasado, em aberto, coberto por pacote (roxo), aguardando o pacote, estornado, cancelado ou futuro. Tocar num mês leva à mensalidade dele.

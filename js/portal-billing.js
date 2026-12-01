@@ -289,7 +289,7 @@ window.PortalBilling = (() => {
       if (!data || !Array.isArray(data.payments) || !Array.isArray(data.subscriptions) || !Array.isArray(data.invoices)) throw new Error('Resposta indisponível');
       state.payments = data.payments; state.subscriptions = data.subscriptions; state.invoices = data.invoices; state.error = '';
       if(state.payments.some(p=>p.forecast_terms)) {
-        try { const {buildForecast}=await import('./billing-forecast.mjs'); const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+        try { const {buildForecast}=await import('./billing-forecast.mjs?v=2'); const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
           for(const row of state.payments) { try { Object.assign(row,buildForecast(row,today)||{}); } catch { /* A malformed estimate cannot block invoices or payments. */ } }
         } catch { /* Estimates are optional; payment remains server-revalidated. */ }
       }

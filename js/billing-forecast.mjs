@@ -12,6 +12,14 @@ export function buildForecast(row,today) {
  const policy={...terms,methods:{PIX:0,CREDIT_CARD:0}};
  const forecast=[1,7,15,30].map(offset=>{const days=elapsed+offset;const quote=calculateQuote(row.principal_cents,'PIX',policy,days);return {date:new Date(due+days*DAY).toISOString().slice(0,10),days,totalCents:quote.totalCents,fineCents:quote.fineCents,interestCents:quote.interestCents};});
  const fine=terms.fine.type==='FIXED' ? 'até '+money(terms.fine.value) : pct(terms.fine.value)+'%';
- const description=!terms.enabled ? 'Esta mensalidade não tem multa ou juros por atraso.' : `Após ${terms.graceDays} dia(s) de tolerância, multa única de ${fine}, limitada a 2% do principal (${money(row.principal_cents)}). Juros simples: ${terms.tiers.map((tier,index)=>`${pct(tier.rate)}% por ${periods[tier.period]} ${index+1<terms.tiers.length ? `do dia ${tier.fromDay} ao ${terms.tiers[index+1].fromDay-1}` : `a partir do dia ${tier.fromDay}`}`).join('; ')}. Os dias das faixas começam após a tolerância; taxas semanais e mensais são proporcionais a 7 e 30 dias, sem juros sobre juros.`;
+ // Texto na linguagem do contrato (cláusula 5.1): "multa única de 2% e juros simples de 1% ao mês, calculados dia a dia desde o dia seguinte ao vencimento"
+ const unit={day:'ao dia',week:'por semana',month:'ao mês'};
+ const fineOn=Number(terms.fine.value)>0, interestOn=terms.tiers.some(t=>Number(t.rate)>0);
+ const fineText=!fineOn ? 'sem multa' : terms.fine.type==='FIXED' ? `multa única de ${money(terms.fine.value)} (no máximo 2% da mensalidade)` : `multa única de ${pct(terms.fine.value)}%`;
+ const begin=terms.graceDays>0 ? `depois de ${terms.graceDays} ${terms.graceDays===1 ? 'dia' : 'dias'} de tolerância` : 'desde o dia seguinte ao vencimento';
+ const rate=t=>`${pct(t.rate)}% ${unit[t.period]}`;
+ const interestText=!interestOn ? 'sem juros' : terms.tiers.length===1 ? `juros simples de ${rate(terms.tiers[0])}, calculados dia a dia ${begin}`
+  : `juros simples de ${terms.tiers.map((t,i)=>`${rate(t)} ${i+1<terms.tiers.length ? `do dia ${t.fromDay} ao ${terms.tiers[i+1].fromDay-1}` : `a partir do dia ${t.fromDay}`}`).join(', ')} de atraso${terms.graceDays>0 ? ' (contados após a tolerância)' : ''}, calculados dia a dia ${begin}`;
+ const description=!terms.enabled || (!fineOn && !interestOn) ? 'Esta mensalidade não tem multa ou juros por atraso.' : `Paga depois do vencimento, a mensalidade de ${money(row.principal_cents)} tem ${fineOn && interestOn ? `${fineText} e ${interestText}, sem juros sobre juros` : fineOn ? `${fineText}, sem juros` : `${interestText}, sem juros sobre juros e sem multa`}.`;
  return {forecast,forecast_description:description};
 }

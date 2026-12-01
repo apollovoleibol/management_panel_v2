@@ -41,7 +41,7 @@
     const portalMoney = value => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(value || 0) / 100);
     const money = portalMoney;
     const portalDate = value => value ? new Date(String(value).slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
-    const demoPolicy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 5 }, graceDays: 0, fine: { type: 'FIXED', value: 400 }, tiers: [{ fromDay: 1, rate: 2, period: 'month' }, { fromDay: 8, rate: 5, period: 'month' }, { fromDay: 15, rate: 7, period: 'month' }, { fromDay: 31, rate: 10, period: 'month' }] };
+    const demoPolicy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 5 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }] }; // igual ao contrato 2027 (cláusula 5.1): multa única de 2% e juros simples de 1% ao mês
     let demoEngine, demoData;
     const demoReady = import('./js/billing-rules.mjs').then(engine => {
       demoEngine = engine;
@@ -132,7 +132,7 @@
       });
     }).observe(document.body,{ childList:true,subtree:true });
   </script>
-  <script src="js/portal-billing.js?v=19"></script>
+  <script src="js/portal-billing.js?v=20"></script>
 
   <script>
     demoReady.then(async () => { await window.PortalBilling.load(); portalRender(); }).catch(error => { $('#main').textContent='Não foi possível carregar a prévia local: '+error.message; });

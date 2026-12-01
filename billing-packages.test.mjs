@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 // Regras e ações de pacote, com banco e Asaas falsos em memória.
 import { UserError } from './supabase/functions/_shared/billing-guard.mjs';
 import assert from 'node:assert/strict';
@@ -237,5 +239,22 @@ assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.bil
   c.asaas = async (p, m = 'GET', b) => (m === 'GET' && p.startsWith('/payments/pay_') ? { status: 'RECEIVED' } : base(p, m, b));
   await assert.rejects(handlePackage(c), /está sendo confirmado/);
   assert.deepEqual(f.db.t.billing_packages.map(x => x.status), ['awaiting_payment']); assert.equal(f.calls.filter(x => x.method === 'DELETE').length, 0);
+}
+// ---- Contrato 2027 = política de pacotes do Huddle ---------------------------------------
+{
+  const { TEMPORADA, ctPacoteDesconto, contratoHtml } = createRequire(import.meta.url)('./js/contrato-2027.js');
+  const seed = JSON.parse(/'(\{"enabled":false,"minMonths".*?\})'\)/.exec(readFileSync('supabase/migrations/057_billing_packages.sql', 'utf8'))[1]);
+  const P = TEMPORADA.pacote;
+  assert.deepEqual({ min: P.min, max: P.max, fee: P.taxaSaida, regret: P.arrependimento, pix: P.pix, card: P.cartao },
+    { min: seed.minMonths, max: seed.maxMonths, fee: seed.exitFeePercent, regret: seed.regretDays, pix: seed.pix, card: seed.card }, 'contract and package policy agree');
+  for (let n = P.min; n <= P.max; n++) {
+    assert.equal(ctPacoteDesconto(P.pix, n), discountPercent(seed, 'PIX', n));
+    assert.equal(ctPacoteDesconto(P.cartao, n), discountPercent(seed, 'CREDIT_CARD', n));
+  }
+  const text = contratoHtml({}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.match(text, /taxa de saída de 20%/); assert.match(text, /primeiros 7 \(sete\) dias/); assert.doesNotMatch(text, /Tecnofit/);
+  // O exemplo do Anexo II usa a mesma conta da saída do sistema
+  const ex = exitCalc({ totalCents: 45000, monthlyCents: 10000, monthsUsed: 2, feePercent: seed.exitFeePercent });
+  assert.match(text, new RegExp(`devolução de R\\$\\s${(ex.refundCents / 100).toFixed(2).replace('.', ',')}`));
 }
 console.log('Pacotes passed: scale, quote, exit math, eligibility, purchase guards, activation, exit approval and package end.');
