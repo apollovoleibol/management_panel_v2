@@ -2,11 +2,22 @@
 
 Ordem para colocar tudo no ar sem quebrar a v1. Cada passo que toca produção precisa da autorização de quem responde pelo sistema.
 
-## Estado em 01/12/2026
+## Estado em 01/12/2026 (fim do dia)
 
-- Pronto e **não** publicado: migrações 058, 059 e 060; funções `enroll` e `billing-webhook` (alterada); `billing-asaas` e `billing-pix-automatic` (alteradas); Huddle v2.19.0; Manager App v0.15.0; Apps Script do chatbot v2.
-- Feito: repositório privado `apollovoleibol/chatbot_v2` criado e com o commit inicial (`main`). Privado de propósito; para servir pelo GitHub Pages ele precisa ficar público (Settings → General → Danger Zone → Change visibility), depois Pages → Deploy from branch `main`.
-- Alterações do Huddle (`management_panel_v2`) e do Manager App (`apollo-manager-app`) estão só na pasta local, sem commit.
+**Feito em produção (com a sua autorização):**
+- Pré-verificação só de leitura: todos os pré-requisitos existiam; nada aplicado antes; `tryouts.status` sem restrição de valores; 66 agendamentos em `IN_REGISTRATION` (aprovados) e 59 em `TECNOFIT`.
+- Migrações **058, 059 e 060** aplicadas no Supabase `hrakdydodcmllwnkmrkg` (SQL Editor). `VERIFY_058_060.sql`: 12 de 12 verificações verdadeiras. Nenhuma equipe é competitiva ainda.
+- Edge Functions: `enroll` (nova, com verificação de JWT), `billing-webhook`, `billing-asaas` (+ `_shared/billing-due.mjs`) e `billing-pix-automatic` atualizadas. Cada alteração foi aplicada sobre o código que já estava publicado (conferido por hash) e o resultado bate com o repositório. Teste de fumaça: `enroll` responde 403 para origem errada, 401 sem JWT e 409 com mensagem para agendamento inexistente; as outras três sobem e recusam chamada sem sessão como antes.
+- Apps Script "Assistente de IA - Apollo": o código publicado era idêntico ao do repositório v1; `Code.gs` e `BookingConsent.gs` foram atualizados (hash conferido) e a implantação existente foi movida para a **versão 125**, mantendo a mesma URL do chat.
+- Repositório privado `apollovoleibol/chatbot_v2` criado e enviado.
+- Branch `feat/matricula-v2-posicoes` do Huddle enviada ao GitHub (não está na `main`).
+
+**Ainda não feito:**
+- Abrir/mesclar o PR do Huddle (`feat/matricula-v2-posicoes`) e publicar o Manager App (`apollo-manager-app`, alterações só locais na branch `feat/posicoes-abertas`).
+- Tornar `chatbot_v2` público e ligar o Pages (ou publicar onde preferir).
+- Sigilo de `payment_plan` e `payment_bank` (hoje o papel `authenticated` ainda lê essas colunas).
+- Classificar as equipes competitivas, só depois do chatbot v2 no ar.
+- Conferir `ASAAS_BASE_URL` (sandbox ou produção) antes da primeira matrícula real: a função `enroll` cria cobrança de verdade no ambiente configurado.
 
 ## 0. Antes de tudo
 
