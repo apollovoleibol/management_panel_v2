@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## v2.16.0 · Área do atleta: nova tela de Mensalidades — 2026-12-01
+
+- Resumo da situação no topo (total em atraso, próxima mensalidade ou "tudo em dia") com a faixa "Mês a mês" do ano: cada mês mostra se está pago (verde), atrasado, em aberto, coberto por pacote (roxo), aguardando o pacote, estornado, cancelado ou futuro. Tocar num mês leva à mensalidade dele.
+- "Você entrou aqui!": para quem entrou na Apollo no ano exibido (`athletes.joined_at`), o mês de entrada ganha uma bandeira e os meses anteriores ficam marcados como "antes da sua entrada", para não parecerem pendências.
+- Um cartão grande por mensalidade em atraso, da mais antiga para a mais nova ("Pague primeiro"), com o título "Mensalidade | MÊS" e "Vence em: dd/mm/aaaa - há X dias / em X dias / hoje". Sem atraso, o cartão é a próxima mensalidade em aberto.
+- Detalhes do valor e histórico em formato de recibo (dados em grade, nota fiscal como documento com PDF/XML). A previsão de atraso virou uma lista de datas com total, multa e juros; a regra completa fica em "Como o valor é calculado".
+- Cartão de pagamento automático com o ícone centralizado e o botão "Trocar forma de pagamento" com contraste adequado.
+- Microinterações: entrada em sequência, contagem do valor, visto desenhado nos meses pagos, brilho nos atrasados, dica ao passar o mouse, legenda que destaca os meses do status, onda e vibração curta ao tocar, abertura suave dos detalhes. Tudo desligado com "reduzir movimento".
+- `PortalPackages.monthsOf()` informa à faixa quais meses o pacote cobre, aguarda, usou ou estornou. Funciona no tema escuro.
+
 ## v2.15.0 · Pacotes de mensalidade adiantada — 2026-12-02
 
 - Área do atleta: nova seção "Pague adiantado e economize" (3 a 11 meses, Pix ou cartão), com prévia de preço, termo com a taxa de saída e pagamento por Pix ou cartão. O pacote ativo mostra os meses cobertos e permite pedir a saída com o cálculo real do que volta.

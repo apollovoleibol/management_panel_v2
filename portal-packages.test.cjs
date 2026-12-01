@@ -164,3 +164,15 @@ test('exit flow shows the real numbers, re-quotes for an exemption and sends onl
   const pending = fixture({ packages: [{ ...pkg, status: 'exit_requested', exit: { refund_cents: 39720 } }] }); await pending.api.load();
   const html = pending.api.render(pending.athlete, {}); assert.match(html, /em análise/); assert.match(html, /R\$ 397,20/); assert.doesNotMatch(html, /data-pkg-exit=/);
 });
+
+test('monthsOf tells the month-by-month strip which months a package covers, awaits, used or refunded', async () => {
+  const pkg = (id, status, months) => ({ id, athlete_id: 'a', status, covered_months: months.map(([m, s]) => ({ month: m, status: s })) });
+  const f = fixture({ packages: [
+    pkg('1', 'active', [['2027-02-01', 'covered'], ['2027-03-01', 'covered']]),
+    pkg('2', 'exited', [['2027-04-01', 'used'], ['2027-05-01', 'refunded'], ['2027-06-01', 'covered']]),
+    { id: '3', athlete_id: 'other', status: 'active', covered_months: [{ month: '2027-09-01', status: 'covered' }] }] });
+  await f.api.load();
+  assert.deepEqual(JSON.parse(JSON.stringify(f.api.monthsOf('a'))), { '2027-02': 'covered', '2027-03': 'covered', '2027-04': 'used', '2027-05': 'refunded' });
+  const g = fixture({ packages: [pkg('4', 'awaiting_payment', [['2027-02-01', 'covered']])] }); await g.api.load();
+  assert.deepEqual(JSON.parse(JSON.stringify(g.api.monthsOf('a'))), { '2027-02': 'wait' });
+});
