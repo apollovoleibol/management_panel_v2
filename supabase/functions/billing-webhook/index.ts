@@ -117,7 +117,9 @@ Deno.serve(async request => {
     if (p?.id && String(evt.event).startsWith('PAYMENT_')) p = await confirmedPayment(p, evt.event);
     if (p?.id) {
       let sub = null;
-      const initial=p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
+      // Pix de pacote não tem assinatura e não é o primeiro pagamento do Pix Automático: não consulta aquela API
+      const {data:ownPackage}=await admin.from('billing_packages').select('id').eq('env',ENV).eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
+      const initial=!ownPackage && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
       // Cobrança pode chegar antes de SUBSCRIPTION_CREATED. O checkout identifica
