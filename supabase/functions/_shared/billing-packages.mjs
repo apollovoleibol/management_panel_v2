@@ -151,6 +151,12 @@ export async function handlePackage(ctx) {
     if (!elig.ok) { if (a === 'purchase') throw new UserError(elig.reason); return { eligible: false, reason: elig.reason }; }
     const start = packageStart(c.paidMonths, today);
     const quote = quotePackage({ baseCents: c.subscription.base_cents, months: Number(input.months), method: input.method, policy, start });
+    // Um mês já pago dentro do período escolhido seria cobrado duas vezes.
+    if (quote.coveredMonths.some(m => c.paidMonths.has(m.slice(0, 7)))) {
+      const reason = 'Há um mês já pago dentro do período escolhido. Escolha menos meses.';
+      if (a === 'purchase') throw new UserError(reason);
+      return { eligible: false, reason };
+    }
     if (a === 'quote') return { eligible: true, quote, exitFeePercent: policy.exitFeePercent, regretDays: policy.regretDays, termsVersion: TERMS_VERSION };
 
     if (input.acceptTerms !== true || input.termsVersion !== TERMS_VERSION) throw new UserError('Leia e aceite o termo do pacote para continuar.');

@@ -127,6 +127,15 @@ for (const [name, opts, over, msg] of [
   await assert.rejects(handlePackage(failing), /down/); assert.equal(s.db.t.billing_packages[0].status, 'canceled');
 }
 
+{ // mês já pago dentro do período: recusado na compra e informado na cotação (nada é gravado nem cobrado)
+  const s = setup({ payments: [{ status: 'RECEIVED', due_date: '2027-01-10' }, { status: 'RECEIVED', due_date: '2027-05-10' }] });
+  await assert.rejects(buy(s, { months: 6 }), /mês já pago dentro do período/);
+  assert.equal(s.db.t.billing_packages.length, 0); assert.equal(s.calls.filter(c => c.path === '/payments').length, 0);
+  const q2 = await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 6, method: 'PIX' }));
+  assert.equal(q2.eligible, false); assert.match(q2.reason, /já pago/);
+  assert.equal((await buy(s, { months: 3 })).quote.totalCents, 41850);                // fev a abr não toca no mês pago
+}
+
 // ---- Ativação (webhook) --------------------------------------------------------------
 const s = setup({ payments: [{ status: 'RECEIVED', due_date: '2027-01-10' }, { status: 'PENDING', due_date: '2027-02-10' }] });
 await buy(s); const payId = s.db.t.billing_packages[0].asaas_payment_id;
