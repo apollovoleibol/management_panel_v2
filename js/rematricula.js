@@ -759,7 +759,7 @@ function stepEquipe(a) {
     : cur.length > 1 ? `${a.minor ? 'O(a) atleta pode seguir' : 'Você pode seguir'} na mesma turma. Em 2027 ela tem opções de frequência, cada uma com seu valor: escolha quantas vezes por semana ${a.minor ? 'o(a) atleta vai' : 'você vai'} treinar.`
     : `Por padrão, ${a.minor ? 'o(a) atleta segue' : 'você segue'} na mesma turma. Confira dias e horário de 2027; o valor aparece abaixo da turma escolhida.`;
   return `<p class="lead">${lead}</p>
-    ${cur.length ? cur.map(o => offerCard(o, chosen === o.key, true)).join('') : `<div class="section-note warn">${icon('info')}<div>A turma atual (${esc(a.team?.name || 'sem turma')}) não terá continuidade em 2027 com esse nome. Escolha a turma para 2027.</div></div>`}
+    ${cur.length ? cur.map(o => offerCard(o, chosen === o.key, true)).join('') : ''}
     <button class="disclose" type="button" id="otherTeams" aria-expanded="${showAll}" ${cur.length ? '' : 'hidden'}><span>Quero mudar de turma</span>${icon('arrow')}</button>
     <div id="otherList" ${showAll ? '' : 'hidden'} style="margin-top:10px">${groups.map(g => `<p class="group-title">${esc(g)}</p>${offers.filter(o => o.location === g && !curKeys.includes(o.key)).map(o => offerCard(o, o.key === chosen, false)).join('')}`).join('')}</div>
     <div id="offerDays">${offerDays(chosen, chosen === r.offer_key ? (r.train_days || []) : [])}</div>
