@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.23.2 · Visão geral no celular — 2026-12-02
+
+- No celular os três números da Visão geral continuam lado a lado, em cartões compactos, em vez de empilhados.
+
 ## v2.23.1 · Visão geral alinhada — 2026-12-02
 
 - "O que fazer agora" e "Hoje" ficam lado a lado com a mesma altura; "Próximos testes" e "Competições" passam para uma faixa única de largura total ("Em breve"), sem blocos desalinhados.
