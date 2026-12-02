@@ -2,6 +2,22 @@
 
 Ordem para colocar tudo no ar sem quebrar a v1. Cada passo que toca produção precisa da autorização de quem responde pelo sistema.
 
+## Estado em 02/12/2026
+
+**Concluído desde 01/12:**
+- PR do Huddle (`feat/matricula-v2-posicoes`) mesclado na `main` (v2.19.0) e Manager App publicado com "Vagas por posição".
+- `chatbot_v2` **público** por decisão do responsável ("Mantenho público"), com GitHub Pages em `apollovoleibol.github.io/chatbot_v2/`. O repositório não guarda segredos: a chave pública do Supabase (anon) é a única presente, e `matricula.js` é testado para não conter `service_role`, Asaas, `sk_live` ou `access_token`.
+- Apps Script movido para a **versão 126**, mesma URL.
+- Teste de ponta a ponta no **sandbox** do Asaas: `options`, `finish` com Pix, pagamento no sandbox, matrícula `paid`.
+- Interface do chat v2 refeita (commit `ed71876`): logo assinatura, contraste nos temas claro e escuro, header sempre visível (inclusive ao voltar para conferir a aprovação), "Quando você começa" em cartões de data com a regra recolhida, texto de identificação reescrito, `matricula.js?v=3`.
+
+**Continua pendente:**
+- Produção do Asaas: configurar `ASAAS_BASE_URL` e a chave de produção (tarefa do responsável). **Não divulgar o link do chat v2 às famílias antes disso.**
+- Sigilo de `payment_plan` e `payment_bank` (o papel `authenticated` ainda lê essas colunas).
+- Classificar as equipes competitivas (Johnson, Aldrin, Collins, Borman, Equipe Masculino sub, Equipe Feminino sub) só depois do chat v2 realmente no ar.
+- Revalidar que o assistente não inventa posições em equipes não competitivas.
+- Não testado: primeiro login Google ligando o atleta, escolha de forma de pagamento com `not_before`, PWA em aparelhos reais, arte do ícone maskable, e o chat v2 em celular real.
+
 ## Estado em 01/12/2026 (fim do dia)
 
 **Feito em produção (com a sua autorização):**
