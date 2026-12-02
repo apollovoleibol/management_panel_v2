@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleEnrollment, parsePlans, buildAthleteRow, cpfOk, isMinor, CONTRACT_VERSION } from './supabase/functions/_shared/enrollment.mjs';
+import { handleEnrollment, parsePlans, buildAthleteRow, cpfOk, isMinor, trainingWindow, CONTRACT_VERSION } from './supabase/functions/_shared/enrollment.mjs';
 
 const TRY = '11111111-1111-4111-8111-111111111111', TEAM = '22222222-2222-4222-8222-222222222222';
 const schedule = [{ day: 2, start: '19:00:00', end: '20:30:00' }, { day: 6, start: '09:00:00', end: '10:30:00' }];
@@ -14,6 +14,7 @@ function world(over = {}) {
     recordAttempt: async a => calls.attempts.push(a),
     tryout: async () => state.tryout,
     team: async () => ({ id: TEAM, name: 'ABCD', training_schedule: schedule, plans: ['2x por semana - R$ 100,00 - sem taxa de matrícula'], location: { name: 'Núcleo Centro', address: 'Rua X, 123' }, coach_name: 'Fulano', ...(over.team || {}) }),
+    seasons: async () => over.seasons || [],
     cancellations: async () => ['2027-02-23'],
     openEnrollment: async () => state.open,
     // (para o teste de retomada, state.open traz os dados da matrícula já criada)
@@ -192,4 +193,45 @@ test('o que é gravado vem limitado: consentimentos viram verdadeiro/falso e tex
   assert.equal(JSON.stringify(Object.keys(enrollment.form.consents)), JSON.stringify(['contract', 'health', 'image']));
   assert.ok(athlete.full_name.length <= 300 && athlete.address.length <= 1000 && athlete.anamnesis_restrictions.length <= 1000);
   assert.ok(JSON.stringify(enrollment).length < 6000);
+});
+
+// ── Grade por ciclo (067) e recesso de fim de ano ──
+const SEASONS = [{ year: 2026, trainings_from: null, trainings_until: '2026-12-12' }, { year: 2027, trainings_from: '2027-01-18', trainings_until: null }];
+test('trainingWindow: no recesso a primeira data possível é o retorno do ciclo seguinte', () => {
+  assert.equal(trainingWindow(SEASONS, '2026-12-02').fromDate, '2026-12-02', 'antes do fim de 2026 vale hoje');
+  assert.equal(trainingWindow(SEASONS, '2026-12-12').fromDate, '2026-12-12', 'no último dia de treinos vale hoje');
+  assert.equal(trainingWindow(SEASONS, '2026-12-20').fromDate, '2027-01-18', 'no recesso, o retorno de 2027');
+  assert.equal(trainingWindow(SEASONS, '2027-01-10').fromDate, '2027-01-18', 'antes do retorno, o retorno');
+  assert.equal(trainingWindow(SEASONS, '2027-01-18').fromDate, '2027-01-18');
+  assert.equal(trainingWindow(SEASONS, '2027-03-01').fromDate, '2027-03-01', 'depois do retorno, hoje');
+  assert.equal(trainingWindow([], '2026-12-20').fromDate, '2026-12-20', 'sem ciclos cadastrados, hoje');
+});
+test('matrícula no recesso usa a grade 2027 e o retorno como primeira data', async () => {
+  const grades = { 2027: [{ day: 2, start: '17:00', end: '18:00' }, { day: 4, start: '17:00', end: '18:00' }] };
+  const w = world({ seasons: SEASONS });
+  const team = w.store.team;
+  w.store.team = async () => ({ ...(await team()), training_schedule: [{ day: 1, start: '18:00', end: '19:00' }, { day: 3, start: '18:00', end: '19:00' }], grades });
+  const r = await run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 2 }, '2026-12-20');
+  const dates = (r.options || r.opts || []).map(o => o.startDate || o.date);
+  assert.ok(dates.length > 0, 'há datas de início');
+  assert.ok(dates.every(d => d >= '2027-01-18'), `nenhuma data antes do retorno: ${dates}`);
+  assert.ok(dates.every(d => [2, 4].includes(new Date(`${d}T12:00:00Z`).getUTCDay())), `datas só na grade 2027 (terça e quinta): ${dates}`);
+});
+test('matrícula antes do fim de 2026: nenhuma data no recesso nem em janeiro na grade antiga', async () => {
+  const grades = { 2027: [{ day: 2, start: '17:00', end: '18:00' }, { day: 4, start: '17:00', end: '18:00' }] };
+  const mk = () => {
+    const w = world({ seasons: SEASONS });
+    const team = w.store.team;
+    w.store.team = async () => ({ ...(await team()), training_schedule: [{ day: 1, start: '18:00', end: '19:00' }, { day: 3, start: '18:00', end: '19:00' }], grades });
+    return w;
+  };
+  const dates = r => (r.options || r.opts || []).map(o => o.startDate || o.date);
+  // 05/12 (sábado): ainda há segunda e quarta (7, 9, 10... até 12/12); nada depois de 12/12
+  const early = dates(await run(mk(), { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 2 }, '2026-12-05'));
+  assert.ok(early.length > 0 && early.every(d => d <= '2026-12-12'), `só até o fim dos treinos: ${early}`);
+  assert.ok(early.every(d => [1, 3].includes(new Date(`${d}T12:00:00Z`).getUTCDay())), `na grade de 2026 (segunda e quarta): ${early}`);
+  // 12/12: não sobra treino em 2026; a opção é o retorno de 2027, na grade de 2027
+  const late = dates(await run(mk(), { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 2 }, '2026-12-12'));
+  assert.ok(late.length > 0 && late.every(d => d >= '2027-01-18'), `só depois do retorno: ${late}`);
+  assert.ok(late.every(d => [2, 4].includes(new Date(`${d}T12:00:00Z`).getUTCDay())), `na grade de 2027 (terça e quinta): ${late}`);
 });

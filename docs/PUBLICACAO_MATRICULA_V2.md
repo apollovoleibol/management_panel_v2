@@ -73,3 +73,14 @@ Efeito imediato: nenhuma equipe é competitiva (`competitive = false`), então n
 ## Testes que dependem de pessoas e aparelhos
 
 Login Google dentro do app instalado no iPhone; instalação no Android; telas do Huddle e do Manager App com contas reais de administrador, atendimento e técnico; ícone "maskable" (arte da marca).
+
+## Quadro de turmas 2027, grade por ciclo e virada (migrações 066, 067 e 068) — APLICADAS em 02/12/2026 (`enroll` e Apps Script v127 também publicados)
+
+Ordem, sempre com a sua autorização e uma etapa por vez:
+1. `supabase/PREFLIGHT_066_068.sql` (só leitura): equipes esperadas existem, nomes novos livres, local do Funcel, colunas obrigatórias de `teams`, rematrículas já feitas nas turmas que mudaram, **corpo das 3 funções igual ao do repositório** e equipes ativas sem oferta.
+2. Confirmar os **valores** das turmas novas (Sub-15/16 masculino R$ 100,00; Adulto misto seg./qua. R$ 159,90 e sexta R$ 109,90, copiados de turmas parecidas) (a janela da rematrícula no contrato já está em 03/12/2026 a 05/01/2027).
+3. Aplicar 066, depois 067, depois 068; rodar `VERIFY_066_068.sql` (tudo `true`). Desfazer: `ROLLBACK_067_068.sql` e depois `ROLLBACK_066.sql`.
+4. **Só depois da 067** publicar a função `enroll` (ela lê `team_season_schedules` e as datas de treino de `seasons`; sem a migração ela cai para o comportamento antigo).
+5. Colar `chatbot_v2/apps-script/Code.gs` no Apps Script e criar nova implantação (lê a grade por ciclo; sem a migração, usa `teams.training_schedule`).
+6. Publicar o Huddle (`HEAD:main`). Equipes novas nascem fora do agendamento; liberar quando o ciclo começar.
+7. **Em 01/01/2027, e antes de 18/01/2027:** `select public.season_rollover(2027);` (ensaio) e, conferido, `select public.season_rollover(2027, true);`. Antes de 01/01 o gatilho recusa editar `teams.training_schedule` fora da linha do ciclo, com mensagem clara; use o editor da equipe no Huddle.

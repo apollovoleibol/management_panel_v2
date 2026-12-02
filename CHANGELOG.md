@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## v2.24.0 (complemento) · Composição de planos por equipe — 2026-12-02
+
+- Editor da equipe, aba **Composição de planos** (antes "Pacotes"): o administrador define quantas vezes por semana o atleta da equipe pode treinar (1x a 7x) e a mensalidade-base de cada opção, para qualquer equipe (ex.: Armstrong 1x, 2x e 3x, cada uma com seu preço). Grava em `teams.available_payment_plans` no formato de sempre; plano que não mudou mantém o rótulo; plano com atleta ativo fica travado (reajuste na página Planos). Mesma tela no Manager App (v0.28.0, Gestão > Equipe > Editar equipe).
+- Vocabulário: **plano** = opção de frequência e mensalidade da equipe; **pacote** = a junção de 3 ou mais mensalidades em um único pagamento, escolhida pelo atleta ou responsável na Área do atleta. As telas do catálogo ("Pacotes" no menu) passam a se chamar **Planos**.
+
+## v2.24.0 · Quadro de turmas 2027 conforme o Comunicado 15/2026 — 2026-12-02
+
+- Anexo I do contrato e ofertas da rematrícula (migração 066, não aplicada) acompanham o comunicado de 01/12/2026 e o consolidado adulto: Escolinha D sai do quadro (desativada); Pré-equipe B passa para terça e quinta, 17h–18h; Sub-16/17 feminino ganha a sexta (3x por semana, mesma mensalidade); Aldrin 10h15–12h15 e Borman 12h15–14h15.
+- Turmas novas no Funcel: Sub-15/16 masculino (terça e quinta, 15h30–17h) e Adulto misto (segunda e quarta, 10h–11h; sexta, 15h–16h). A migração cria as equipes (sem classificação competitiva). Mensalidades copiadas de turmas parecidas, a confirmar.
+- **Grade 2027 por ciclo** (migração 067, não aplicada): `team_season_schedules` guarda os horários de cada equipe por ciclo; a grade de 2026 em `teams.training_schedule` não é tocada e o arquivo de 2026 não muda. Treinos, minutos da grade e previsão de pagamento do técnico (`v2_trainings`, `v2_grade_minutes`, `manager_pay_forecast`) leem a grade pela data. Semeada com as 15 equipes do Comunicado 15 e do Consolidado Adulto; Escolinha D sem treinos em 2027. Um gatilho mantém `teams.training_schedule` igual à grade do ciclo atual e guarda a antiga como grade do ciclo anterior.
+- Huddle: o editor da equipe grava a grade no ciclo que está em tela (prévia de 2027 não altera 2026); Início e Área do atleta leem a grade do ciclo de cada data.
+- Matrícula (função `enroll`) e chatbot: a primeira data de treino depois do recesso é o retorno de 2027 (`seasons.trainings_from`, 18/01/2027) e usa a grade 2027. Equipe sem treinos no ciclo sai do quadro do assistente.
+- **Rotina da virada** (migração 068, não aplicada): `season_rollover(2027)` faz o ensaio e `season_rollover(2027, true)` aplica em 01/01/2027: grade do ciclo em `teams`, equipes sem treinos inativas e atletas com rematrícula concluída movidos para a equipe escolhida. Lista as equipes novas ainda fora do agendamento.
+- Contrato (item 2.1): rematrícula de 03/12/2026 a 05/01/2027.
+- Operação: `PREFLIGHT_066_068.sql`, `VERIFY_066_068.sql`, `ROLLBACK_066.sql`, `ROLLBACK_067_068.sql`. Testes: `grade-ciclo.test.mjs`, `enrollment.test.mjs`, `rematricula.test.mjs`.
+
 ## v2.23.3 · Datas em forma de calendário — 2026-12-02
 
 - "Em breve": a data de cada teste e competição aparece como uma folha de calendário (dia da semana, número do dia e mês), com Hoje e Amanhã em destaque; o horário vira uma etiqueta com relógio ao lado do tipo e da equipe.

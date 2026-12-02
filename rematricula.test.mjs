@@ -20,7 +20,7 @@ create table storage.buckets(id text primary key, name text, public boolean, fil
 create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text);
 alter table storage.objects enable row level security;
 create table public.training_locations(id uuid primary key default gen_random_uuid(), name text);
-create table public.teams(id uuid primary key default gen_random_uuid(), name text, category text, gender text, age_min int, age_max int, location_id uuid, is_active boolean default true);
+create table public.teams(id uuid primary key default gen_random_uuid(), name text, category text, gender text, age_min int, age_max int, location_id uuid, is_active boolean default true, available_for_booking boolean default true);
 create table public.profiles(id uuid primary key, full_name text, email text, role text, is_active boolean default true);
 create table public.team_coaches(team_id uuid, coach_id uuid);
 create table public.athletes(id uuid primary key default gen_random_uuid(), team_id uuid not null, full_name text not null, birth_date date,
@@ -46,6 +46,9 @@ await db.exec(readFileSync('supabase/migrations/051_rematricula_contrato_pix.sql
 await db.exec(readFileSync('supabase/migrations/052_rematricula_turma_armstrong.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/053_rematricula_armstrong_frequencias.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/055_rematricula_vagas_dias_rascunho.sql', 'utf8'));
+// Antes da 066: Funcel já tem a equipe da Sub-15/16 feminino (as novas herdam o local dela)
+await db.exec(`insert into public.teams(name, category) values ('Sub-15/16/17 Feminino', 'Sub-16'), ('Adulto Iniciante B (Núcleo Funcel)', 'Adulto')`);
+await db.exec(readFileSync('supabase/migrations/066_quadro_turmas_2027_comunicado15.sql', 'utf8'));
 
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', KID = 'aaaaaaaa-0000-4000-8000-000000000002', SIB = 'aaaaaaaa-0000-4000-8000-000000000003', OLD = 'aaaaaaaa-0000-4000-8000-000000000004';
@@ -85,16 +88,22 @@ assert.equal(adult.data.cpf, '529.982.247-25');
 assert.equal(adult.data.address, undefined, 'address is never returned');
 assert.equal(JSON.stringify(adult).includes('joelho'), false, 'anamnesis is never returned');
 assert.equal(JSON.stringify(adult).includes('170'), false, 'height is never returned');
-assert.ok(data.teams.length === 2, 'active teams are listed');
+assert.equal(data.teams.length, 5, 'active teams are listed (2 de teste, Sub-15/16/17 Feminino, Adulto Iniciante B e a Sub-15/16 Masculino criada pela 066)');
 assert.equal(data.contract, CONTRATO_VERSION, 'server and contract text agree on the version');
 // Turmas do banco = Anexo I do contrato
 assert.deepEqual(data.offers.map(o => [o.key, o.label, o.days, o.time, o.freq]), TURMAS_2027.map(t => [t.key, t.label, t.days, t.time, t.freq]), 'offers match contract annex I');
 // Valores só no banco (o arquivo público do contrato não traz preços)
-const FEES = { 'escolinha-b': 11090, 'escolinha-c-1x': 11090, 'escolinha-c': 17990, 'pre-equipe': 11090, 'sub-17-18-m': 15990, 'sub-16-17-f': 19490, johnson: 10490, 'escolinha-d': 17990, 'pre-equipe-b': 17990, 'sub-15-16-f': 10000, aldrin: 10490, borman: 10490, collins: 10490, hopper: 10490, 'armstrong-1x': 10990, 'armstrong-2x': 15990, armstrong: 19000 };
+const FEES = { 'escolinha-b': 11090, 'escolinha-c-1x': 11090, 'escolinha-c': 17990, 'pre-equipe': 11090, 'sub-17-18-m': 15990, 'sub-16-17-f': 19490, johnson: 10490, 'pre-equipe-b': 17990, 'sub-15-16-f': 10000, 'sub-15-16-m': 10000, 'adulto-misto-seg-qua': 15990, 'adulto-misto-sex': 10990, aldrin: 10490, borman: 10490, collins: 10490, hopper: 10490, 'armstrong-1x': 10990, 'armstrong-2x': 15990, armstrong: 19000 };
 assert.deepEqual(Object.fromEntries(data.offers.map(o => [o.key, o.fee_cents])), FEES, 'class fees come from the database');
 assert.ok(TURMAS_2027.every(t => !('fee_cents' in t)), 'public contract file has no prices');
 assert.equal(data.offers.find(o => o.key === 'escolinha-b').team_id, T2, 'offer linked to existing team by name');
 assert.equal(data.offers.find(o => o.key === 'collins').team_id, T1);
+// Comunicado 15/2026 (066): Escolinha D fora do quadro; turmas novas ligadas às equipes criadas
+assert.equal((await q(`select count(*)::int n from public.teams where name = 'Sub-15/16 Masculino' and available_for_booking is false`))[0].n, 1, 'new team is hidden from booking until 2027');
+assert.equal((await q(`select count(*)::int n from public.teams where name = 'Adulto Misto'`))[0].n, 0, 'no duplicate Adulto Misto team: offers use the existing Funcel team');
+assert.equal((await q(`select is_active from public.reenroll_offers where key = 'escolinha-d'`))[0].is_active, false, 'Escolinha D inactive');
+assert.ok(['sub-15-16-m', 'adulto-misto-sex'].every(k => data.offers.find(o => o.key === k).team_id), 'new offers are linked to the teams created by 066');
+assert.equal(data.offers.find(o => o.key === 'adulto-misto-sex').team_id, data.offers.find(o => o.key === 'adulto-misto-seg-qua').team_id, 'adulto misto offers share one team');
 await fails(call('reenroll_get', 'token-invalido'), /sessão expirou/, 'invalid token is rejected');
 
 // Responsável por WhatsApp (formato antigo, sem o 9) e irmão na mesma sessão

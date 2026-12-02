@@ -143,6 +143,8 @@ document.addEventListener('click', async e => {
     case 'team-new': return teamEditor(null, 'dados', el.dataset.n || null);
     case 'te-tab': collectTE(); { const dirty = $('#dlg').dataset.dirty; TE.tab = el.dataset.tab; drawTeamEditor(); $('#dlg').dataset.dirty = dirty; } return;
     case 'te-day': { const d = Number(el.dataset.day); TE.schedule = TE.schedule.some(s => s.day === d) ? TE.schedule.filter(s => s.day !== d) : [...TE.schedule, { day: d, start: TE.schedule[0]?.start || '18:00', end: TE.schedule[0]?.end || '19:30' }]; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
+    case 'te-plan-add': { collectTE(); const used = new Set(TE.planRows.map(r => Number(r.days))); let d = 1; while (used.has(d) && d < PlanComp.PLAN_MAX_DAYS) d++; TE.planRows.push(PlanComp.newRow(used.has(d) ? '' : d)); drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
+    case 'te-plan-del': { collectTE(); TE.planRows.splice(Number(el.dataset.i), 1); drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
     case 'te-pos': { collectTE(); const p = el.dataset.pos; TE.openPositions = TE.openPositions.includes(p) ? TE.openPositions.filter(x => x !== p) : [...TE.openPositions, p]; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return; }
     case 'team-save': return saveTeam();
     case 'team-toggle-active': collectTE(); TE.active = !TE.active; if (!TE.active) TE.available = false; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; return toast(TE.active ? 'Equipe será reativada ao salvar.' : 'Equipe será desativada ao salvar: sai da agenda e do assistente.');
@@ -162,12 +164,12 @@ document.addEventListener('click', async e => {
       if (await confirmBox({ title: 'Excluir núcleo?', text: 'O local será removido do painel e do assistente.', ok: 'Excluir', danger: true })) { try { await liveDelete('training_locations', id); closeDialog(); await liveReload(); toast('Núcleo excluído.'); } catch (error) { toast(error.message, true); } }
       return;
     }
-    /* pacotes */
+    /* planos */
     case 'pkg-n': S.pk.n = el.dataset.n; return render();
     case 'pkg-open': return packageDrawer(Number(id));
-    case 'pkg-links': return toast('Alterações de pacotes aguardam a operação transacional no Supabase.', true);
+    case 'pkg-links': return toast('Alterações de planos aguardam a operação transacional no Supabase.', true);
     case 'pkg-new': return packageNew();
-    case 'pkg-create': return toast('Criação de pacotes ainda não está conectada ao Supabase.', true);
+    case 'pkg-create': return toast('Criação de planos ainda não está conectada ao Supabase.', true);
     case 'pkg-reprice': return packageReprice(Number(id));
     case 'pkg-review': return packageReview(Number(id));
     case 'pkg-commit': return toast('O reajuste ainda não está conectado ao Supabase. Nenhum valor foi alterado.', true);

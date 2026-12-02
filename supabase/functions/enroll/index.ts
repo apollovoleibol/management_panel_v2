@@ -41,14 +41,23 @@ function makeStore(admin: any, today: string) {
     async team(id: string) {
       const { data: t } = await admin.from('teams').select('id,name,training_schedule,location_id').eq('id', id).maybeSingle().throwOnError();
       if (!t) return null;
-      const [{ data: loc }, { data: plans }, { data: coaches }] = await Promise.all([
+      const [{ data: loc }, { data: plans }, { data: coaches }, { data: sched }] = await Promise.all([
         admin.from('training_locations').select('name,address').eq('id', t.location_id).maybeSingle(),
         admin.from('v2_team_payment_plans').select('available_payment_plans').eq('team_id', id).maybeSingle(),
-        admin.from('team_coaches').select('coach_id').eq('team_id', id).limit(1)
+        admin.from('team_coaches').select('coach_id').eq('team_id', id).limit(1),
+        admin.from('team_season_schedules').select('season,schedule,active').eq('team_id', id)
       ]);
+      // Grade por ciclo (067): ciclo sem treinos (active = false) vira lista vazia
+      const grades: Record<number, unknown> = {};
+      for (const r of sched || []) grades[Number(r.season)] = r.active ? r.schedule : [];
       let coach_name = null;
       if (coaches?.[0]?.coach_id) coach_name = (await admin.from('profiles').select('full_name').eq('id', coaches[0].coach_id).maybeSingle()).data?.full_name || null;
-      return { ...t, location: loc, plans: plans?.available_payment_plans || [], coach_name };
+      return { ...t, location: loc, plans: plans?.available_payment_plans || [], coach_name, grades };
+    },
+    async seasons() {
+      // Antes da migração 067 as colunas não existem: sem ciclos, a janela é "hoje" (como antes)
+      const { data, error } = await admin.from('seasons').select('year,trainings_from,trainings_until');
+      return error ? [] : data || [];
     },
     async cancellations(teamId: string, from: string, to: string) {
       const { data } = await admin.from('v2_training_cancellations').select('training_date').eq('team_id', teamId).gte('training_date', from).lte('training_date', to).throwOnError();

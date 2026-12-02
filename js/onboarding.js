@@ -26,8 +26,8 @@ const GUIDE_PAGES = {
     ['Equipes', 'Filtre por núcleo ou nome. Abra uma equipe para revisar técnicos, horários, disponibilidade e dados usados pelo assistente.', '#teamGrid']
   ],
   packages: [
-    ['Pacotes', 'Consulte as modalidades e condições associadas às equipes. Valores são visíveis apenas a perfis financeiros.', '.page-head'],
-    ['Detalhes', 'Abra um pacote para ver vínculos e condições. Ações de edição dependem da permissão da sua conta.', '.table-wrap, .grid']
+    ['Planos', 'Consulte as modalidades e condições associadas às equipes. Valores são visíveis apenas a perfis financeiros.', '.page-head'],
+    ['Detalhes', 'Abra um plano para ver vínculos e condições. Ações de edição dependem da permissão da sua conta.', '.table-wrap, .grid']
   ],
   feeder: [
     ['Chatbot Feeder', 'Veja quais dados de equipes e horários alimentam o assistente. A página distingue dados sincronizados de configurações ainda pendentes.', '.page-head'],

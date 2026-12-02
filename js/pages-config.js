@@ -1,8 +1,8 @@
-/* Equipes e núcleos · Pacotes e mensalidades · Chatbot Feeder */
+/* Equipes e núcleos · Planos e mensalidades · Chatbot Feeder */
 'use strict';
 
 /* ═══════════════ EQUIPES E NÚCLEOS ═══════════════ */
-const teamWarnings = t => [!t.desc && 'Sem descrição', !t.coach && 'Sem técnico', !t.schedule.length && 'Sem horários', !plansOfTeam(t.id).length && 'Sem pacotes'].filter(Boolean);
+const teamWarnings = t => [!t.desc && 'Sem descrição', !t.coach && 'Sem técnico', !t.schedule.length && 'Sem horários', !plansOfTeam(t.id).length && 'Sem planos'].filter(Boolean);
 function renderTeams() {
   const teamsIn = n => TEAMS.filter(t => t.n === n);
   const q = S.tm.q.toLowerCase();
@@ -12,7 +12,7 @@ function renderTeams() {
     return `<button class="panel tcard ${NCLASS(t.n)}" data-act="team-open" data-id="${t.id}">
       <div class="top"><div><h3>${esc(t.name)}</h3><div class="hint">${esc(t.category)} · ${ageRange(t)} · ${genderLabel(t.gender)}</div></div>${t.available && t.active ? `<span class="tag st-ok nodot" title="O assistente oferece esta equipe">${icon('bot')} No assistente</span>` : `<span class="tag nodot">${t.active ? 'Fora do assistente' : 'Inativa'}</span>`}</div>
       <div class="sched">${t.schedule.map(s => `<span>${schedText(s)}</span>`).join('') || '<span>Sem horários</span>'}</div>
-      <div class="stat-line" style="padding:0;border:0;font-size:12px"><span class="muted">${c ? esc(c.name) : 'Sem técnico'} · ${ath} atletas · ${plansOfTeam(t.id).length} pacotes</span></div>
+      <div class="stat-line" style="padding:0;border:0;font-size:12px"><span class="muted">${c ? esc(c.name) : 'Sem técnico'} · ${ath} atletas · ${plansOfTeam(t.id).length} planos</span></div>
       ${w.length || t.competitive ? `<div class="chips">${competitiveTag(t)}${w.map(x => `<span class="tag st-warn nodot">${icon('alert')} ${x}</span>`).join('')}</div>` : ''}</button>`;
   };
   return `${viewBanner('teams')}
@@ -67,13 +67,16 @@ const competitiveTag = t => t.competitive ? `<span class="tag nodot ${t.openPosi
 let TE = null; // cópia de trabalho da equipe em edição
 function teamEditor(id, tab = 'dados', preN = null) {
   const src = id ? teamOf(id) : { id: uid('t'), name: '', category: '', desc: '', ageMin: '', ageMax: '', gender: '', n: preN || (S.tm.n !== 'all' ? S.tm.n : NUCLEI[0].id), coach: null, available: false, active: true, schedule: [], blocked: [], competitive: false, openPositions: [], isNew: true };
-  TE = { ...JSON.parse(JSON.stringify(src)), plans: PLANS.filter(p => p.teams.includes(src.id)).map(p => p.id), tab, month: new Date(TODAY) };
+  // Composição de planos: uma linha por frequência semanal (rótulos da equipe). Linha com atleta ativo fica travada (reajuste é feito na página Planos).
+  const mine = PLANS.filter(p => p.teams.includes(src.id)), labelOf = p => p.sourceLabel || planLabel(p);
+  const comp = PlanComp.rowsFromLabels(mine.map(labelOf));
+  comp.rows.forEach(r => { const p = mine.find(x => labelOf(x) === r.raw); r.athletes = p ? ATHLETES.filter(a => a.active && a.planId === p.id && a.teamId === src.id).length : 0; });
+  TE = { ...JSON.parse(JSON.stringify(src)), planRows: comp.rows, planOthers: comp.others, tab, month: new Date(TODAY) };
   drawTeamEditor(); $('#dlg').dataset.dirty = '0';
 }
 function drawTeamEditor() {
   const t = TE, ro = !canEdit('teams'), isNew = !!t.isNew;
-  const tabs = [['dados', 'Dados'], ['horarios', 'Horários'], ['pacotes', 'Pacotes'], ['datas', 'Sem novos testes']];
-  const nPlans = PLANS.filter(p => p.n === t.n);
+  const tabs = [['dados', 'Dados'], ['horarios', 'Horários'], ['planos', 'Composição de planos'], ['datas', 'Sem novos testes']];
   let body = '';
   if (t.tab === 'dados') body = `
     <div class="banner ${t.available ? '' : 'note'}" style="align-items:center"><label class="toggle"><input type="checkbox" id="teAvail" ${t.available ? 'checked' : ''}><span></span></label><div><b>Disponível para agendamento</b><div class="hint">Quando ativo, o assistente oferece esta equipe nas conversas de auto-agendamento.</div></div></div>
@@ -92,12 +95,18 @@ function drawTeamEditor() {
     <div class="days-pick" role="group" aria-label="Dias de treino">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${t.schedule.some(s => s.day === d) ? 'on' : ''}" data-act="te-day" data-day="${d}" aria-pressed="${t.schedule.some(s => s.day === d)}">${DOW[d]}</button>`).join('')}</div>
     <div class="mt">${[...t.schedule].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7)).map(s => `<div class="sched-row"><b>${DOW_FULL[s.day].replace('-feira', '')}</b><input class="input" type="time" step="900" value="${s.start}" data-sched="${s.day}" data-k="start" aria-label="Início ${DOW_FULL[s.day]}"><span class="muted small">às</span><input class="input" type="time" step="900" value="${s.end}" data-sched="${s.day}" data-k="end" aria-label="Fim ${DOW_FULL[s.day]}"><button type="button" class="btn ghost sq" data-act="te-day" data-day="${s.day}" aria-label="Remover ${DOW_FULL[s.day]}">${icon('trash')}</button></div>`).join('') || '<div class="preview muted small">Nenhum dia selecionado. Sem horários, o assistente mostra “A definir” e a equipe não aparece na agenda.</div>'}</div>
     <div class="hint">${t.schedule.length} treino(s) por semana · ${t.schedule.reduce((s, x) => s + Math.max(0, hoursBetween(x.start, x.end)), 0).toLocaleString('pt-BR')} h semanais</div>`;
-  if (t.tab === 'pacotes') {
-    const warn = nPlans.filter(p => t.plans.includes(p.id) && p.days > t.schedule.length);
-    body = `<p class="muted small" style="margin-top:0">Marque os pacotes que esta equipe oferece. Os pacotes pertencem ao Núcleo ${esc(nucleusOf(t.n).name)} e aparecem no cadastro de atletas.</p>
-    ${nPlans.map(p => { const cnt = ATHLETES.filter(a => a.active && a.planId === p.id && a.teamId === t.id).length; return `<label class="check fieldset" style="padding:12px 14px;margin-bottom:8px"><input type="checkbox" data-plan="${p.id}" ${t.plans.includes(p.id) ? 'checked' : ''} ${cnt ? 'data-locked="1"' : ''}><span style="flex:1"><b>${p.days}x por semana</b>${seesFinance() ? ` · ${money(p.value)}/mês · ${p.fee ? 'matrícula ' + money(p.fee) : 'sem taxa de matrícula'}` : ''}</span>${cnt ? `<span class="hint">${cnt} atletas</span>` : ''}</label>`; }).join('') || '<div class="preview muted small">Nenhum pacote neste núcleo.</div>'}
-    ${warn.length ? `<div class="banner warn">${icon('alert')}<span>${warn.map(p => p.days + 'x').join(', ')} por semana excede os ${t.schedule.length} treino(s) semanais desta equipe.</span></div>` : ''}
-    ${canView('packages') ? `<button type="button" class="btn sm" data-act="goto-packages">${icon('layers')} Gerenciar pacotes e reajustes</button>` : '<p class="hint">Valores e reajustes dos pacotes são geridos pelos perfis Administrador e Financeiro.</p>'}`;
+  if (t.tab === 'planos') {
+    const warnText = PlanComp.planWarning(t.planRows, t.schedule.length);
+    const days = Array.from({ length: PlanComp.PLAN_MAX_DAYS }, (_, i) => i + 1);
+    body = !seesFinance() ? `<p class="muted small" style="margin-top:0">A composição de planos (treinos por semana e mensalidade-base) é definida pelos perfis Administrador e Financeiro.</p>` : `<p class="muted small" style="margin-top:0">Defina quantas vezes por semana o atleta desta equipe pode treinar e a mensalidade-base de cada opção. Cada opção pode ter um preço diferente (ex.: 1x, 2x ou 3x por semana). Os planos aparecem no cadastro de atletas e na matrícula.</p>
+    ${t.planRows.map((r, i) => `<div class="fieldset" style="padding:12px 14px;margin-bottom:8px" data-prow="${i}"><div class="row2" style="align-items:end"><div class="field" style="margin:0"><label>Treinos por semana</label><select class="select" data-pr="days" ${r.athletes ? 'disabled' : ''} aria-label="Treinos por semana"><option value="">Escolha…</option>${days.map(n => `<option value="${n}" ${Number(r.days) === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></div>
+      <div class="field" style="margin:0"><label>Mensalidade-base (R$)</label><input class="input" data-pr="price" inputmode="decimal" placeholder="0,00" value="${esc(r.price)}" ${r.athletes ? 'disabled' : ''} aria-label="Mensalidade-base"></div></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="hint">${r.athletes ? `${r.athletes} atleta(s) ativo(s) neste plano: para mudar o valor use o reajuste na página Planos.` : ''}</span><button type="button" class="btn sm" data-act="te-plan-del" data-i="${i}" ${r.athletes ? 'disabled' : ''}>Remover</button></div></div>`).join('')}
+    ${t.planRows.length ? '' : '<p class="hint">Nenhum plano composto. Sem planos a equipe não recebe matrícula pelo chatbot.</p>'}
+    <button type="button" class="btn sm" data-act="te-plan-add">${icon('plus')} Adicionar plano</button>
+    ${warnText ? `<div class="banner warn mt">${icon('alert')}<span>${esc(warnText)}</span></div>` : ''}
+    <p class="hint mt">Mudar o valor de um plano cria um plano novo; atletas já ligados ao anterior precisam ser transferidos.</p>
+    ${canView('packages') ? `<button type="button" class="btn sm" data-act="goto-packages">${icon('layers')} Gerenciar planos e reajustes</button>` : ''}`;
   }
   if (t.tab === 'datas') body = `<p class="muted small" style="margin-top:0">Marque os dias em que o assistente não deve oferecer novos testes de ingresso. O treino continua acontecendo. Para indicar que não haverá treino, abra a data na agenda semanal.</p>
     <div id="teCal">${miniCal({ id: 'teMcal', month: t.month, isEnabled: d => t.schedule.some(s => s.day === d.getDay()) && d >= TODAY, cls: d => t.blocked.includes(ymd(d)) ? 'block' : t.schedule.some(s => s.day === d.getDay()) ? 'train' : '' })}</div>
@@ -110,13 +119,13 @@ function drawTeamEditor() {
   const dlg = $('#dlg'), f = $('#teForm');
   f.addEventListener('input', e => {
     dlg.dataset.dirty = '1'; const el = e.target;
+    if (el.dataset.pr) { const row = TE.planRows[Number(el.closest('[data-prow]').dataset.prow)]; if (row) row[el.dataset.pr] = el.value; }
     if (el.dataset.sched) { const s = TE.schedule.find(x => x.day === Number(el.dataset.sched)); s[el.dataset.k] = el.value; }
     if (el.id === 'teAgeMin') { const ge = Number(el.value) >= 18 && el.value !== ''; $('#teAgeMax').disabled = ge; if (ge) $('#teAgeMax').value = ''; }
   });
   f.addEventListener('change', e => {
     dlg.dataset.dirty = '1'; const el = e.target;
-    if (el.dataset.plan) { const id = Number(el.dataset.plan); if (!el.checked && el.dataset.locked) { el.checked = true; toast('Há atletas ativos neste pacote nesta equipe. Transfira-os antes de desvincular.', true); return; } TE.plans = el.checked ? [...TE.plans, id] : TE.plans.filter(x => x !== id); }
-    if (el.id === 'teN') { collectTE(); TE.plans = []; }
+    if (el.dataset.pr) { const row = TE.planRows[Number(el.closest('[data-prow]').dataset.prow)]; if (row) row[el.dataset.pr] = el.value; }
   });
   const cal = $('#teCal');
   if (cal) cal.addEventListener('click', e => {
@@ -130,6 +139,8 @@ function collectTE() {
   if (TE.tab !== 'dados' || !$('#teName')) return;
   Object.assign(TE, { competitive: $('#teCompetitive') ? $('#teCompetitive').checked : TE.competitive, available: $('#teAvail').checked, name: $('#teName').value.trim(), category: $('#teCat').value.trim(), desc: $('#teDesc').value.trim(), ageMin: $('#teAgeMin').value === '' ? '' : Number($('#teAgeMin').value), ageMax: $('#teAgeMax').value === '' ? null : Number($('#teAgeMax').value), gender: $('#teGender').value, n: $('#teN').value, coach: $('#teCoach').value || null });
 }
+// A partir deste ciclo a grade de treinos é por ciclo (migração 067)
+const GRID_PER_CYCLE_FROM = 2027;
 async function saveTeam() {
   collectTE();
   const err = (m, tab) => { if (tab && TE.tab !== tab) { TE.tab = tab; drawTeamEditor(); $('#dlg').dataset.dirty = '1'; } $('#teErr').textContent = m; return false; };
@@ -137,17 +148,30 @@ async function saveTeam() {
   if (TE.ageMin !== '' && TE.ageMax != null && TE.ageMax < TE.ageMin) return err('A idade máxima deve ser maior que a mínima.', 'dados');
   const bad = TE.schedule.find(s => toMin(s.end) <= toMin(s.start));
   if (bad) return err(`${DOW_FULL[bad.day]}: o fim do treino deve ser depois do início.`, 'horarios');
-  const { plans, isNew, ...data } = TE;
+  const { planRows, planOthers, isNew, ...data } = TE;
+  const planErr = seesFinance() ? PlanComp.validateRows(planRows) : '';
+  if (planErr) return err(planErr, 'planos');
   const before = isNew ? null : teamOf(data.id);
   const payload = { name: data.name, category: data.category, description: data.desc,
     age_min: data.ageMin === '' ? null : data.ageMin, age_max: data.ageMax === '' ? null : data.ageMax,
     gender: data.gender || null, location_id: data.n || null, is_active: data.active,
     available_for_booking: data.available,
     training_schedule: data.schedule.map(s => ({ day: s.day, start: s.start, end: s.end })) };
+  // Ciclos a partir de 2027 têm grade própria (team_season_schedules): a grade de teams.training_schedule (2026) não é tocada.
+  const perCycle = !isNew && SEASON.year >= GRID_PER_CYCLE_FROM;
+  const cycleSchedule = payload.training_schedule;
+  // No ciclo em andamento a grade também segue em teams.training_schedule (o Manager App lê dela); em outro ciclo (prévia) só a linha do ciclo.
+  if (perCycle && SEASON.year !== SEASON.currentYear) delete payload.training_schedule;
   // Só envia a classificação quando mudou (e só administrador): assim equipes continuam salvando mesmo antes da migração 060.
   if (isAdminUser() && !!before?.competitive !== !!data.competitive) payload.competitive = !!data.competitive;
-  if (seesFinance()) payload.available_payment_plans = PLANS.filter(p => plans.includes(p.id)).map(planLabel);
+  if (seesFinance()) payload.available_payment_plans = PlanComp.labelsFromRows(planRows, planOthers);
   try {
+    // A linha do ciclo vai primeiro: o gatilho de teams recusa uma grade que contrarie a linha do ciclo
+    if (perCycle) {
+      const { error: gridError } = await financeDbClient().from('team_season_schedules')
+        .upsert({ team_id: data.id, season: SEASON.year, schedule: cycleSchedule, active: cycleSchedule.length > 0 || before?.cycleActive !== false }, { onConflict: 'team_id,season' });
+      if (gridError) throw gridError;
+    }
     const saved = await liveWrite('teams', payload, isNew ? null : data.id);
     const teamId = saved.id;
     if (before?.coach !== data.coach) {
@@ -186,8 +210,8 @@ async function saveTeam() {
 }
 
 /* ═══════════════ PACOTES E MENSALIDADES ═══════════════ */
-// Por que um atleta ativo não entra em nenhum pacote: sem plano, plano de outra equipe ou nome que não existe no catálogo.
-const PLAN_GAP = { none: ['Sem plano registrado', 'slate'], team: ['Pacote de outra equipe', 'amber'], label: ['Nome fora do catálogo', 'red'] };
+// Por que um atleta ativo não entra em nenhum plano: sem plano, plano de outra equipe ou nome que não existe no catálogo.
+const PLAN_GAP = { none: ['Sem plano registrado', 'slate'], team: ['Plano de outra equipe', 'amber'], label: ['Nome fora do catálogo', 'red'] };
 const planGap = a => !a.active || a.planId ? null : !String(a.plan || '').trim() ? 'none' : PLANS.some(p => planMatches(p, a.plan)) ? 'team' : 'label';
 function planGapHTML() {
   const rows = ATHLETES.filter(planGap), groups = new Map();
@@ -195,7 +219,7 @@ function planGapHTML() {
     const g = groups.get(key) || { kind, name, n: 0 }; g.n++; groups.set(key, g); });
   const list = [...groups.values()].sort((a, b) => b.n - a.n), max = list[0]?.n || 1, shown = list.slice(0, 8);
   const byKind = Object.keys(PLAN_GAP).map(k => [k, rows.filter(a => planGap(a) === k).length]).filter(([, n]) => n);
-  return `<section class="panel mb plan-gap"><div class="panel-head"><div><h2>${rows.length} atletas ativos fora dos pacotes</h2></div><button class="btn sm" data-act="pending-go" data-k="noplan">Ver atletas ${icon('arrow')}</button></div>
+  return `<section class="panel mb plan-gap"><div class="panel-head"><div><h2>${rows.length} atletas ativos fora dos planos</h2></div><button class="btn sm" data-act="pending-go" data-k="noplan">Ver atletas ${icon('arrow')}</button></div>
     <div class="panel-pad">
       <div class="gap-stack" role="img" aria-label="${byKind.map(([k, n]) => `${PLAN_GAP[k][0]}: ${n}`).join(', ')}">${byKind.map(([k, n]) => `<span class="tone-${PLAN_GAP[k][1]}" style="flex:${n}" title="${PLAN_GAP[k][0]}: ${n}"></span>`).join('')}</div>
       <div class="gap-legend">${byKind.map(([k, n]) => `<span><i class="tone-${PLAN_GAP[k][1]}"></i>${PLAN_GAP[k][0]} <b>${n}</b></span>`).join('')}</div>
@@ -206,12 +230,12 @@ function planGapHTML() {
 function renderPackages() {
   const members = PLANS.reduce((s, p) => s + athletesOnPlan(p.id).length, 0), sum = PLANS.reduce((s, p) => s + p.value * athletesOnPlan(p.id).length, 0);
   return `${viewBanner('packages')}
-  <div class="page-head"><div><div class="eyebrow">Oferta & organização</div><h1>Pacotes</h1><p>Pacotes por núcleo, vinculados às equipes. Reajustes mostram o impacto antes da confirmação.</p></div>
-    <div class="head-actions"><button class="btn primary" data-act="pkg-new" data-edit>${icon('plus')} Criar pacote</button></div></div>
-  ${(() => { const activeN = ATHLETES.filter(a => a.active).length, outside = activeN - members; return `<div class="grid g4 mb">${[['Pacotes disponíveis', PLANS.length, `Em ${new Set(PLANS.map(p => p.n)).size} de ${NUCLEI.length} núcleos`, 'layers'], ['Equipes com pacote', new Set(PLANS.flatMap(p => p.teams)).size, `de ${TEAMS.filter(t => t.active).length} equipes ativas`, 'pin'], ['Atletas nos pacotes', `${members} <span class="muted" style="font-size:14px;font-weight:500">de ${activeN}</span>`, outside ? `${outside} ativo(s) com plano fora do catálogo` : 'Todos os ativos estão em um pacote', 'users'], ['Valor mensal de tabela', money(sum), `Só dos ${members} atletas nos pacotes · não é o recebido`, 'trend']].map(([l, v, s, i]) => kpiCard([l, v, s, '', i])).join('')}</div>${outside ? planGapHTML() : ''}`; })()}
+  <div class="page-head"><div><div class="eyebrow">Oferta & organização</div><h1>Planos</h1><p>Planos por núcleo, vinculados às equipes. Reajustes mostram o impacto antes da confirmação.</p></div>
+    <div class="head-actions"><button class="btn primary" data-act="pkg-new" data-edit>${icon('plus')} Criar plano</button></div></div>
+  ${(() => { const activeN = ATHLETES.filter(a => a.active).length, outside = activeN - members; return `<div class="grid g4 mb">${[['Planos disponíveis', PLANS.length, `Em ${new Set(PLANS.map(p => p.n)).size} de ${NUCLEI.length} núcleos`, 'layers'], ['Equipes com plano', new Set(PLANS.flatMap(p => p.teams)).size, `de ${TEAMS.filter(t => t.active).length} equipes ativas`, 'pin'], ['Atletas nos planos', `${members} <span class="muted" style="font-size:14px;font-weight:500">de ${activeN}</span>`, outside ? `${outside} ativo(s) com plano fora do catálogo` : 'Todos os ativos estão em um plano', 'users'], ['Valor mensal de tabela', money(sum), `Só dos ${members} atletas nos planos · não é o recebido`, 'trend']].map(([l, v, s, i]) => kpiCard([l, v, s, '', i])).join('')}</div>${outside ? planGapHTML() : ''}`; })()}
   <section class="panel">
     <div class="tabs">${[{ id: 'all', name: 'Todos os núcleos' }, ...NUCLEI].map(n => `<button class="${S.pk.n === n.id ? 'on' : ''}" data-act="pkg-n" data-n="${n.id}">${esc(n.name)} <span class="pill">${n.id === 'all' ? PLANS.length : PLANS.filter(p => p.n === n.id).length}</span></button>`).join('')}</div>
-    <div class="toolbar"><div class="search">${icon('search')}<input class="input" id="pkQ" type="search" placeholder="Buscar pacote ou equipe..." value="${esc(S.pk.q)}" aria-label="Buscar pacote"></div>
+    <div class="toolbar"><div class="search">${icon('search')}<input class="input" id="pkQ" type="search" placeholder="Buscar plano ou equipe..." value="${esc(S.pk.q)}" aria-label="Buscar plano"></div>
       <select class="select" id="pkFreq" aria-label="Frequência"><option value="all">Todas as frequências</option>${[1, 2, 3, 4, 5].map(d => `<option value="${d}" ${S.pk.freq === String(d) ? 'selected' : ''}>${d}x por semana</option>`).join('')}</select></div>
     <div id="pkTable">${packagesTable()}</div>
   </section>`;
@@ -219,20 +243,20 @@ function renderPackages() {
 function packagesTable() {
   const list = PLANS.filter(p => (S.pk.n === 'all' || p.n === S.pk.n) && (S.pk.freq === 'all' || p.days === Number(S.pk.freq)) && (planLabel(p) + ' ' + nucleusOf(p.n).name + ' ' + p.teams.map(t => teamOf(t)?.name).join(' ')).toLowerCase().includes(S.pk.q.toLowerCase()))
     .sort((a, b) => a.n.localeCompare(b.n) || a.days - b.days || a.value - b.value);
-  if (!list.length) return emptyState('Nenhum pacote encontrado', 'Tente outra busca ou frequência.');
-  return `<div class="table-wrap"><table><thead><tr><th>Pacote</th><th class="num">Mensalidade</th><th class="num">Matrícula</th><th>Núcleo / equipes</th><th class="num">Atletas ativos</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
+  if (!list.length) return emptyState('Nenhum plano encontrado', 'Tente outra busca ou frequência.');
+  return `<div class="table-wrap"><table><thead><tr><th>Plano</th><th class="num">Mensalidade</th><th class="num">Matrícula</th><th>Núcleo / equipes</th><th class="num">Atletas ativos</th><th></th></tr></thead><tbody>${list.map(p => `<tr>
     <td><strong>${p.days}x por semana</strong></td><td class="num"><strong>${money(p.value)}</strong><span class="hint"> /mês</span></td><td class="num">${p.fee ? money(p.fee) : '<span class="muted">Sem taxa</span>'}</td>
     <td>${nTag(p.n)}<div class="hint">${p.teams.map(t => esc(teamOf(t)?.name)).join(' · ') || 'Nenhuma equipe'}</div></td><td class="num">${athletesOnPlan(p.id).length}</td>
-    <td style="text-align:right"><button class="btn sm" data-act="pkg-open" data-id="${p.id}">Gerenciar</button></td></tr>`).join('')}</tbody></table></div><div class="panel-foot"><span>${list.length} de ${PLANS.length} pacotes</span><span>O rótulo padronizado é o que aparece no cadastro do atleta.</span></div>`;
+    <td style="text-align:right"><button class="btn sm" data-act="pkg-open" data-id="${p.id}">Gerenciar</button></td></tr>`).join('')}</tbody></table></div><div class="panel-foot"><span>${list.length} de ${PLANS.length} planos</span><span>O rótulo padronizado é o que aparece no cadastro do atleta.</span></div>`;
 }
 const teamChecks = (n, sel, pid) => TEAMS.filter(t => t.n === n).map(t => { const cnt = pid ? ATHLETES.filter(a => a.active && a.planId === pid && a.teamId === t.id).length : 0; return `<label class="check fieldset" style="padding:10px 12px;margin-bottom:6px"><input type="checkbox" name="pkTeam" value="${t.id}" ${sel.includes(t.id) ? 'checked' : ''}><span style="flex:1">${esc(t.name)}</span>${cnt ? `<span class="hint">${cnt} atletas</span>` : ''}</label>`; }).join('');
 function packageDrawer(id) {
   const p = PLANS.find(x => x.id === id), cnt = athletesOnPlan(id).length, ed = canEdit('packages');
-  openDialog(dHead('Detalhes do pacote', `${p.days}x por semana`) + `<div class="d-body">${nTag(p.n)}
+  openDialog(dHead('Detalhes do plano', `${p.days}x por semana`) + `<div class="d-body">${nTag(p.n)}
     <div style="font-size:30px;font-weight:700;letter-spacing:-1px;margin:12px 0 0">${money(p.value)} <span class="muted" style="font-size:13px;font-weight:400">/ mês</span></div><p class="muted small" style="margin:2px 0 12px">${p.fee ? 'Taxa de matrícula de ' + money(p.fee) : 'Sem taxa de matrícula'}</p>
     <button class="btn primary" data-act="pkg-reprice" data-id="${id}" data-edit>${icon('trend')} Simular reajuste</button>
     <div class="kv"><div><small>Atletas ativos</small><strong>${cnt}</strong></div><div><small>Total mensal previsto</small><strong>${money(cnt * p.value)}</strong></div></div>
-    <h3>Equipes vinculadas</h3><p class="hint">Equipes com atletas ativos neste pacote não podem ser desvinculadas.</p>
+    <h3>Equipes vinculadas</h3><p class="hint">Equipes com atletas ativos neste plano não podem ser desvinculadas.</p>
     <fieldset class="plain" id="pkLinks" ${ed ? '' : 'disabled'}>${teamChecks(p.n, p.teams, id)}</fieldset><div class="err" id="pkErr" role="alert"></div>
     <div class="preview mt"><small>Rótulo padronizado</small>${esc(planLabel(p))}</div>
     ${p.prev ? `<div class="timeline mt"><div>Reajuste confirmado<small>Valor anterior: ${money(p.prev)}</small></div></div>` : ''}</div>
@@ -246,13 +270,13 @@ function savePackageLinks(id) {
 }
 function packageNew() {
   const n0 = S.pk.n !== 'all' ? S.pk.n : NUCLEI[0].id;
-  openDialog(dHead('Nova oferta', 'Criar pacote') + `<div class="d-body">
+  openDialog(dHead('Nova oferta', 'Criar plano') + `<div class="d-body">
     <div class="field"><label for="pnN">Núcleo</label><select class="select" id="pnN">${NUCLEI.map(n => `<option value="${n.id}" ${n.id === n0 ? 'selected' : ''}>Núcleo ${esc(n.name)}</option>`).join('')}</select></div>
     <div class="row3"><div class="field"><label for="pnDays">Treinos/semana</label><select class="select" id="pnDays">${[1, 2, 3, 4, 5].map(d => `<option ${d === 2 ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div class="field"><label for="pnVal">Mensalidade (R$)</label><input class="input" id="pnVal" type="number" min="0.01" step="0.01" placeholder="159,90"></div><div class="field"><label for="pnFee">Matrícula (R$)</label><input class="input" id="pnFee" type="number" min="0" step="0.01" value="0"></div></div>
-    <div class="preview" id="pnPrev"><small>Prévia do pacote</small>Preencha o valor da mensalidade.</div>
+    <div class="preview" id="pnPrev"><small>Prévia do plano</small>Preencha o valor da mensalidade.</div>
     <h3 class="mt">Disponibilizar para estas equipes</h3><div id="pnTeams" class="mt">${teamChecks(n0, [])}</div><div class="err" id="pnErr" role="alert"></div></div>
-    <div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="pkg-create">Criar pacote</button></div>`, 'drawer');
-  const prev = () => { const v = centsInput($('#pnVal').value), f = centsInput($('#pnFee').value || 0); $('#pnPrev').innerHTML = '<small>Prévia do pacote</small>' + (v > 0 && f >= 0 ? esc(planLabel({ days: Number($('#pnDays').value), value: v, fee: f })) : 'Preencha valores válidos.'); };
+    <div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="pkg-create">Criar plano</button></div>`, 'drawer');
+  const prev = () => { const v = centsInput($('#pnVal').value), f = centsInput($('#pnFee').value || 0); $('#pnPrev').innerHTML = '<small>Prévia do plano</small>' + (v > 0 && f >= 0 ? esc(planLabel({ days: Number($('#pnDays').value), value: v, fee: f })) : 'Preencha valores válidos.'); };
   ['pnVal', 'pnFee', 'pnDays'].forEach(i => $('#' + i).addEventListener('input', prev));
   $('#pnN').addEventListener('change', e => { $('#pnTeams').innerHTML = teamChecks(e.target.value, []); });
 }
@@ -260,21 +284,21 @@ function packageCreate() {
   const n = $('#pnN').value, days = Number($('#pnDays').value), value = centsInput($('#pnVal').value), fee = centsInput($('#pnFee').value || 0), teams = $$('#pnTeams input:checked').map(x => x.value), e = $('#pnErr');
   if (!(value > 0) || !(fee >= 0)) return e.textContent = 'Informe mensalidade positiva e matrícula (0 = sem taxa).';
   if (!teams.length) return e.textContent = 'Selecione ao menos uma equipe.';
-  if (PLANS.some(p => p.n === n && p.days === days && p.value === value && p.fee === fee)) return e.textContent = 'Este pacote já existe no núcleo. Gerencie seus vínculos no catálogo.';
-  PLANS.push({ id: Math.max(...PLANS.map(p => p.id)) + 1, n, days, value, fee, teams }); S.pk.n = n; closeDialog(); render(); toast('Pacote criado e vinculado.');
+  if (PLANS.some(p => p.n === n && p.days === days && p.value === value && p.fee === fee)) return e.textContent = 'Este plano já existe no núcleo. Gerencie seus vínculos no catálogo.';
+  PLANS.push({ id: Math.max(...PLANS.map(p => p.id)) + 1, n, days, value, fee, teams }); S.pk.n = n; closeDialog(); render(); toast('Plano criado e vinculado.');
 }
 const pkSteps = s => `<div class="stepper">${['Novo valor', 'Revisar impacto', 'Concluído'].map((l, i) => `<span class="${s === i + 1 ? 'cur' : s > i + 1 ? 'done' : ''}"><b>${s > i + 1 ? '✓' : i + 1}</b>${l}</span>`).join('<i></i>')}</div>`;
 function packageReprice(id) {
   const p = PLANS.find(x => x.id === id);
-  openDialog(dHead('Reajuste de mensalidade', 'Novo valor, decisão consciente') + `<div class="d-body">${pkSteps(1)}${nTag(p.n)}<div class="preview mt"><small>Pacote atual</small>${esc(planLabel(p))}</div>
+  openDialog(dHead('Reajuste de mensalidade', 'Novo valor, decisão consciente') + `<div class="d-body">${pkSteps(1)}${nTag(p.n)}<div class="preview mt"><small>Plano atual</small>${esc(planLabel(p))}</div>
     <div class="field mt"><label for="rpVal">Nova mensalidade (R$)</label><input class="input" id="rpVal" type="number" step="0.01" min="0.01" value="${(p.value / 100).toFixed(2)}" autofocus><span class="hint">A taxa de matrícula permanece ${p.fee ? money(p.fee) : 'sem cobrança'}.</span></div>
-    <p class="hint">O novo valor é aplicado ao pacote nas equipes vinculadas e aos ${athletesOnPlan(id).length} atletas ativos. Inativos e outros núcleos não são alterados.</p><div class="err" id="rpErr" role="alert"></div></div>
+    <p class="hint">O novo valor é aplicado ao plano nas equipes vinculadas e aos ${athletesOnPlan(id).length} atletas ativos. Inativos e outros núcleos não são alterados.</p><div class="err" id="rpErr" role="alert"></div></div>
     <div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="pkg-review" data-id="${id}">Revisar impacto ${icon('arrow')}</button></div>`);
 }
 function packageReview(id) {
   const p = PLANS.find(x => x.id === id), v = centsInput($('#rpVal').value);
   if (!(v > 0) || v === p.value) return $('#rpErr').textContent = 'Informe um valor positivo e diferente do atual.';
-  if (PLANS.some(x => x.id !== id && x.n === p.n && x.days === p.days && x.value === v && x.fee === p.fee)) return $('#rpErr').textContent = 'Já existe um pacote com essas condições neste núcleo.';
+  if (PLANS.some(x => x.id !== id && x.n === p.n && x.days === p.days && x.value === v && x.fee === p.fee)) return $('#rpErr').textContent = 'Já existe um plano com essas condições neste núcleo.';
   const count = athletesOnPlan(id).length, delta = v - p.value, sg = x => (x >= 0 ? '+ ' : '− ') + money(Math.abs(x));
   openDialog(dHead('Confira antes de confirmar', 'Revisar o reajuste') + `<div class="d-body">${pkSteps(2)}${nTag(p.n)} <b>${p.days}x por semana</b> · ${p.teams.length} equipes
     <div class="row2 mt"><div class="preview"><small>Atual</small><strong style="font-size:22px">${money(p.value)}</strong></div><div class="preview"><small>Nova</small><strong style="font-size:22px;color:var(--brand-ink)">${money(v)}</strong></div></div>
@@ -317,7 +341,7 @@ function quadroText(highlight = false) {
   }).join('\n') || 'Nenhuma equipe cadastrada.';
 }
 function renderFeeder() {
-  const vis = feederTeams(), hidden = TEAMS.filter(t => !(t.active && t.available)), warns = vis.reduce((s, t) => s + teamWarnings(t).filter(w => w !== 'Sem pacotes').length, 0);
+  const vis = feederTeams(), hidden = TEAMS.filter(t => !(t.active && t.available)), warns = vis.reduce((s, t) => s + teamWarnings(t).filter(w => w !== 'Sem planos').length, 0);
   const mins = null;
   const tabs = [['teams', 'Equipes no quadro', vis.length], ['rules', 'Instruções do assistente', FEEDER.rules.format.length + FEEDER.rules.absolute.length + FEEDER.rules.steps.length], ['text', 'Texto enviado', null], ['sim', 'Simulador', null]];
   let body = '';
@@ -325,7 +349,7 @@ function renderFeeder() {
       ${vis.map(t => {
         const c = coachOf(t.coach), n = nucleusOf(t.n), dates = nextDatesFor(t);
         const row = (k, v, source, act, off = false) => `<div class="inj ${off ? 'off' : ''}"><span class="k">${k}</span><div class="v ${!v ? 'missing' : ''}">${v || 'vazio — o assistente não terá esta informação'}<div class="hint">${source}</div></div>${act || '<span></span>'}</div>`;
-        return `<details class="panel fd-team" style="margin-bottom:10px;box-shadow:none" ${S.fd.open.has(t.id) ? 'open' : ''} data-team="${t.id}"><summary class="panel-head" style="cursor:pointer;border-bottom:0"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${icon('right', 'i chev')}<h2>${esc(t.name)}</h2>${nTag(t.n)}${teamWarnings(t).filter(w => w !== 'Sem pacotes').map(w => `<span class="tag st-warn nodot">${w}</span>`).join('')}<span class="hint">${t.schedule.map(schedText).join(' · ')} · próximas: ${dates.slice(0, 2).map(d => d.split(',')[0]).join(', ') || 'a definir'}</span></div>
+        return `<details class="panel fd-team" style="margin-bottom:10px;box-shadow:none" ${S.fd.open.has(t.id) ? 'open' : ''} data-team="${t.id}"><summary class="panel-head" style="cursor:pointer;border-bottom:0"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${icon('right', 'i chev')}<h2>${esc(t.name)}</h2>${nTag(t.n)}${teamWarnings(t).filter(w => w !== 'Sem planos').map(w => `<span class="tag st-warn nodot">${w}</span>`).join('')}<span class="hint">${t.schedule.map(schedText).join(' · ')} · próximas: ${dates.slice(0, 2).map(d => d.split(',')[0]).join(', ') || 'a definir'}</span></div>
           <label class="check small" title="Disponível para agendamento"><span class="toggle"><input type="checkbox" data-act="fd-visible" data-id="${t.id}" checked data-edit><span></span></span> Visível</label></summary>
           <div class="panel-pad" style="padding-top:0;padding-bottom:6px;border-top:1px solid var(--line-2)">
           ${row('EQUIPE', esc(t.name), 'Equipes › Dados › Nome', `<button class="btn sm ghost" data-act="fd-goto-team" data-id="${t.id}" data-tab="dados">${icon('edit')} Editar</button>`)}

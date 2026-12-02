@@ -73,6 +73,13 @@ async function liveHeavy(force) {
   return [logs, attendance];
 }
 
+// Grade por ciclo: team_season_schedules (067). Preenchido em liveLoadPanel.
+let TEAM_GRADES = new Map();
+// Grade que vale no ciclo: a da linha do ciclo (vazia se a equipe não treina no ciclo); senão teams.training_schedule.
+function liveGradeOf(team, year) {
+  const row = TEAM_GRADES.get(`${team.id}|${year}`);
+  return row ? (row.active ? row.schedule : []) : liveTeamSchedule(team.training_schedule);
+}
 function liveTeamSchedule(raw) {
   if (Array.isArray(raw)) return raw.filter(s => s && Number.isInteger(Number(s.day)))
     .map(s => ({ day: Number(s.day), start: s.start || '', end: s.end || '' }))
@@ -195,6 +202,9 @@ async function liveLoadPanel(forceHeavy = true) {
     const [competitiveRows, openRows] = await Promise.all([
       liveAll('teams', 'id,competitive').catch(() => []), liveAll('team_open_positions', 'team_id,position', 'team_id,position').catch(() => [])]);
     const competitiveOf = new Map(competitiveRows.map(r => [r.id, r.competitive === true]));
+    // Grade por ciclo (migração 067). Sem a migração ou sem linha no ciclo, vale teams.training_schedule.
+    TEAM_GRADES = new Map((await liveAll('team_season_schedules', 'team_id,season,schedule,active', 'team_id,season').catch(() => []))
+      .map(r => [`${r.team_id}|${r.season}`, { schedule: liveTeamSchedule(r.schedule), active: r.active !== false }]));
     const positionOfTryout = new Map((await liveAll('tryouts', 'id,position').catch(() => [])).map(r => [r.id, r.position || '']));
     TEAMS = teams.map(t => ({
       competitive: competitiveOf.get(t.id) === true, openPositions: openRows.filter(r => r.team_id === t.id).map(r => r.position),
@@ -203,7 +213,8 @@ async function liveLoadPanel(forceHeavy = true) {
       n: t.location_id || locations.find(n => n.name === t.gym_location)?.id || null,
       coach: links.find(x => x.team_id === t.id && x.is_head)?.coach_id || links.find(x => x.team_id === t.id)?.coach_id || null,
       available: t.available_for_booking !== false, active: t.is_active !== false,
-      schedule: liveTeamSchedule(t.training_schedule), blocked: blocked.get(t.id) || [], cancelled: cancelled.get(t.id) || [],
+      schedule: liveGradeOf(t, SEASON.year), baseSchedule: liveTeamSchedule(t.training_schedule),
+      cycleGrade: TEAM_GRADES.has(`${t.id}|${SEASON.year}`), cycleActive: TEAM_GRADES.get(`${t.id}|${SEASON.year}`)?.active !== false, blocked: blocked.get(t.id) || [], cancelled: cancelled.get(t.id) || [],
       cancelInfo: cancelInfo.get(t.id) || {}, changes: changesByTeam.get(t.id) || []
     }));
     const planMap = new Map();

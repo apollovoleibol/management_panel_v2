@@ -15,7 +15,7 @@ const CONTRATADA = {
 
 // Datas e valores da temporada (cláusulas 2 a 6)
 const TEMPORADA = {
-  rematricula: '18/11/2026 a 06/12/2026', taxa: 4000, encerramento2026: '12/12/2026', retorno: '18/01/2027',
+  rematricula: '03/12/2026 a 05/01/2027', taxa: 4000, encerramento2026: '12/12/2026', retorno: '18/01/2027',
   fim: '31/12/2027', vencimento: 10, aviso: 30, uniforme: '01/03/2027', frequencia: 75, suspensao: 30,
   // Encargos: multa no teto do CDC, juros no teto do Código Civil/Lei de Usura, correção pelo IPCA, sem congelamento.
   // pontualidade: a mensalidade cheia é o valor da tabela (fee_cents) + 5%; quem paga até o vencimento paga fee_cents.
@@ -38,13 +38,15 @@ const TURMAS_2027 = [
   { key: 'escolinha-c', label: 'Escolinha C (2x por semana)', location: 'Núcleo Apollo – Uberaba', days: 'Terça e sexta', time: '18h–19h', freq: '2x por semana' },
   { key: 'pre-equipe', label: 'Pré-equipe', location: 'Núcleo Apollo – Uberaba', days: 'Sábado', time: '12h30–13h30', freq: '1x por semana' },
   { key: 'sub-17-18-m', label: 'Sub-17/18 masculino', location: 'Núcleo Apollo – Uberaba', days: 'Terça e quinta', time: '16h30–18h', freq: '2x por semana' },
-  { key: 'sub-16-17-f', label: 'Sub-16/17 feminino', location: 'Núcleo Apollo – Uberaba', days: 'Terça e quinta', time: '15h–16h30', freq: '2x por semana' },
+  { key: 'sub-16-17-f', label: 'Sub-16/17 feminino', location: 'Núcleo Apollo – Uberaba', days: 'Terça, quinta e sexta', time: '15h–16h30', freq: '3x por semana' },
   { key: 'johnson', label: 'Johnson – adulto feminino', location: 'Núcleo Apollo – Uberaba', days: 'Sábado', time: '10h30–12h30', freq: '1x por semana' },
-  { key: 'escolinha-d', label: 'Escolinha D', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Terça e sexta', time: '17h–18h', freq: '2x por semana' },
-  { key: 'pre-equipe-b', label: 'Pré-equipe B', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Terça e sexta', time: '16h–17h', freq: '2x por semana' },
+  { key: 'pre-equipe-b', label: 'Pré-equipe B', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Terça e quinta', time: '17h–18h', freq: '2x por semana' },
   { key: 'sub-15-16-f', label: 'Sub-15/16 feminino', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Segunda e quarta', time: '14h–15h30', freq: '2x por semana' },
-  { key: 'aldrin', label: 'Aldrin – adulto masculino', location: 'Núcleo PUC – Prado Velho', days: 'Sábado', time: '10h–12h', freq: '1x por semana' },
-  { key: 'borman', label: 'Borman – adulto masculino', location: 'Núcleo PUC – Prado Velho', days: 'Sábado', time: '12h–14h', freq: '1x por semana' },
+  { key: 'sub-15-16-m', label: 'Sub-15/16 masculino', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Terça e quinta', time: '15h30–17h', freq: '2x por semana' },
+  { key: 'adulto-misto-seg-qua', label: 'Adulto misto (segunda e quarta)', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Segunda e quarta', time: '10h–11h', freq: '2x por semana' },
+  { key: 'adulto-misto-sex', label: 'Adulto misto (sexta)', location: 'Núcleo Funcel – São Francisco / Bom Retiro', days: 'Sexta', time: '15h–16h', freq: '1x por semana' },
+  { key: 'aldrin', label: 'Aldrin – adulto masculino', location: 'Núcleo PUC – Prado Velho', days: 'Sábado', time: '10h15–12h15', freq: '1x por semana' },
+  { key: 'borman', label: 'Borman – adulto masculino', location: 'Núcleo PUC – Prado Velho', days: 'Sábado', time: '12h15–14h15', freq: '1x por semana' },
   { key: 'collins', label: 'Collins – adulto masculino', location: 'Núcleo PUC – Prado Velho', days: 'Sexta', time: '20h–22h', freq: '1x por semana' },
   { key: 'hopper', label: 'Hopper – adulto feminino', location: 'Núcleo PUC – Prado Velho', days: 'Quarta', time: '20h–22h', freq: '1x por semana' },
   // Adulto iniciante: a mesma turma com 1, 2 ou 3 treinos por semana, cada opção com seu valor

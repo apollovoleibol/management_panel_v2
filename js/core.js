@@ -322,7 +322,7 @@ const PAGES = [
   // Rematrícula: mesma permissão de Atletas (derived), sem coluna própria na matriz de permissões
   { id: 'rematricula', label: 'Rematrículas 2027', icon: 'refresh', group: 'OPERAÇÃO', derived: 'athletes' },
   { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'OPERAÇÃO' },
-  { id: 'packages', label: 'Pacotes', icon: 'layers', group: 'OPERAÇÃO' },
+  { id: 'packages', label: 'Planos', icon: 'layers', group: 'OPERAÇÃO' },
   { id: 'feeder', label: 'Chatbot Feeder', icon: 'bot', group: 'OPERAÇÃO' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },

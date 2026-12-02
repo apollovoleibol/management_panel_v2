@@ -79,8 +79,28 @@ export function parsePlans(labels) {
   return out.filter(p => p.days >= 1 && p.cents > 0);
 }
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const gridOf = team => (Array.isArray(team.training_schedule) ? team.training_schedule : Object.entries(team.training_schedule || {}).map(([day, t]) => ({ day: Number(day), ...t })));
-const teamDays = team => [...new Set(gridOf(team).map(s => Number(s.day)))].sort();
+const slotsOf = raw => (Array.isArray(raw) ? raw : Object.entries(raw || {}).map(([day, t]) => ({ day: Number(day), ...t })));
+// Grade da equipe numa data: a do ciclo do ano da data (team.grades, vinda de team_season_schedules; ciclo inativo = []),
+// senão teams.training_schedule (como sempre foi).
+const gridOf = (team, date) => {
+  const year = date ? Number(String(date).slice(0, 4)) : null;
+  return slotsOf(year && team.grades && Object.prototype.hasOwnProperty.call(team.grades, year) ? team.grades[year] : team.training_schedule);
+};
+const teamDays = (team, date) => [...new Set(gridOf(team, date).map(s => Number(s.day)))].sort();
+
+// Quando a família pode começar a treinar. Com o ciclo atual encerrado (recesso) ou o próximo ainda não iniciado, a primeira
+// data possível é o retorno dos treinos do ciclo seguinte (seasons.trainings_from) e a grade é a desse ciclo.
+// Ainda dentro do ciclo que vai acabar, só valem datas até o último dia de treinos (endsOn): nada no recesso e nada de janeiro
+// na grade antiga; sem data possível até lá, a opção passa a ser o retorno (resumeOn).
+// seasons: [{ year, trainings_from, trainings_until }] (datas ISO ou null).
+export function trainingWindow(seasons, today) {
+  const list = (seasons || []).map(x => ({ year: Number(x.year), from: x.trainings_from || null, until: x.trainings_until || null }));
+  const upcoming = list.filter(x => x.from && x.from > today).sort((a, b) => a.from.localeCompare(b.from))[0];
+  if (!upcoming) return { fromDate: today, endsOn: null, resumeOn: null };
+  const prev = list.find(p => p.year === upcoming.year - 1 && p.until);
+  if (prev && prev.until < today) return { fromDate: upcoming.from, endsOn: null, resumeOn: null };
+  return { fromDate: today, endsOn: prev ? prev.until : null, resumeOn: prev ? upcoming.from : null };
+}
 
 // ---- Identificação e limites -------------------------------------------------------
 async function identify({ store, input, ip }) {
@@ -103,23 +123,30 @@ async function plan({ store, tryout, today, input }) {
   if (!team) throw new UserError('Não conseguimos identificar a equipe. Fale com a secretaria da Apollo.');
   const plans = parsePlans(team.plans);
   if (!plans.length) throw new UserError('Os planos desta equipe ainda não foram cadastrados. Fale com a secretaria da Apollo.');
-  const days = teamDays(team);
-  const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
-  const base = { team, plans, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
-  if (!chosen) return { ...base, needs: 'plan' };
-  // Plano com menos treinos que os dias da equipe: a família escolhe em quais dias vai treinar.
-  let weekdays = days;
-  if (chosen.days < days.length) {
-    const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
-    if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
-    weekdays = picked.sort();
+  const win = trainingWindow(store.seasons ? await store.seasons() : [], today);
+  const candidates = [win.fromDate, ...(win.endsOn && win.resumeOn ? [win.resumeOn] : [])];
+  let last = null;
+  for (const fromDate of candidates) {
+    const days = teamDays(team, fromDate);
+    const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
+    const base = { team, plans, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
+    if (!chosen) return { ...base, needs: 'plan' };
+    // Plano com menos treinos que os dias da equipe: a família escolhe em quais dias vai treinar.
+    let weekdays = days;
+    if (chosen.days < days.length) {
+      const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
+      if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
+      weekdays = picked.sort();
+    }
+    const schedule = gridOf(team, fromDate).filter(s => weekdays.includes(Number(s.day)));
+    const to = new Date(Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
+    const cancelled = await store.cancellations(team.id, fromDate, to);
+    let opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, fromDate });
+    if (fromDate === win.fromDate && win.endsOn) opts = opts.filter(o => o.startDate <= win.endsOn);
+    last = { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
+    if (opts.length) { if (!opts.some(o => o.soonest)) opts[0].soonest = true; return last; }
   }
-  const schedule = gridOf(team).filter(s => weekdays.includes(Number(s.day)));
-  const to = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
-  const cancelled = await store.cancellations(team.id, today, to);
-  const opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, fromDate: today });
-  if (!opts.length) throw new UserError('A equipe não tem treinos marcados nas próximas semanas. Fale com a secretaria da Apollo.');
-  return { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
+  throw new UserError('A equipe não tem treinos marcados nas próximas semanas. Fale com a secretaria da Apollo.');
 }
 
 const hm = v => String(v || '').slice(0, 5);
@@ -136,7 +163,7 @@ async function resume({ store, asaas, tryout, existing }) {
   const method = payment?.billingType === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
   const pix = !paid && method === 'PIX' ? await asaas(`/payments/${encodeURIComponent(existing.asaas_payment_id)}/pixQrCode`).catch(() => null) : null;
   const days = new Set((existing.form?.weekdays || []).map(Number));
-  const schedule = gridOf(team).filter(s => !days.size || days.has(Number(s.day)));
+  const schedule = gridOf(team, existing.start_date).filter(s => !days.size || days.has(Number(s.day)));
   const session = sessionAt({ schedule }, existing.start_date);
   const plan = parsePlans(team.plans).find(p => p.days === Number(existing.form?.planDays));
   return {

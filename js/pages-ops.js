@@ -523,7 +523,7 @@ function renderAthletes() {
 const athleteContact = a => { const t = teamOf(a.teamId), minor = isMinorTeam(t) || !!a.parentName; return { minor, tel: minor ? (a.parentPhone || a.phone) : a.phone }; };
 // Filtros abertos pelo bloco "Pendências" da Visão geral
 const ATHLETE_FILTERS = {
-  noplan: ['Atletas ativos fora dos pacotes (sem plano ou plano fora do catálogo)', a => a.active && !a.planId],
+  noplan: ['Atletas ativos fora dos planos (sem plano ou plano fora do catálogo)', a => a.active && !a.planId],
   nocontact: ['Atletas ativos sem WhatsApp de contato', a => a.active && digits(athleteContact(a).tel).length < 10],
 };
 function athletesTable() {
@@ -582,7 +582,7 @@ function athleteForm(id) {
     sel.innerHTML = !t ? '<option value="">Selecione uma equipe primeiro...</option>' : !plans.length ? '<option value="">Nenhum plano cadastrado para esta equipe</option>' : '<option value="">Selecione...</option>' + plans.map(p => `<option value="${p.id}">${esc(planText(p))}</option>`).join('');
     const match = plans.find(p => planLabel(p) === prev || String(p.id) === String(prev));
     if (match) sel.value = match.id; else if (a && prev && t && t.id === a.teamId) { sel.insertAdjacentHTML('beforeend', `<option value="legacy" hidden>${esc(maskPlan(prev))}</option>`); sel.value = 'legacy'; }
-    $('#faPlanHint').textContent = sel.value === 'legacy' ? 'Plano legado, fora do catálogo atual da equipe. Escolha um pacote vigente ao salvar alterações de plano.' : t ? `Pacotes do Núcleo ${nucleusOf(t.n).name} vinculados a ${t.name}.` : '';
+    $('#faPlanHint').textContent = sel.value === 'legacy' ? 'Plano legado, fora do catálogo atual da equipe. Escolha um plano vigente ao salvar alterações de plano.' : t ? `Planos do Núcleo ${nucleusOf(t.n).name} vinculados a ${t.name}.` : '';
     $('#faRespBox').classList.toggle('hide', !minor);
     $('#faWppLbl').textContent = minor ? 'WhatsApp (atleta) — opcional' : 'WhatsApp (atleta) *';
   };

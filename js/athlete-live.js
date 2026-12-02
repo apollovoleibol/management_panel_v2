@@ -22,8 +22,9 @@ const portalHM = t => String(t || '').slice(0, 5);
 // reposições/treinos extras registrados pelos técnicos (migração 048). Com withCancelled,
 // os cancelados também voltam, marcados e com o motivo.
 function portalSchedule(team, days = 28, withCancelled = false) {
-  const raw = team?.training_schedule;
-  const schedule = Array.isArray(raw) ? raw : Object.entries(raw || {}).map(([day, time]) => ({ day: Number(day), ...time }));
+  const slotsOf = raw => Array.isArray(raw) ? raw : Object.entries(raw || {}).map(([day, time]) => ({ day: Number(day), ...time }));
+  // Cada data usa a grade do seu ciclo (team_season_schedules, migração 067); sem linha, teams.training_schedule
+  const scheduleOn = year => { const g = PORTAL.grades?.[`${team?.id}|${year}`]; return g ? (g.active ? slotsOf(g.schedule) : []) : slotsOf(team?.training_schedule); };
   const changes = PORTAL.changes.filter(c => c.team_id === team?.id);
   const out = [], now = new Date(), p2 = n => String(n).padStart(2, '0');
   const nowKey = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}T${p2(now.getHours())}:${p2(now.getMinutes())}`;
@@ -32,7 +33,7 @@ function portalSchedule(team, days = 28, withCancelled = false) {
     const dateStr = `${date.getFullYear()}-${p2(date.getMonth() + 1)}-${p2(date.getDate())}`;
     const cancel = PORTAL.blocked.find(b => b.team_id === team?.id && b.training_date === dateStr);
     const change = changes.find(c => c.training_date === dateStr && c.kind === 'change');
-    const slots = schedule.filter(s => Number(s.day) === date.getDay()).map(s => change
+    const slots = scheduleOn(date.getFullYear()).filter(s => Number(s.day) === date.getDay()).map(s => change
       ? { start: portalHM(change.start_time), end: portalHM(change.end_time),
           note: change.makeup_for ? `Horário estendido para repor o treino de ${portalDM(change.makeup_for)}` : 'Horário alterado neste dia' }
       : { start: s.start, end: s.end, note: '' });
@@ -60,7 +61,7 @@ async function portalLoad() {
   const access = await apolloRequireArea('athlete');
   if (!access.ok) { if (access.error) portalError(access.error); return; }
   const ids = access.access.athleteIds;
-  const [athletes, teams, locations, attendance, competitions, notices, blocked, invoices, changes] = await Promise.all([
+  const [athletes, teams, locations, attendance, competitions, notices, blocked, invoices, changes, grades] = await Promise.all([
     portalRead('athletes', 'id,team_id,full_name,birth_date,position,jersey_number,joined_at,is_active,phone,parent_phone'),
     portalRead('teams', 'id,name,category,gender,training_schedule,location_id,is_active'),
     portalRead('training_locations', 'id,name,venue,address,phone'),
@@ -72,8 +73,10 @@ async function portalLoad() {
       PORTAL.historyError = error ? 'O histórico anterior não pôde ser carregado agora.' : '';
       return error ? [] : data || [];
     }).catch(() => { PORTAL.historyError = 'O histórico anterior não pôde ser carregado agora.'; return []; }),
-    portalRead('v2_training_changes', 'team_id,training_date,kind,start_time,end_time,makeup_for').catch(() => [])
+    portalRead('v2_training_changes', 'team_id,training_date,kind,start_time,end_time,makeup_for').catch(() => []),
+    portalRead('team_season_schedules', 'team_id,season,schedule,active').catch(() => [])
   ]);
+  PORTAL.grades = Object.fromEntries(grades.map(r => [`${r.team_id}|${r.season}`, r]));
   PORTAL.athletes = athletes.filter(a => ids.includes(a.id) && a.is_active);
   PORTAL.teams = teams; PORTAL.locations = locations; PORTAL.attendance = attendance;
   PORTAL.competitions = competitions; PORTAL.notices = notices; PORTAL.blocked = blocked; PORTAL.invoices = invoices; PORTAL.changes = changes;
