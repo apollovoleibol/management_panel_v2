@@ -103,6 +103,7 @@ function livePlan(raw, nucleusId, teamId, index) {
 async function liveLoadPanel(forceHeavy = true) {
   if (LIVE.loading) return;
   LIVE.loading = true; LIVE.error = '';
+  seasonLoad().catch(() => {});
   try {
     const access = APOLLO_AUTH.access;
     const role = access.role;

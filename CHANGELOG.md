@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.20.0 · Ciclos anuais (base) — 2026-12-02
+
+- A partir de 01/01/2027 o painel e o Manager App trabalham com um ciclo por vez (2027). Os dados de 2026 não são apagados: ficam associados ao ciclo 2026. Eventos com data própria pertencem ao ciclo do ano da sua data, no fuso de Brasília.
+- Banco (migração 064): tabela `seasons` (janela do ciclo e prazo de tolerância da rematrícula, até 31/01/2027), `private.current_season_year()` (muda sozinho à 0h de 01/01) e `public.season_info()` (só administrador pode pré-visualizar outro ciclo). Nenhum dado existente é alterado.
+- Barra superior mostra o ciclo em andamento. Esta versão é só a base: as telas passam a filtrar pelo ciclo módulo a módulo nas próximas versões.
+
 ## v2.19.0 · Equipes competitivas e posições abertas; base da matrícula v2 — 2026-12-01
 
 - Quadro de turmas: administradores marcam a equipe como **competitiva** (adulto competitivo e categorias de base). A equipe competitiva só recebe agendamento do chatbot para uma **posição aberta** (levantador, oposto, líbero, central ou ponteiro); quem agenda é avaliado só para ela. O editor da equipe mostra a classificação e as posições abertas, e o cartão da equipe mostra "Competitiva · N posições abertas". Fechar uma posição só impede novos agendamentos.
