@@ -312,7 +312,7 @@ async function financeManualSave() {
 async function financeManualRefresh() {
   if (!seesFinance()) return;
   const rows = await liveAll('v2_finance_manual', 'id,entry_date,description,category,direction,amount_cents');
-  FIN_MANUAL.splice(0, FIN_MANUAL.length, ...rows.map(r => ({
+  FIN_MANUAL.splice(0, FIN_MANUAL.length, ...rows.filter(r => seasonHas(SEASON, r.entry_date)).map(r => ({
     id: r.id, date: r.entry_date, desc: r.description, cat: r.category, type: r.direction, amount: r.amount_cents
   })));
 }

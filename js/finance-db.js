@@ -78,6 +78,16 @@ async function financeDbAll(table, fields, order) {
   return result;
 }
 
+// Linhas completas dos relatórios (sem recorte); FIN_REPORTS é o que o ciclo exibido enxerga
+let FIN_RAW = null;
+function finApplyLens() {
+  if (!FIN_RAW) return;
+  for (const type of Object.keys(FIN_REPORTS)) {
+    const data = seasonLensReport(type, FIN_RAW.filter(r => r.report_type === type).map(r => r.data));
+    FIN_REPORTS[type] = FIN_DB.coverage.some(c => c.report_type === type) ? { type, data, count: data.length, at: FIN_HISTORY.find(h => h.type === type)?.at } : null;
+  }
+}
+
 async function financeDbRefresh() {
   if (!FIN_DB.session) return;
   try {
@@ -89,10 +99,8 @@ async function financeDbRefresh() {
     FIN_DB.coverage = coverage;
     FIN_HISTORY.length = 0;
     history.forEach(h => FIN_HISTORY.push({ id: h.id, type: h.report_type, start: h.period_start, end: h.period_end, count: h.row_count, at: h.imported_at }));
-    for (const type of Object.keys(FIN_REPORTS)) {
-      const data = rows.filter(r => r.report_type === type).map(r => r.data);
-      FIN_REPORTS[type] = coverage.some(c => c.report_type === type) ? { type, data, count: data.length, at: history.find(h => h.report_type === type)?.imported_at } : null;
-    }
+    FIN_RAW = rows;
+    finApplyLens();
     FIN_DB.error = '';
   } catch (e) { FIN_DB.error = `Não foi possível ler os dados financeiros: ${e.message}`; throw e; }
   render();

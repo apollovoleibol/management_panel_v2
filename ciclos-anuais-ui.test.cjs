@@ -60,3 +60,29 @@ console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de
   assert.ok(h.indexOf('js/archive.js') > h.indexOf('js/season.js') && h.indexOf('js/archive.js') < h.indexOf('js/main.js'), 'ordem dos scripts');
   console.log('Arquivo do ciclo: só administrador, somente leitura, fora do menu.');
 }
+
+// Financeiro pelo ciclo
+{
+  const { seasonLensReport } = require('./js/season.js');
+  const s27 = seasonNormalize({ year: 2027, grace_until: '2027-01-31', current_year: 2027 }), s26 = seasonNormalize({ year: 2026, current_year: 2027 });
+  const rec = [{ date: '2026-12-31' }, { date: '2027-01-01' }, { date: '2027-06-10' }];
+  assert.deepEqual(seasonLensReport('receivables', rec, s27).map(r => r.date), ['2027-01-01', '2027-06-10']);
+  assert.deepEqual(seasonLensReport('statement', rec, s26).map(r => r.date), ['2026-12-31']);
+  assert.deepEqual(seasonLensReport('flow', [{ month: '2026-12' }, { month: '2027-01' }], s27).map(r => r.month), ['2027-01']);
+  const open = [
+    { key: 'a', installments: [{ date: '2026-10-10', amount: 100 }, { date: '2027-02-10', amount: 100 }], open: 200, dueDates: ['2026-10-10', '2027-02-10'] },
+    { key: 'b', installments: [{ date: '2028-01-10', amount: 50 }], open: 50 },
+    { key: 'c', installments: [{ date: '2026-11-10', amount: 70 }, { date: '2028-01-10', amount: 30 }], open: 100 }
+  ];
+  const o27 = seasonLensReport('open', open, s27);
+  assert.deepEqual(o27.map(r => r.key), ['a', 'c'], 'dívida de 2026 atravessa a virada; parcela de 2028 fica fora');
+  assert.equal(o27.find(r => r.key === 'c').open, 70, 'saldo recalculado sem a parcela futura');
+  assert.deepEqual(seasonLensReport('open', open, s26).map(r => r.key), ['a', 'c'], 'em 2026 só entram parcelas até 31/12/2026');
+  assert.equal(seasonLensReport('open', open, s26).find(r => r.key === 'a').open, 100);
+  const f = ['finApplyLens();', 'seasonLensReport(type,'], fdb = fs.readFileSync('js/finance-db.js', 'utf8');
+  for (const t of f) assert.ok(fdb.includes(t), 'finance-db: ' + t);
+  assert.ok(fs.readFileSync('js/finance-page.js', 'utf8').includes('seasonHas(SEASON, r.entry_date)'));
+  assert.ok(fs.readFileSync('js/billing-page.js', 'utf8').includes('cycleHas(p)'));
+  assert.ok(fs.readFileSync('js/pages-ops.js', 'utf8').includes('.filter(m => m.getFullYear() === SEASON.year)'));
+  console.log('Financeiro pelo ciclo: recebimentos, extrato, fluxo, vendas em aberto (dívida atravessa), manuais, cobranças e meses.');
+}

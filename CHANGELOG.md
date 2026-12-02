@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.22.0 · Financeiro pelo ciclo — 2026-12-02
+
+- Todo o Financeiro lê só o ciclo exibido: Contas a Receber, Extrato e Fluxo de Caixa pela data de cada linha; lançamentos manuais; cobranças (mensalidades) pelo vencimento; folha dos técnicos. Seletores de mês e gráficos não mostram meses de outro ciclo e a visão geral não compara com o mês do ciclo anterior.
+- **Inadimplência atravessa a virada**: parcela em aberto vencida antes do ciclo continua aparecendo (saldo de abertura, com o título original). Parcelas que vencem depois do fim do ciclo ficam de fora. O detalhamento do saldo de abertura ainda será definido.
+- Nada é gravado nem alterado no banco; a importação de relatórios continua guardando tudo.
+
 ## v2.21.3 · Seletor de ciclo no menu lateral — 2026-12-02
 
 - O seletor de ciclo passou para o menu lateral, logo abaixo de "PAINEL DE GESTÃO".

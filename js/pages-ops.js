@@ -3,7 +3,7 @@
 
 /* ═══════════════ VISÃO GERAL ═══════════════ */
 const monthKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-const CUR_MONTH = monthKey(TODAY);
+let CUR_MONTH = monthKey(TODAY); // acompanha o ciclo exibido (seasonSyncMonths)
 const inMonth = (dateStr, key) => dateStr.slice(0, 7) === key;
 function monthTotals(key) {
   const rows = LEDGER.filter(l => inMonth(l.date, key));
@@ -11,13 +11,17 @@ function monthTotals(key) {
   const out = rows.filter(r => r.type === 'out').reduce((s, r) => s + r.amount, 0);
   return { inn, out, bal: inn - out, mens: rows.filter(r => r.cat === 'Mensalidades').reduce((s, r) => s + r.amount, 0) };
 }
-const lastMonths = n => [...Array(n)].map((_, i) => new Date(TODAY.getFullYear(), TODAY.getMonth() - (n - 1 - i), 1));
+// Últimos n meses terminando no mês de referência do ciclo; nunca inclui meses de outro ciclo
+const lastMonths = n => {
+  const [ay, am] = seasonAnchorMonth().split('-').map(Number);
+  return [...Array(n)].map((_, i) => new Date(ay, am - 1 - (n - 1 - i), 1)).filter(m => m.getFullYear() === SEASON.year);
+};
 const expectedMonthly = () => ATHLETES.filter(a => a.active).reduce((s, a) => { const p = PLANS.find(x => x.id === a.planId); return s + (p ? p.value : 0); }, 0);
 
 function renderOverview() {
   if (isCoach()) return renderCoachOverview();
   const fin = seesFinance();
-  const cur = monthTotals(CUR_MONTH), prevKey = monthKey(new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1)), prev = monthTotals(prevKey);
+  const cur = monthTotals(CUR_MONTH), prevKey = monthKey(new Date(Number(CUR_MONTH.slice(0, 4)), Number(CUR_MONTH.slice(5)) - 2, 1)), prev = prevKey.slice(0, 4) === String(SEASON.year) ? monthTotals(prevKey) : { inn: 0, out: 0, bal: 0, mens: 0 };
   const expected = expectedMonthly();
   const delinq = DELINQ.reduce((s, d) => s + d.amount, 0), delinqAth = new Set(DELINQ.map(d => d.athleteId)).size;
   const coachCost = COACH_ITEMS.filter(i => inMonth(i.date, CUR_MONTH)).reduce((s, i) => s + itemValue(i), 0);
@@ -54,7 +58,7 @@ function renderOverview() {
   ];
 
   const tasks = ovTasks();
-  const funnelHTML = `<div class="ov-period"><span class="muted small">Período</span><div class="seg" role="group" aria-label="Período">${[[0, 'Mês atual'], [-1, 'Mês anterior']].map(([v, l]) => `<button class="${S.ov.month === v ? 'on' : ''}" data-act="ov-month" data-v="${v}">${l}</button>`).join('')}</div></div>
+  const funnelHTML = `<div class="ov-period"><span class="muted small">Período</span><div class="seg" role="group" aria-label="Período">${[[0, 'Mês atual'], [-1, 'Mês anterior']].filter(([v]) => v === 0 || new Date(TODAY.getFullYear(), TODAY.getMonth() + v, 1).getFullYear() === SEASON.year).map(([v, l]) => `<button class="${S.ov.month === v ? 'on' : ''}" data-act="ov-month" data-v="${v}">${l}</button>`).join('')}</div></div>
   <div class="split-wide">
     <section class="panel"><div class="panel-head"><div><h2>Funil de conversão</h2><div class="sub">Agendamentos criados em ${R.label}${S.ov.month === 0 ? ' (até hoje)' : ''}</div></div><span class="tag nodot st-ok">Conversão total ${pct(enrolled.length, recentBookings.length, 1)}</span></div>
       <div class="panel-pad"><div class="funnel">${funnel.map(([l, v, s], i) => `<div class="funnel-row"><span>${l}</span><div class="funnel-bar"><span style="width:${recentBookings.length ? v / recentBookings.length * 100 : 0}%;opacity:${1 - i * .13}">${v}</span></div><span class="rate">${i ? pct(v, funnel[i - 1][1]) + ' da etapa' : 'base'}</span></div>`).join('')}</div>

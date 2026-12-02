@@ -63,9 +63,10 @@ function billMatches(athleteId) {
 
 function renderBilling() {
   if (!BILL.loaded && !BILL.loading) billingLoad();
-  const today = billToday(), cur = today.slice(0, 7);
+  const today = billToday(), cur = seasonClampMonth(today.slice(0, 7));
   const subOf = id => BILL.subs.find(s => s.id === id);
-  const pays = BILL.pays.filter(p => p.status !== 'DELETED');
+  const cycleHas = p => seasonHas(SEASON, p.due_date) || (BILL_OPEN.has(p.status) && p.due_date && p.due_date < SEASON.start);
+  const pays = BILL.pays.filter(p => p.status !== 'DELETED' && cycleHas(p));
   const monthPays = pays.filter(p => String(p.due_date || '').startsWith(cur));
   const paidMonth = pays.filter(p => BILL_PAID.has(p.status) && String(p.paid_at || '').startsWith(cur));
   const toReceive = monthPays.filter(p => BILL_OPEN.has(p.status) && p.due_date >= today);

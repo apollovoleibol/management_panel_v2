@@ -68,6 +68,36 @@ function seasonRenderChip() {
   el.title = SEASON.preview ? 'Pré-visualização: este não é o ciclo em andamento' : 'Ciclo em andamento';
 }
 
+// Mês de referência do ciclo exibido: o mês de hoje no ciclo em andamento; dezembro num ciclo encerrado; janeiro num ciclo futuro (prévia).
+function seasonAnchorMonth() {
+  const y = SEASON.year, ty = TODAY.getFullYear();
+  return y === ty ? y + '-' + pad(TODAY.getMonth() + 1) : y < ty ? y + '-12' : y + '-01';
+}
+const seasonClampMonth = key => (typeof key === 'string' && key.slice(0, 4) === String(SEASON.year)) ? key : seasonAnchorMonth();
+// Mantém os seletores de mês dentro do ciclo (financeiro e visão geral)
+function seasonSyncMonths() {
+  CUR_MONTH = seasonAnchorMonth();
+  S.fin.month = seasonClampMonth(S.fin.month);
+  if (S.ov && S.ov.month) S.ov.month = 0;
+}
+// Relatórios do Tecnofit pelo ciclo. Recebimentos, extrato e fluxo valem pela própria data.
+// Vendas em Aberto: parcelas vencidas ANTES do ciclo continuam (a dívida atravessa a virada, como saldo de abertura);
+// parcelas que vencem DEPOIS do fim do ciclo ficam de fora.
+function seasonLensReport(type, rows, season = SEASON) {
+  if (type === 'receivables' || type === 'statement') return rows.filter(r => seasonHas(season, r.date));
+  if (type === 'flow') return rows.filter(r => r.month && seasonHas(season, r.month + '-01'));
+  if (type === 'open') {
+    return rows.map(r => {
+      const parts = r.installments || [];
+      if (!parts.length) return r.due && r.due <= season.end ? r : null;
+      const kept = parts.filter(x => x.date <= season.end);
+      if (!kept.length) return null;
+      return kept.length === parts.length ? r : Object.assign({}, r, { installments: kept, dueDates: kept.map(x => x.date), open: kept.reduce((s, x) => s + x.amount, 0) });
+    }).filter(Boolean);
+  }
+  return rows;
+}
+
 const SEASON_PREVIEW_KEY = 'apollo.season.preview';
 // Pré-visualização de outro ciclo: só administrador, só nesta aba (sessionStorage); nunca fica gravada no banco.
 function seasonStoredPreview() {
@@ -112,5 +142,5 @@ async function seasonLoad(preview) {
   return SEASON;
 }
 
-if (typeof module !== 'undefined') module.exports = { seasonBrazilYear, seasonWindow, seasonNormalize, seasonHas, seasonApply, seasonAthleteState };
+if (typeof module !== 'undefined') module.exports = { seasonBrazilYear, seasonWindow, seasonNormalize, seasonHas, seasonApply, seasonAthleteState, seasonLensReport };
 else seasonRenderChip();

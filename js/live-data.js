@@ -106,6 +106,8 @@ async function liveLoadPanel(forceHeavy = true) {
   LIVE.loading = true; LIVE.error = '';
   try {
     await seasonLoad().catch(() => {});
+    seasonSyncMonths();
+    if (typeof finApplyLens === 'function') finApplyLens();
     const access = APOLLO_AUTH.access;
     const role = access.role;
     const isAdmin = role === 'admin';
