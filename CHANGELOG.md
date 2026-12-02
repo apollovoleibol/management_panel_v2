@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.21.3 · Seletor de ciclo no menu lateral — 2026-12-02
+
+- O seletor de ciclo passou para o menu lateral, logo abaixo de "PAINEL DE GESTÃO".
+
 ## v2.21.2 · Arquivo de ciclo — 2026-12-02
 
 - Novo **Arquivo do ciclo** (só administrador), fora do menu principal: ao escolher um ciclo já encerrado no rótulo da barra superior, o painel mostra um resumo somente leitura (treinos, presença, atletas que treinaram, testes agendados, competições), com banner e tom distintos e sem comparação com outro ciclo. Nenhuma gravação é permitida enquanto estiver aberto; o botão "Voltar ao ciclo" restaura o ciclo em andamento.
