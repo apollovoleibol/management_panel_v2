@@ -86,3 +86,12 @@ console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de
   assert.ok(fs.readFileSync('js/pages-ops.js', 'utf8').includes('.filter(m => m.getFullYear() === SEASON.year)'));
   console.log('Financeiro pelo ciclo: recebimentos, extrato, fluxo, vendas em aberto (dívida atravessa), manuais, cobranças e meses.');
 }
+
+// Visão geral em foco
+{
+  const h = fs.readFileSync('js/home.js', 'utf8'), c = fs.readFileSync('ux.css', 'utf8');
+  for (const t of ['Comece por aqui', 'ov-tiles', 'Mais ${rest.length} pendência', 'ov-fold']) assert.ok(h.includes(t), 'home.js: ' + t);
+  for (const t of ['.ov-hero', '.ov-tile', '.ov-fold>summary']) assert.ok(c.includes(t), 'ux.css: ' + t);
+  assert.ok(fs.readFileSync('js/onboarding.js', 'utf8').includes("'.ov-tasks'"), 'o guia continua apontando para o bloco');
+  console.log('Visão geral em foco: destaque, três números e o resto recolhido.');
+}

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.23.0 · Visão geral em foco — 2026-12-02
+
+- A Visão geral deixa de listar seis pendências iguais: um **destaque** ("Comece por aqui") com a tarefa mais urgente, **três números** das seguintes e o resto recolhido em "Mais N pendências". A descrição longa de cada item passou para a dica ao passar o mouse ou tocar.
+- A coluna lateral ficou só com **Hoje**; "Próximos testes" e "Competições" viram blocos recolhíveis. Saudação mais curta. No celular os três números empilham em uma coluna.
+
 ## v2.22.0 · Financeiro pelo ciclo — 2026-12-02
 
 - Todo o Financeiro lê só o ciclo exibido: Contas a Receber, Extrato e Fluxo de Caixa pela data de cada linha; lançamentos manuais; cobranças (mensalidades) pelo vencimento; folha dos técnicos. Seletores de mês e gráficos não mostram meses de outro ciclo e a visão geral não compara com o mês do ciclo anterior.

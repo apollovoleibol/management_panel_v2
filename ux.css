@@ -125,3 +125,26 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
   .cmdk-foot{display:none}
   dialog.cmdk{margin-top:16px}
 }
+
+/* Visão geral · layout em foco: um destaque, três números e o resto recolhido */
+.ov-focus{display:flex;flex-direction:column;gap:12px;padding:0 16px 16px}
+.ov-hero{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;color:inherit}
+.ov-hero.tone-bad{border:2px solid var(--brand);background:color-mix(in srgb,var(--brand-soft) 45%,var(--surface))}
+.ov-hero .ov-task-n{width:56px;height:56px;font-size:24px;border-radius:14px}
+.ov-hero .ov-task-body b{font-size:17px}
+.ov-eyebrow{display:block;font-size:11px!important;letter-spacing:.06em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.ov-hero:hover{background:var(--surface-2)}
+.ov-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ov-tile{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit}
+.ov-tile b{font-size:24px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.ov-tile span{font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ov-tile.tone-bad b{color:var(--brand-ink)}.ov-tile.tone-warn b{color:var(--warn)}
+.ov-tile:hover,.ov-row:hover{background:var(--surface-2)}
+.ov-rows{display:flex;flex-direction:column}
+.ov-row{display:grid;grid-template-columns:36px minmax(0,1fr) 16px;gap:10px;align-items:center;padding:9px 6px;border:0;border-top:1px solid var(--line-2);background:transparent;color:inherit;text-align:left;font-size:13px}
+.ov-row-n{font-weight:700;font-variant-numeric:tabular-nums}.ov-row .i{width:14px;height:14px;color:var(--muted)}
+.ov-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px}
+.ov-fold>summary::-webkit-details-marker{display:none}
+.ov-fold>summary span{font-weight:650;font-size:14px}.ov-fold>summary em{font-style:normal;font-size:12px;color:var(--muted)}
+.ov-fold-foot{padding:0 12px 12px;display:flex;justify-content:flex-end}
+@media (max-width:700px){.ov-tiles{grid-template-columns:1fr}.ov-hero{grid-template-columns:44px minmax(0,1fr)}.ov-hero .ov-task-go{grid-column:1/-1}.ov-hero .ov-task-n{width:44px;height:44px;font-size:20px}}
