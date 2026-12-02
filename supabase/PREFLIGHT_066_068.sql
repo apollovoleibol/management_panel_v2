@@ -3,7 +3,7 @@
 -- 1. Equipes que as ofertas de 2027 esperam (pelo nome da 051). Esperado: uma linha por nome; nenhuma faltando.
 select o.name, (select count(*) from public.teams t where t.name = o.name) as equipes_com_este_nome, (select t.is_active from public.teams t where t.name = o.name order by t.is_active desc limit 1) as ativa
 from (values ('Escolinha B'), ('Escolinha C'), ('Pré-equipe'), ('Equipe Masculino'), ('Equipe Feminino'), ('Equipe Johnson'), ('Escolinha D'),
-  ('Pré-equipe B (Núcleo Funcel)'), ('Sub-15/16/17 Feminino'), ('Equipe Aldrin'), ('Equipe Borman'), ('Equipe Collins'), ('Equipe Hopper'), ('Equipe Armstrong'), ('Adulto Iniciante B (Núcleo Funcel)')) as o(name);
+  ('Pré-equipe B (Núcleo Funcel)'), ('Sub-15/16/17 Feminino'), ('Equipe Aldrin'), ('Equipe Borman'), ('Equipe Collins'), ('Equipe Hopper'), ('Equipe Armstrong'), ('Adulto Misto')) as o(name);
 
 -- 2. A Sub-15/16 Masculino NÃO pode existir ainda (a 066 a cria). Esperado: 0 linhas. (O Adulto Misto usa a equipe 'Adulto Iniciante B (Núcleo Funcel)'.)
 select id, name, is_active, available_for_booking from public.teams where name = 'Sub-15/16 Masculino';

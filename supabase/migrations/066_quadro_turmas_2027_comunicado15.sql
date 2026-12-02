@@ -5,7 +5,7 @@
 --   * Sub-16/17 feminino ganha a sexta (terça, quinta e sexta, 15h–16h30, 3x por semana); mensalidade mantida.
 --   * Sub-15/16 masculino (Funcel, terça e quinta, 15h30–17h): turma nova.
 --   * Adulto misto (Funcel): duas ofertas (segunda e quarta 10h–11h; sexta 15h–16h) ligadas à equipe que já existe em produção com essa grade,
---     "Adulto Iniciante B (Núcleo Funcel)" (adulto, misto, Funcel). Nenhuma equipe nova é criada para ela e o nome da equipe não é alterado.
+--     "Adulto Misto" (antes "Adulto Iniciante B (Núcleo Funcel)", renomeada em 02/12/2026; adulto, misto, Funcel). Nenhuma equipe nova é criada para ela.
 --   * Aldrin passa para 10h15–12h15 e Borman para 12h15–14h15 (sábado).
 -- Valores das turmas novas COPIADOS de turmas parecidas, a confirmar antes de abrir ao público:
 --   sub-15-16-m = R$ 100,00 (igual à Sub-15/16 feminino); adulto-misto-seg-qua = R$ 159,90 e adulto-misto-sex = R$ 109,90 (iguais a Armstrong 2x e 1x).
@@ -35,12 +35,12 @@ update public.reenroll_offers set is_active = false where key = 'escolinha-d';
 
 -- Turmas novas
 insert into public.reenroll_offers (key, team_id, label, location, days, time_label, freq, fee_cents, slot_group, day_options, sort)
-select o.key, (select t.id from public.teams t where t.name = o.team_name order by t.is_active desc limit 1),
+select o.key, (select t.id from public.teams t where t.name = o.team_name or (o.team_name = 'Adulto Misto' and t.name = 'Adulto Iniciante B (Núcleo Funcel)') order by t.is_active desc limit 1),
   o.label, 'Núcleo Funcel – São Francisco / Bom Retiro', o.days, o.time_label, o.freq, o.fee_cents, o.grp, o.opts, o.sort
 from (values
   ('sub-15-16-m', 'Sub-15/16 Masculino', 'Sub-15/16 masculino', 'Terça e quinta', '15h30–17h', '2x por semana', 10000, 'sub-15-16-m', '{ter,qui}'::text[], 10),
-  ('adulto-misto-seg-qua', 'Adulto Iniciante B (Núcleo Funcel)', 'Adulto misto (segunda e quarta)', 'Segunda e quarta', '10h–11h', '2x por semana', 15990, 'adulto-misto', '{seg,qua}', 11),
-  ('adulto-misto-sex', 'Adulto Iniciante B (Núcleo Funcel)', 'Adulto misto (sexta)', 'Sexta', '15h–16h', '1x por semana', 10990, 'adulto-misto', '{sex}', 12)
+  ('adulto-misto-seg-qua', 'Adulto Misto', 'Adulto misto (segunda e quarta)', 'Segunda e quarta', '10h–11h', '2x por semana', 15990, 'adulto-misto', '{seg,qua}', 11),
+  ('adulto-misto-sex', 'Adulto Misto', 'Adulto misto (sexta)', 'Sexta', '15h–16h', '1x por semana', 10990, 'adulto-misto', '{sex}', 12)
 ) as o(key, team_name, label, days, time_label, freq, fee_cents, grp, opts, sort)
 on conflict (key) do update set team_id = excluded.team_id, label = excluded.label, location = excluded.location, days = excluded.days,
   time_label = excluded.time_label, freq = excluded.freq, fee_cents = excluded.fee_cents, slot_group = excluded.slot_group,
