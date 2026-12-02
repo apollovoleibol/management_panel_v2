@@ -20,6 +20,8 @@ function renderNav() {
   $('#crumb').textContent = PAGES.find(p => p.id === S.page).label;
 }
 function render() {
+  document.body.classList.toggle('season-archive', archiveActive());
+  if (archiveActive()) return archiveRender();
   if (!canView(S.page)) S.page = (PAGES.find(p => canView(p.id)) || PAGES[0]).id;
   renderNav();
   $('#content').innerHTML = `${S.previewRole ? `<div class="preview-banner">${icon('eye')} Prévia do perfil <b>${esc(S.previewRole)}</b> · somente leitura. Dados e permissões reais continuam vinculados à sua conta.</div>` : ''}${RENDER[S.page]()}<footer class="foot"><span>Apollo · Painel de Gestão v2</span><span>Dados atualizados ao abrir o painel</span></footer>`;
@@ -59,6 +61,8 @@ document.addEventListener('click', async e => {
     dialog.querySelector('#metricInfoClose').onclick = () => dialog.close();
     dialog.showModal(); return;
   }
+  if (archiveActive() && !['archive-exit', 'logout'].includes(a)) return toast('O arquivo do ciclo é somente leitura.', true);
+  if (a === 'archive-exit') return seasonSwitch(null);
   if (S.previewRole && PREVIEW_WRITE_ACTIONS.has(a)) return toast('A prévia permite apenas consultar. Volte para Minha conta para alterar dados.', true);
   if (el.hasAttribute('data-edit') && !canEdit(pageOfAction(el))) { e.preventDefault(); e.stopPropagation(); return toast('Seu perfil tem acesso somente de visualização nesta página.', true); }
   if (el.dataset.need && !canEdit(el.dataset.need)) { e.preventDefault(); return toast('Seu perfil não pode editar ' + PAGES.find(p => p.id === el.dataset.need).label + '.', true); }

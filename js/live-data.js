@@ -12,6 +12,7 @@ async function liveReload() {
 }
 // Sem sessão a gravação iria como anônima e o banco descartaria sem erro
 async function liveRequireSession() {
+  if (typeof archiveActive === 'function' && archiveActive()) throw new Error('O arquivo do ciclo é somente leitura.');
   if (typeof apolloCheckSession === 'function' && !(await apolloCheckSession()))
     throw new Error('Sua sessão terminou. Entre novamente para salvar.');
 }

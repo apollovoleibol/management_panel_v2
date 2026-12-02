@@ -24,9 +24,10 @@ function opsKpisHTML() {
 }
 
 function athletesProjectionHTML() {
-  const months = lastMonths(6), future = [1, 2, 3].map(k => new Date(TODAY.getFullYear(), TODAY.getMonth() + k, 1));
+  // Ciclo: o gráfico não mostra meses do ciclo anterior nem projeta para o seguinte
+  const months = lastMonths(6).filter(m => m.getFullYear() === SEASON.year), future = [1, 2, 3].map(k => new Date(TODAY.getFullYear(), TODAY.getMonth() + k, 1)).filter(m => m.getFullYear() === SEASON.year);
   const countAt = m => ATHLETES.filter(a => a.active && parseYmd(a.since) <= new Date(m.getFullYear(), m.getMonth() + 1, 0)).length;
-  const real = months.map(countAt), growth = Math.max(0, (real.at(-1) - real[0]) / 5);
+  const real = months.map(countAt), growth = Math.max(0, (real.at(-1) - real[0]) / Math.max(1, real.length - 1));
   const proj = [...real.map((v, i) => i === real.length - 1 ? v : null), ...future.map((_, k) => Math.round(real.at(-1) + growth * (k + 1)))];
   const l30 = SESSIONS.filter(s => parseYmd(s.date) >= addDays(TODAY, -29));
   const recentBookings = BOOKINGS.filter(b => b.createdAt && parseYmd(b.createdAt) >= new Date(TODAY.getFullYear(), TODAY.getMonth(), 1));
@@ -35,7 +36,7 @@ function athletesProjectionHTML() {
   return `<div class="split-wide">
     <section class="panel"><div class="panel-head"><div><h2>Atletas atuais e projeção</h2><div class="sub">Coorte dos atletas ativos hoje; previsão simples pelo ritmo recente de entradas</div></div>
       <div class="legend"><span><i style="background:var(--ok)"></i>Atletas ativos</span><span><i class="dash" style="border-color:var(--info)"></i>Projeção</span></div></div>
-      <div class="panel-pad">${lineChart({ labels: [...months, ...future].map(m => MON[m.getMonth()]), series: [{ values: [...real, null, null, null], color: 'var(--ok)', area: true }, { values: proj, color: 'var(--info)', dash: true }], fmt: v => Math.round(v) })}</div></section>
+      <div class="panel-pad">${lineChart({ labels: [...months, ...future].map(m => MON[m.getMonth()]), series: [{ values: [...real, ...future.map(() => null)], color: 'var(--ok)', area: true }, { values: proj, color: 'var(--info)', dash: true }], fmt: v => Math.round(v) })}</div></section>
     <section class="panel"><div class="panel-head"><div><h2>Próximos 90 dias</h2><div class="sub">Cenário base · sem dados financeiros</div></div></div>
       <div class="panel-pad">${lines.map(([k, v]) => `<div class="stat-line"><span class="muted">${k} ${metricInfo(k)}</span><b>${v}</b></div>`).join('')}
       <div class="banner note mt" style="margin-bottom:0">${icon(seesFinance() ? 'info' : 'shield')}<span class="small">${seesFinance() ? 'A projeção de receita aparece quando houver pelo menos 3 meses completos de Contas a Receber importados.' : 'Receitas e demais indicadores financeiros ficam disponíveis apenas para os perfis Administrador e Financeiro.'}</span></div></div></section>

@@ -60,7 +60,8 @@ function seasonRenderChip() {
   el.hidden = false;
   el.classList.toggle('preview', SEASON.preview);
   const admin = typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access && APOLLO_AUTH.access.role === 'admin' && SEASON.years.length > 1;
-  el.textContent = 'Ciclo ' + SEASON.year + (SEASON.preview ? ' (prévia)' : '') + (admin ? ' ▾' : '');
+  const archived = SEASON.preview && SEASON.year < SEASON.currentYear;
+  el.textContent = (archived ? 'Arquivo · ' : '') + 'Ciclo ' + SEASON.year + (SEASON.preview && !archived ? ' (prévia)' : '') + (admin ? ' ▾' : '');
   el.onclick = admin ? seasonToggleMenu : null; el.style.cursor = admin ? 'pointer' : '';
   if (admin) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seasonToggleMenu(e); } }; }
   document.body.classList.toggle('season-preview', SEASON.preview);
@@ -85,7 +86,7 @@ function seasonToggleMenu(ev) {
   const menu = document.createElement('div'); menu.id = 'seasonMenu'; menu.className = 'season-menu'; menu.setAttribute('role', 'menu');
   SEASON.years.forEach(y => {
     const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(y === SEASON.year));
-    b.textContent = 'Ciclo ' + y + (y === SEASON.currentYear ? ' · em andamento' : ' · pré-visualização');
+    b.textContent = 'Ciclo ' + y + (y === SEASON.currentYear ? ' · em andamento' : y < SEASON.currentYear ? ' · arquivo (somente leitura)' : ' · pré-visualização');
     b.onclick = () => seasonSwitch(y); menu.appendChild(b);
   });
   chip.parentNode.appendChild(menu);

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.21.2 · Arquivo de ciclo — 2026-12-02
+
+- Novo **Arquivo do ciclo** (só administrador), fora do menu principal: ao escolher um ciclo já encerrado no rótulo da barra superior, o painel mostra um resumo somente leitura (treinos, presença, atletas que treinaram, testes agendados, competições), com banner e tom distintos e sem comparação com outro ciclo. Nenhuma gravação é permitida enquanto estiver aberto; o botão "Voltar ao ciclo" restaura o ciclo em andamento.
+- Visão geral: o gráfico de atletas e projeção não mostra meses do ciclo anterior nem projeta para o seguinte.
+
 ## v2.21.1 · Seletor de ciclo (administrador) — 2026-12-02
 
 - O administrador troca o ciclo exibido pelo rótulo da barra superior (pré-visualização, só nesta aba). Faixa âmbar na barra indica que não é o ciclo em andamento. Nada é gravado.
