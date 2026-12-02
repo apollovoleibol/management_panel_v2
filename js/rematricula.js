@@ -117,7 +117,7 @@ const athlete = () => ST.data?.athletes.find(a => a.id === ST.athleteId);
 const reen = a => a?.reenrollment || {};
 const stepsDone = a => reen(a).steps || {};
 // O aceite precisa ser da versão atual do contrato (mesma regra de private.reenroll_missing)
-const missingOf = a => REQUIRED.filter(s => !stepsDone(a)[s] || (s === 'termos' && reen(a).contract_version !== ST.data?.contract) || (s === 'equipe' && (!reen(a).offer_key || (offerOf(reen(a).offer_key)?.day_pick && !reen(a).train_days?.length))));
+const missingOf = a => REQUIRED.filter(s => !stepsDone(a)[s] || (s === 'termos' && reen(a).contract_version !== ST.data?.contract) || (s === 'equipe' && (!reen(a).offer_key || (offerOf(reen(a).offer_key)?.day_pick && !reen(a).train_days?.length) || (offerOf(reen(a).offer_key)?.competitive && !reen(a).position))));
 const teamName = id => ST.data?.teams.find(t => t.id === id)?.name || '';
 const respondentName = () => { const a = ST.data?.athletes[0]; return a ? (a.minor ? a.data.parent_name : a.data.full_name) : ''; };
 
@@ -720,6 +720,20 @@ function offerDays(key, chosenDays = []) {
     <div class="chips" role="group" aria-labelledby="lbl_days" data-pick="${o.day_pick}">${o.day_options.map(d => `<label class="choice"><input type="${one ? 'radio' : 'checkbox'}" name="days" value="${d}" ${chosenDays.includes(d) ? 'checked' : ''}>${DAY_NAME[d] || d} <span class="opt">(${vagasTxt(v[d] ?? 0)})</span></label>`).join('')}</div>
     <span class="err">${one ? 'Escolha o dia de treino.' : `Escolha ${o.day_pick} dias.`}</span></div>`;
 }
+// Equipe competitiva: a posição é obrigatória (o técnico usa para ver a composição da equipe)
+const POSICOES = ['Levantador', 'Oposto', 'Central', 'Ponteiro', 'Líbero'];
+function offerPosition(key, chosenPos = '') {
+  const o = offerOf(key);
+  if (!o || !o.competitive) return '';
+  return `<div class="fld q" data-f="position" style="margin-top:14px"><span class="lbl" id="lbl_pos">Em qual posição ${athlete()?.minor ? 'o(a) atleta joga' : 'você joga'}?</span>
+    <div class="chips" role="radiogroup" aria-labelledby="lbl_pos">${POSICOES.map(p => `<label class="choice"><input type="radio" name="position" value="${p}" ${chosenPos === p ? 'checked' : ''}>${p}</label>`).join('')}</div>
+    <small class="vagas">Equipe competitiva: a comissão técnica usa a posição para montar a equipe.</small>
+    <span class="err">Escolha a posição.</span></div>`;
+}
+function bindPosition() {
+  const g = $('#offerPos .chips');
+  if (g) g.addEventListener('change', () => g.closest('.fld').classList.remove('has-err'));
+}
 function bindDays() {
   const group = $('.chips[data-pick]');
   if (!group) return;
@@ -749,6 +763,7 @@ function stepEquipe(a) {
     <button class="disclose" type="button" id="otherTeams" aria-expanded="${showAll}" ${cur.length ? '' : 'hidden'}><span>Quero mudar de turma</span>${icon('arrow')}</button>
     <div id="otherList" ${showAll ? '' : 'hidden'} style="margin-top:10px">${groups.map(g => `<p class="group-title">${esc(g)}</p>${offers.filter(o => o.location === g && !curKeys.includes(o.key)).map(o => offerCard(o, o.key === chosen, false)).join('')}`).join('')}</div>
     <div id="offerDays">${offerDays(chosen, chosen === r.offer_key ? (r.train_days || []) : [])}</div>
+    <div id="offerPos">${offerPosition(chosen, chosen === r.offer_key && r.position ? r.position : (POSICOES.includes(a.data?.position) ? a.data.position : ''))}</div>
     <div id="offerPrice" aria-live="polite">${offerPrice(chosen)}</div>
     <div class="fld" style="margin-top:16px"><label for="teamNote">Observação para a coordenação <span class="opt">(opcional)</span></label>
       <textarea class="in" id="teamNote" name="note" maxlength="500" placeholder="Ex.: prefiro treinar à noite">${esc(r.team_note || '')}</textarea></div>
@@ -760,9 +775,11 @@ function bindEquipe() {
   const r = reen(athlete());
   $$('input[name=offer]').forEach(i => { i.onchange = () => {
     $('#offerDays').innerHTML = offerDays(i.value, i.value === r.offer_key ? (r.train_days || []) : []); bindDays();
+    const keep = $('input[name=position]:checked')?.value || reen(athlete()).position || (POSICOES.includes(athlete()?.data?.position) ? athlete().data.position : '');
+    $('#offerPos').innerHTML = offerPosition(i.value, keep); bindPosition();
     $('#offerPrice').innerHTML = offerPrice(i.value);
   }; });
-  bindDays();
+  bindDays(); bindPosition();
 }
 function collectEquipe() {
   const t = $('input[name=offer]:checked');
@@ -773,7 +790,12 @@ function collectEquipe() {
     showAlert(o.day_pick === 1 ? 'Escolha o dia de treino.' : `Escolha ${o.day_pick} dias de treino.`);
     return null;
   }
-  return { offer_key: t.value, note: $('#teamNote').value.trim(), ...(o?.day_pick ? { days } : {}) };
+  let position;
+  if (o?.competitive) {
+    position = $('input[name=position]:checked')?.value;
+    if (!position) { markErr('position', true); showAlert('Escolha a posição em que joga.'); return null; }
+  }
+  return { offer_key: t.value, note: $('#teamNote').value.trim(), ...(o?.day_pick ? { days } : {}), ...(position ? { position } : {}) };
 }
 
 /* Contrato e autorizações */
@@ -937,7 +959,7 @@ async function uploadReceipt(a, original) {
 function stepRevisao(a) {
   const done = stepsDone(a), r = reen(a), o = offerOf(r.offer_key), miss = missingOf(a);
   const items = [['cadastro', 'Dados cadastrais revisados'], ['endereco', 'Endereço preenchido'], ['saude', 'Anamnese respondida'],
-    ['equipe', `Turma 2027: ${o ? `${o.label}${o.day_pick && r.train_days?.length ? ` (${r.train_days.map(d => DAY_NAME[d] || d).join(' e ')})` : ''} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
+    ['equipe', `Turma 2027: ${o ? `${o.label}${o.day_pick && r.train_days?.length ? ` (${r.train_days.map(d => DAY_NAME[d] || d).join(' e ')})` : ''}${o.competitive && r.position ? ` · ${r.position}` : ''} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
     ['pagamento', 'Comprovante do Pix enviado']];
   const ok = k => !miss.includes(k) && !!done[k];
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>
