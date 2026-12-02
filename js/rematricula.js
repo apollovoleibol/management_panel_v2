@@ -18,8 +18,7 @@ const STEPS = [
   { id: 'revisao', title: 'Revisão e conclusão' },
 ];
 const REQUIRED = ['cadastro', 'endereco', 'saude', 'equipe', 'termos', 'pagamento'];
-const MISSING_LABEL = { cadastro: 'dados cadastrais', endereco: 'endereço', saude: 'anamnese', equipe: 'turma 2027', termos: 'contrato', pagamento: 'comprovante do Pix' };
-const MAX_UPLOAD = 15 * 1024 * 1024;
+const MISSING_LABEL = { cadastro: 'dados cadastrais', endereco: 'endereço', saude: 'anamnese', equipe: 'turma 2027', termos: 'contrato', pagamento: 'pagamento da taxa por Pix' };
 const RELATIONS = ['Mãe', 'Pai', 'Responsável legal', 'Avó', 'Avô', 'Irmã', 'Irmão', 'Tia', 'Tio', 'Cônjuge', 'Companheiro(a)', 'Filha', 'Filho', 'Amigo(a)', 'Outro parente'];
 const DECLINE_REASONS = ['Mudança de cidade', 'Horários ou dias de treino', 'Valor da mensalidade', 'Vai praticar outro esporte ou atividade', 'Saúde ou lesão', 'Insatisfação com o projeto', 'Outro motivo'];
 
@@ -159,7 +158,8 @@ function renderIdent(message = '', push = true) {
       <ul class="checklist">
         <li>${icon('pin')}<span><b>Endereço com CEP</b>: ele precisa ser preenchido de novo</span></li>
         <li>${icon('heart')}<span><b>Informações de saúde</b>: a anamnese é respondida a cada ano</span></li>
-        <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula e o comprovante (foto ou print)</span></li>
+        <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula: o código é gerado na hora e o pagamento é confirmado automaticamente</span></li>
+        <li>${icon('alert')}<span><b>Sem pendências de 2026</b>: a rematrícula só é confirmada para quem não tem débito em aberto</span></li>
       </ul>
     </div>
     <form class="card" id="identForm" novalidate>
@@ -253,10 +253,10 @@ function hubCard(a) {
   let body;
   const fee = r.fee || {}, o = offerOf(r.offer_key);
   const turma = `Turma 2027: <b>${esc(o?.label || teamName(r.team_2027_id))}</b>${r.team_2027_id && r.team_2027_id !== a.team?.id ? ' (mudança em análise pela coordenação)' : ''}`;
-  if (r.status === 'concluida' && fee.status === 'recusado') body = `<div class="state no">${icon('alert')}<div><b>Comprovante do Pix recusado</b>${fee.note ? `: ${esc(fee.note)}` : ''}.<br>Envie um novo comprovante para confirmar.</div></div>
-    <div class="ath-actions"><button class="btn primary block" type="button" data-fee data-id="${a.id}">Enviar novo comprovante ${icon('arrow')}</button></div>`;
-  else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
-  else if (r.status === 'concluida') body = `<div class="state ok">${icon('clock')}<div><b>Rematrícula enviada</b> em ${fmtDate(r.completed_at)}. Aguardando a validação do comprovante do Pix.<br>${turma}</div></div>`;
+  if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
+  else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('clock')}<div><b>Taxa paga. Falta conferir as pendências de 2026</b>: a rematrícula é confirmada pela administração quando não houver débito em aberto.<br>${turma}</div></div>`;
+  else if (r.status === 'concluida') body = `<div class="state ok">${icon('clock')}<div><b>Rematrícula enviada</b> em ${fmtDate(r.completed_at)}. Falta pagar a taxa por Pix.<br>${turma}</div></div>
+    <div class="ath-actions"><button class="btn primary block" type="button" data-fee data-id="${a.id}">Pagar a taxa por Pix ${icon('arrow')}</button></div>`;
   else if (r.status === 'declinada') body = `<div class="state no">${icon('info')}<div>Vocês informaram em ${fmtDate(r.declined_at)} que <b>não vão continuar em 2027</b>.</div></div>
     <div class="ath-actions"><button class="btn block" type="button" data-reopen data-id="${a.id}">Mudei de ideia, quero rematricular</button></div>`;
   else body = `<div class="steps-mini" aria-hidden="true">${REQUIRED.map(s => `<i class="${done[s] ? 'on' : ''}"></i>`).join('')}</div>
@@ -280,8 +280,8 @@ function setDraft(step, val) { const k = ST.athleteId; ST.drafts[k] = ST.drafts[
 function renderStep(push = true) {
   const a = athlete(); if (!a) return renderHub();
   const s = STEPS[ST.step];
-  // Concluída: só volta à etapa do Pix quando o comprovante foi recusado
-  const feeRetry = reen(a).status === 'concluida' && reen(a).fee?.status === 'recusado' && s.id === 'pagamento';
+  // Concluída: só volta à etapa do Pix enquanto a taxa não foi paga
+  const feeRetry = reen(a).status === 'concluida' && reen(a).fee?.status !== 'aprovado' && s.id === 'pagamento';
   if (reen(a).status === 'concluida' && !feeRetry) return renderDone();
   if (reen(a).status === 'declinada') return renderHub();
   const saved = stepsDone(a)[s.id];
@@ -341,7 +341,7 @@ async function submitStep(btn) {
   if (s === 'revisao') return finish(btn);
   if (s === 'pagamento') {
     if (reen(a).status === 'concluida') return renderDone();
-    if (!reen(a).fee?.name || reen(a).fee?.status === 'recusado') return showAlert('Anexe o comprovante do Pix para continuar.');
+    if (reen(a).fee?.status !== 'aprovado') return showAlert('Pague a taxa por Pix para continuar. A confirmação é automática.');
     ST.step++; return renderStep();
   }
   setBusy(btn, true);
@@ -871,88 +871,66 @@ async function collectTermos() {
 }
 
 /* Taxa de rematrícula (Pix) */
-const PIX = { key: 'apollovoleibol@gmail.com', amount: '40.00', name: 'APOLLO VOLEIBOL', city: 'CURITIBA' };
-// Pix copia e cola estático (padrão EMV do Banco Central), com valor fixo
-function pixCode() {
-  const f = (id, v) => id + String(v.length).padStart(2, '0') + v;
-  const body = f('00', '01') + f('26', f('00', 'br.gov.bcb.pix') + f('01', PIX.key)) + f('52', '0000') + f('53', '986') + f('54', PIX.amount)
-    + f('58', 'BR') + f('59', PIX.name) + f('60', PIX.city) + f('62', f('05', 'REMATRICULA2027')) + '6304';
-  let crc = 0xFFFF;
-  for (const ch of body) { crc ^= ch.charCodeAt(0) << 8; for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF; }
-  return body + crc.toString(16).toUpperCase().padStart(4, '0');
-}
 const feeOf = a => reen(a).fee || { status: 'pendente' };
-function stepPagamento(a) {
-  const fee = feeOf(a), has = fee.status !== 'pendente' && fee.name;
-  const code = pixCode();
-  return `<p class="lead">Pague a taxa de rematrícula por Pix e anexe o comprovante. A rematrícula é confirmada depois que a administração validar o pagamento.</p>
-    ${fee.status === 'recusado' ? `<div class="alert" role="alert">${icon('alert')}<div><b>O comprovante enviado foi recusado.</b>${fee.note ? `<br>Motivo: ${esc(fee.note)}` : ''}<br>Envie um novo comprovante abaixo.</div></div>` : ''}
+const confirmedOf = a => !!reen(a).enrollment_confirmed;
+const debtOf = a => reen(a).debt_status || 'pendente';
+
+/* Taxa de rematrícula por Pix do Asaas (função reenroll-pay). A confirmação é automática: a tela confere o pagamento a cada poucos segundos. */
+let PAY_TIMER = null;
+function stopPayPoll() { if (PAY_TIMER) { clearInterval(PAY_TIMER); PAY_TIMER = null; } }
+async function payCall(action, a) {
+  const { data, error } = await sb.functions.invoke('reenroll-pay', { body: { action, token: ST.token, athleteId: a.id } });
+  if (error) {
+    let msg = 'Não foi possível falar com o pagamento agora. Tente de novo em instantes.';
+    try { const b = await error.context.json(); if (b?.error) msg = b.error; } catch (e) { /* mantém a mensagem padrão */ }
+    throw new Error(msg);
+  }
+  return data;
+}
+function stepPagamento() {
+  stopPayPoll();
+  return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos.</p>
     <div class="card pix">
       <div class="pix-amount"><span>Valor</span><b>R$ 40,00</b><small>antecipação da mensalidade de janeiro: é descontado dela</small></div>
-      <div class="pix-row"><span>Chave Pix (e-mail)</span><b>${PIX.key}</b><button class="btn sm" type="button" data-copy="${PIX.key}">Copiar chave</button></div>
-      <div class="pix-row"><span>Pix copia e cola</span><code class="pix-code">${code}</code><button class="btn sm primary" type="button" data-copy="${code}">Copiar código</button></div>
-      <p class="small muted" style="margin:8px 0 0">No app do banco, escolha <b>Pix copia e cola</b> e cole o código, ou pague para a chave acima. Confira o favorecido: <b>Apollo Voleibol</b>.</p>
+      <div id="payBox" aria-live="polite"><p class="small muted" style="margin:10px 0 0">Preparando o pagamento…</p></div>
     </div>
-    <div id="fileBox">${has ? fileCard(fee) : ''}</div>
-    <div class="drop" id="drop">${dropButtons(has)}</div>
-    <div id="upState" style="margin-top:14px"></div>
-    <p class="small muted" style="margin-top:14px">PDF ou imagem, até 15 MB. O arquivo fica em armazenamento privado: só a administração e o financeiro podem abri-lo.</p>
-    <div class="section-note">${icon('info')}<div>Os R$ 40,00 são parte da mensalidade de janeiro paga antecipadamente: em janeiro você paga só o saldo. Em caso de desistência antes de janeiro, o valor não é devolvido, exceto nos 7 dias seguintes à confirmação (direito de arrependimento) ou se a Apollo não oferecer vaga na turma (Cláusula 2 do contrato).</div></div>`;
+    <div class="section-note">${icon('info')}<div><b>Pendências de 2026.</b> A rematrícula só é <b>confirmada</b> para quem não tem nenhum débito de 2026 em aberto. A administração confere; havendo pendência, avisamos pelos canais oficiais e a confirmação acontece depois da quitação.</div></div>
+    <div class="section-note">${icon('info')}<div>Os R$ 40,00 são parte da mensalidade de janeiro paga antecipadamente: em janeiro você paga só o saldo. Em caso de desistência antes de janeiro, o valor não é devolvido, exceto nos 7 dias seguintes à confirmação ou se a turma não for formada (contrato, itens 2.4 e 2.5).</div></div>`;
 }
-function dropButtons(has) {
-  return `<label class="upload-btn${has ? '' : ' primary'}">${icon('camera')}<span>${has ? 'Enviar outra foto' : 'Tirar foto do comprovante'}</span><input type="file" accept="image/*" capture="environment" data-file></label>
-    <label class="upload-btn">${icon('file')}<span>${has ? 'Trocar por outro arquivo' : 'Escolher PDF ou print da tela'}</span><input type="file" accept="application/pdf,image/*" data-file></label>`;
+function payBoxHtml(p) {
+  if (p.state === 'paid' || p.paid) return `<div class="state ok" style="margin-top:12px">${icon('check')}<div><b>Pagamento confirmado!</b><br>Pode continuar.</div></div>`;
+  if (p.state === 'pending' && p.pix) {
+    const img = p.pix.encodedImage ? `<img alt="QR Code do Pix" src="data:image/png;base64,${esc(p.pix.encodedImage)}" style="width:220px;max-width:70%;display:block;margin:12px auto;background:#fff;padding:8px;border-radius:12px">` : '';
+    return `${img}<div class="pix-row"><span>Pix copia e cola</span><code class="pix-code">${esc(p.pix.payload || '')}</code><button class="btn sm primary" type="button" data-copy="${esc(p.pix.payload || '')}">Copiar código</button></div>
+      <p class="small muted" style="margin:8px 0 0">No app do banco, escolha <b>Pix copia e cola</b> (ou leia o QR Code). Favorecido: <b>Apollo Voleibol</b>. Esta tela confirma sozinha assim que o banco avisar.</p>
+      <div class="uploading" style="margin-top:12px"><i></i></div>
+      <p style="margin:12px 0 0"><button class="btn block" type="button" id="payCheck">Já paguei: conferir agora</button></p>`;
+  }
+  return `<p class="small muted" style="margin:10px 0 12px">Vamos gerar um Pix exclusivo para esta rematrícula.</p>
+    <button class="btn primary block" type="button" id="payCreate">Gerar Pix de R$ 40,00 ${icon('arrow')}</button>`;
 }
-function fileCard(fee, preview = '') {
-  const label = { enviado: 'Enviado · aguardando validação', aprovado: 'Validado pela administração', recusado: 'Recusado' }[fee.status] || 'Enviado';
-  return `<div class="file-card ${fee.status === 'recusado' ? 'bad' : ''}"><span class="thumb">${preview ? `<img src="${preview}" alt="">` : icon('doc')}</span>
-    <span><b>${esc(fee.name || 'Comprovante')}</b><small>${fee.status === 'recusado' ? icon('x') : icon('check')} ${label}${fee.uploaded_at ? ' · ' + fmtDate(fee.uploaded_at) : ''}</small></span></div>`;
+async function refreshPay(a, action = 'state', { quiet = false } = {}) {
+  const box = $('#payBox');
+  if (!box) { stopPayPoll(); return; }
+  try {
+    const p = await payCall(action, a);
+    if (!$('#payBox')) return;
+    box.innerHTML = payBoxHtml(p);
+    bindPayBox(a);
+    if (p.state === 'paid' || p.paid) { stopPayPoll(); await reload(); if (!quiet) toast('Pagamento confirmado!'); }
+    else if (p.state === 'pending' && !PAY_TIMER) PAY_TIMER = setInterval(() => refreshPay(a, 'state', { quiet: true }), 5000);
+  } catch (e) { stopPayPoll(); box.innerHTML = payBoxHtml({ state: 'none' }); bindPayBox(a); if (!e.handled) showAlert(friendlyError(e)); }
 }
-function bindPagamento(a) {
+function bindPayBox(a) {
   $$('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiado!'); } catch (e) { toast('Não foi possível copiar. Selecione e copie manualmente.'); }
   });
-  $$('[data-file]').forEach(inp => inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) uploadReceipt(a, f); }));
+  const create = $('#payCreate'); if (create) create.onclick = async () => { setBusy(create, true); showAlert(''); await refreshPay(a, 'create'); };
+  const check = $('#payCheck'); if (check) check.onclick = async () => { setBusy(check, true); await refreshPay(a, 'state'); setBusy($('#payCheck'), false); };
 }
-async function shrinkImage(file) {
-  // Fotos de celular passam de 5 MB: reduz para até 2000 px em JPEG. Se o navegador não ler o formato (ex.: HEIC), envia o original.
-  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || file.size < 900 * 1024) return file;
-  try {
-    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.84));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
-  } catch (e) { return file; }
-}
-async function uploadReceipt(a, original) {
-  const state = $('#upState'), btns = $$('#drop .upload-btn');
-  showAlert('');
-  const extOf = f => (f.type === 'application/pdf' ? 'pdf' : (f.type.split('/')[1] || f.name.split('.').pop() || '').toLowerCase().replace('jpeg', 'jpg'));
-  if (!/^(application\/pdf|image\/)/.test(original.type) && !/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(original.name)) return showAlert('Envie um PDF ou uma imagem do comprovante.');
-  btns.forEach(b => b.style.pointerEvents = 'none');
-  state.innerHTML = `<p class="small" style="margin:0 0 8px">Enviando comprovante…</p><div class="uploading"><i></i></div>`;
-  try {
-    const file = await shrinkImage(original);
-    if (file.size > MAX_UPLOAD) throw new Error('O arquivo passa de 15 MB. Envie um print da tela ou um PDF menor.');
-    const ext = extOf(file) || 'jpg';
-    const type = file.type || (ext === 'pdf' ? 'application/pdf' : 'image/' + (ext === 'jpg' ? 'jpeg' : ext));
-    const slot = await rpc('reenroll_upload_slot', { p_token: ST.token, p_athlete: a.id, p_ext: ext });
-    const { error } = await sb.storage.from(slot.bucket).upload(slot.path, file, { contentType: type, upsert: false });
-    if (error) throw new Error(/mime|type/i.test(error.message) ? 'Formato não aceito. Envie PDF, JPG, PNG ou HEIC.' : /size|large/i.test(error.message) ? 'Arquivo grande demais (máximo 15 MB).' : 'Não foi possível enviar o arquivo. Tente de novo.');
-    await rpc('reenroll_attach_fee', { p_token: ST.token, p_athlete: a.id, p_path: slot.path, p_name: original.name || 'comprovante.' + ext, p_mime: type, p_size: file.size });
-    await reload();
-    if (reen(athlete()).status === 'concluida') return renderDone();
-    const preview = type.startsWith('image/') && !/hei[cf]/.test(type) ? URL.createObjectURL(file) : '';
-    $('#fileBox').innerHTML = fileCard({ ...feeOf(athlete()), name: original.name }, preview);
-    $('#drop').innerHTML = dropButtons(true); bindPagamento(a);
-    state.innerHTML = '';
-    toast('Comprovante recebido!');
-  } catch (e) { state.innerHTML = ''; if (!e.handled) showAlert(friendlyError(e)); }
-  finally { btns.forEach(b => b.style.pointerEvents = ''); }
+function bindPagamento(a) {
+  if (feeOf(a).status === 'aprovado') { $('#payBox').innerHTML = payBoxHtml({ state: 'paid' }); return; }
+  refreshPay(a, 'state');
 }
 
 /* Revisão */
@@ -960,12 +938,12 @@ function stepRevisao(a) {
   const done = stepsDone(a), r = reen(a), o = offerOf(r.offer_key), miss = missingOf(a);
   const items = [['cadastro', 'Dados cadastrais revisados'], ['endereco', 'Endereço preenchido'], ['saude', 'Anamnese respondida'],
     ['equipe', `Turma 2027: ${o ? `${o.label}${o.day_pick && r.train_days?.length ? ` (${r.train_days.map(d => DAY_NAME[d] || d).join(' e ')})` : ''}${o.competitive && r.position ? ` · ${r.position}` : ''} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
-    ['pagamento', 'Comprovante do Pix enviado']];
+    ['pagamento', 'Taxa de rematrícula paga por Pix']];
   const ok = k => !miss.includes(k) && !!done[k];
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>
     <div class="card"><ul class="summary">${items.map(([k, t]) => `<li class="${ok(k) ? '' : 'miss'}">${ok(k) ? icon('check') : icon('x')}<span>${esc(t)}</span>
       <button class="go" type="button" data-edit-step="${k}">${ok(k) ? 'Editar' : 'Preencher'}</button></li>`).join('')}</ul></div>
-    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> quando a administração validar o comprovante do Pix; vocês recebem o aviso pelos canais oficiais.</p>`;
+    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> com a taxa paga e sem pendências de 2026, conferidas pela administração; vocês recebem o aviso pelos canais oficiais.</p>`;
 }
 function bindRevisao() {
   $$('[data-edit-step]').forEach(b => b.onclick = () => { ST.step = STEPS.findIndex(s => s.id === b.dataset.editStep); renderStep(); });
@@ -984,19 +962,20 @@ function renderDone() {
   const a = athlete(), r = reen(a), o = offerOf(r.offer_key), fee = feeOf(a);
   const pending = ST.data.athletes.filter(x => !['concluida', 'declinada'].includes(reen(x).status) && x.id !== a.id);
   const moved = r.team_2027_id && r.team_2027_id !== a.team?.id;
-  const title = fee.status === 'aprovado' ? 'Rematrícula confirmada!' : fee.status === 'recusado' ? 'Comprovante recusado' : 'Rematrícula enviada!';
-  const msg = fee.status === 'aprovado' ? `<b>${esc(titleName(a.data.full_name))}</b> está com a matrícula renovada para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}.`
-    : fee.status === 'recusado' ? `A administração não conseguiu validar o comprovante${fee.note ? `: <b>${esc(fee.note)}</b>` : ''}. Envie um novo comprovante para confirmar a rematrícula.`
-    : `Recebemos a rematrícula de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}. Ela fica confirmada assim que a administração validar o comprovante do Pix.${moved ? ' O pedido de mudança de turma também passa pela coordenação, que confirma com vocês.' : ''}`;
+  const confirmed = !!r.enrollment_confirmed, paid = fee.status === 'aprovado', bad = false;
+  const title = confirmed ? 'Rematrícula confirmada!' : paid ? 'Rematrícula enviada!' : 'Falta pagar a taxa';
+  const msg = confirmed ? `<b>${esc(titleName(a.data.full_name))}</b> está com a matrícula renovada para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}.`
+    : paid ? `Recebemos a rematrícula e o pagamento da taxa de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}. Ela fica <b>confirmada</b> depois que a administração conferir que não há pendências de 2026.${r.debt_status === 'pendente' && r.debt_note ? ` Pendência informada: <b>${esc(r.debt_note)}</b>.` : ''}${moved ? ' O pedido de mudança de turma também passa pela coordenação.' : ''}`
+    : `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a taxa de R$ 40,00 por Pix para a rematrícula ser confirmada.`;
   $('#app').innerHTML = `<section class="screen done">
-    <div class="seal ${fee.status === 'recusado' ? 'bad' : ''}">${fee.status === 'recusado' ? icon('alert') : icon('check')}</div>
+    <div class="seal">${paid ? icon('check') : icon('clock')}</div>
     <div class="eyebrow">Rematrícula 2027</div>
     <h1>${title}</h1>
     <p class="lead">${msg} Os avisos sobre o início dos treinos chegam pelos canais oficiais da Apollo.</p>
     ${r.contract_version ? `<p><button class="btn" type="button" id="doneContract">${icon('file')} Baixar o contrato em PDF</button></p>` : ''}
     <p class="small muted">Para corrigir algum dado depois de concluir, fale com a secretaria.</p>
   </section>`;
-  const actions = fee.status === 'recusado' ? `<button class="btn primary block" type="button" id="doneFee">Enviar novo comprovante ${icon('arrow')}</button>`
+  const actions = !paid ? `<button class="btn primary block" type="button" id="doneFee">Pagar a taxa por Pix ${icon('arrow')}</button>`
     : pending.length ? `<button class="btn primary block" type="button" id="doneNext">Rematricular ${esc(firstName(titleName(pending[0].data.full_name)))} ${icon('arrow')}</button>`
     : ST.data.athletes.length > 1 || ST.others ? `<button class="btn dark block" type="button" id="doneHub">Voltar ao início</button>` : `<button class="btn block" type="button" id="doneExit">Sair</button>`;
   setScreen('done', { actions });

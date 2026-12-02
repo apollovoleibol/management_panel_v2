@@ -6,14 +6,14 @@
 
 const REENROLL_URL = 'https://apollovoleibol.github.io/management_panel_v2/rematricula.html';
 const RE = { rows: null, loading: false, error: '', loadedAt: 0, q: '', status: 'pendentes', team: '', missing: '', limit: 50 };
-const RE_MISSING = { cadastro: 'Dados', endereco: 'Endereço', saude: 'Anamnese', equipe: 'Turma 2027', termos: 'Contrato', pagamento: 'Comprovante Pix' };
+const RE_MISSING = { cadastro: 'Dados', endereco: 'Endereço', saude: 'Anamnese', equipe: 'Turma 2027', termos: 'Contrato', pagamento: 'Taxa (Pix)' };
 const RE_STATUS = {
   pendente: ['Não iniciada', 'st-pendente'],
   em_andamento: ['Em andamento', 'st-warn'],
   concluida: ['Concluída', 'st-ok'],
   declinada: ['Não vai continuar', 'st-bad'],
 };
-// Concluída = formulário enviado; só vira "confirmada" depois que a administração valida o comprovante Pix
+// Concluída = formulário enviado. "Confirmada" = taxa paga por Pix no Asaas E pendências de 2026 liberadas pela administração ou pelo financeiro.
 const RE_FEE = {
   pendente: ['Sem comprovante', 'st-pendente'],
   enviado: ['Aguardando validação do Pix', 'st-warn'],
@@ -24,11 +24,13 @@ const reMiss = m => RE_MISSING[m] || m;
 const reRole = () => S.previewRole ? null : APOLLO_AUTH.access?.role;
 const reCanFee = () => ['admin', 'finance'].includes(reRole());
 const reCanContract = () => ['admin', 'finance', 'coordination', 'attendance'].includes(reRole());
-const reState = r => r.status === 'concluida' ? (RE_FEE[r.fee_status] || RE_FEE.enviado) : (RE_STATUS[r.status] || RE_STATUS.pendente);
+const reState = r => r.status === 'concluida'
+  ? (r.confirmed_at ? ['Confirmada', 'st-ok'] : r.fee_status === 'aprovado' ? ['Taxa paga · pendência de 2026', 'st-warn'] : r.fee_status === 'pendente' ? ['Falta pagar a taxa', 'st-pendente'] : (RE_FEE[r.fee_status] || RE_FEE.enviado))
+  : (RE_STATUS[r.status] || RE_STATUS.pendente);
 const reStatusIs = (r, s) => s === 'todos' || (s === 'pendentes' ? reIsPending(r)
-  : s === 'validar' ? r.status === 'concluida' && r.fee_status === 'enviado'
-  : s === 'confirmada' ? r.status === 'concluida' && r.fee_status === 'aprovado'
-  : s === 'pix_recusado' ? r.status === 'concluida' && r.fee_status === 'recusado'
+  : s === 'validar' ? r.status === 'concluida' && r.fee_status === 'aprovado' && !r.confirmed_at
+  : s === 'confirmada' ? r.status === 'concluida' && !!r.confirmed_at
+  : s === 'pix_recusado' ? r.status === 'concluida' && r.fee_status === 'pendente'
   : r.status === s);
 const RE_FIELD_LABEL = { full_name: 'nome', cpf: 'CPF', rg: 'RG', birth_date: 'nascimento', email: 'e-mail', phone: 'WhatsApp', emergency_contact: 'emergência', parent_name: 'nome do responsável', parent_cpf: 'CPF do responsável', parent_rg: 'RG do responsável', parent_phone: 'WhatsApp do responsável', parent_email: 'e-mail do responsável' };
 
@@ -39,6 +41,14 @@ async function reenrollLoad(force = false) {
     const { data, error } = await financeDbClient().rpc('reenroll_panel', { p_season: 2027 });
     if (error) throw error;
     RE.rows = data || []; RE.loadedAt = Date.now();
+    // Taxa paga no Asaas e pendências de 2026 (migração 069): só administração e financeiro
+    if (reCanFee()) {
+      const conf = await financeDbClient().rpc('reenroll_confirmation_panel', { p_season: 2027 });
+      if (!conf.error) {
+        const byId = new Map((conf.data || []).map(c => [c.athlete_id, c]));
+        RE.rows.forEach(r => { const c = byId.get(r.id); if (c) Object.assign(r, { confirmed_at: c.confirmed_at, debt_status: c.debt_status, debt_note: c.debt_note, debt_by: c.debt_reviewed_by, debt_at: c.debt_reviewed_at, fee_paid_at: c.fee_paid_at, asaas_payment_id: c.asaas_payment_id }); });
+      }
+    }
   } catch (e) {
     RE.error = /reenroll_panel|function/i.test(e.message || '') ? 'A rematrícula ainda não foi ativada no banco de dados.' : (e.message || 'Não foi possível carregar as rematrículas.');
   } finally {
@@ -83,7 +93,7 @@ function renderReenroll() {
 
   return `${head}
   <div class="grid g4 mb">
-    ${kpi('Concluídas', done, 'check', 'concluida', `${confirmed} ${confirmed === 1 ? 'confirmada' : 'confirmadas'} · ${toValidate} ${toValidate === 1 ? 'aguarda' : 'aguardam'} validação do Pix`)}
+    ${kpi('Concluídas', done, 'check', 'concluida', `${confirmed} ${confirmed === 1 ? 'confirmada' : 'confirmadas'} · ${toValidate} ${toValidate === 1 ? 'aguarda' : 'aguardam'} conferência das pendências de 2026`)}
     ${kpi('Em andamento', going, 'clock', 'em_andamento', 'começaram e ainda falta algo')}
     ${kpi('Não iniciadas', notStarted, 'users', 'pendente', 'ainda não abriram o formulário')}
     ${kpi('Não vão continuar', declined, 'x', 'declinada', delReq ? `${delReq} ${delReq === 1 ? 'pediu' : 'pediram'} exclusão dos dados` : 'decisão registrada')}
@@ -98,11 +108,11 @@ function renderReenroll() {
       <span class="re-bar sm"><i class="re-ok" style="width:${t.done / t.total * 100}%"></i><i class="re-no" style="width:${t.declined / t.total * 100}%"></i></span></button>`).join('')}</div></details>` : ''}
     ${missCounts.some(([, n]) => n) ? `<div class="re-missing"><span class="muted small">Começaram e ainda falta:</span>${missCounts.filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="re-chip ${RE.missing === k ? 'on' : ''}" data-act="re-missing" data-v="${k}" aria-pressed="${RE.missing === k}">${RE_MISSING[k]} <b>${n}</b></button>`).join('')}</div>` : ''}
   </section>
-  ${toValidate && reCanFee() && RE.status !== 'validar' ? `<div class="banner mb">${icon('alert')}<span><b>${toValidate} ${toValidate === 1 ? 'comprovante Pix aguarda' : 'comprovantes Pix aguardam'} validação.</b> A rematrícula só fica confirmada depois que o pagamento for conferido.</span><button class="btn sm" data-act="re-kpi" data-v="validar">Validar agora</button></div>` : ''}
+  ${toValidate && reCanFee() && RE.status !== 'validar' ? `<div class="banner mb">${icon('alert')}<span><b>${toValidate} ${toValidate === 1 ? 'rematrícula com taxa paga aguarda' : 'rematrículas com taxa paga aguardam'} a conferência das pendências de 2026.</b> Só é confirmada quem não tem débito em aberto.</span><button class="btn sm" data-act="re-kpi" data-v="validar">Conferir agora</button></div>` : ''}
   <section class="panel">
     <div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="reQ" type="search" placeholder="Buscar atleta, responsável ou WhatsApp..." value="${esc(RE.q)}" aria-label="Buscar atleta"></div>
-      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'], ['concluida', 'Concluídas (todas)'], ['validar', 'Aguardando validação do Pix'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Comprovante recusado'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'], ['concluida', 'Concluídas (todas)'], ['validar', 'Taxa paga · conferir pendência de 2026'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Falta pagar a taxa'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="select" id="reTeam" aria-label="Filtrar equipe"><option value="">Todas as equipes</option>${teams.map(t => `<option value="${t.id}" ${RE.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <button class="btn sm" data-act="re-reload" title="Atualizar" aria-label="Atualizar lista">${icon('refresh')}</button>
     </div>
@@ -179,30 +189,28 @@ async function reOpenContract(r) {
   }
 }
 
-async function reFeeSet(r, action) {
-  if (!reCanFee()) return toast('Somente a administração e o financeiro validam o comprovante.', true);
+async function reDebtSet(r, action) {
+  if (!reCanFee()) return toast('Somente a administração e o financeiro controlam as pendências de 2026.', true);
   let note = null;
-  if (action === 'reject') {
+  if (action === 'block') {
     const d = $('#dlg2');
     note = await new Promise(res => {
-      d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Recusar comprovante Pix</h2></div></div><div class="d-body">
-        <p class="muted small" style="margin-top:0">O motivo aparece para a família, que poderá enviar um novo comprovante pelo formulário.</p>
-        <div class="field"><label for="reFeeNote">Motivo</label><select class="select" id="reFeeReason">${['Valor diferente de R$ 40,00', 'Comprovante ilegível ou incompleto', 'Pagamento não localizado na conta', 'Comprovante de outro atleta ou duplicado', 'Outro motivo'].map(o => `<option>${o}</option>`).join('')}</select>
-        <textarea class="input" id="reFeeNote" rows="3" style="margin-top:8px" placeholder="Detalhe (opcional)" maxlength="200"></textarea></div><div class="err" id="reFeeErr" role="alert"></div></div>
-        <div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn danger" data-r="yes">Recusar comprovante</button></div>`;
-      d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const extra = $('#reFeeNote').value.trim(); const v = b.dataset.r === 'yes' ? [$('#reFeeReason').value, extra].filter(Boolean).join(': ') : null; d.close(); res(v); };
+      d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Registrar pendência de 2026</h2></div></div><div class="d-body">
+        <p class="muted small" style="margin-top:0">A rematrícula só é confirmada depois da quitação. O texto aparece para a família na tela final do formulário.</p>
+        <div class="field"><label for="reDebtNote">O que está em aberto</label><textarea class="input" id="reDebtNote" rows="3" placeholder="Ex.: mensalidades de outubro e novembro" maxlength="300"></textarea></div><div class="err" id="reDebtErr" role="alert"></div></div>
+        <div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn danger" data-r="yes">Registrar pendência</button></div>`;
+      d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const v = b.dataset.r === 'yes' ? $('#reDebtNote').value.trim() : null; if (b.dataset.r === 'yes' && !v) { $('#reDebtErr').textContent = 'Descreva a pendência.'; return; } d.close(); res(v); };
       d.oncancel = () => res(null);
       d.showModal();
     });
     if (!note) return;
-  } else if (action === 'approve' && !(await confirmBox({ title: 'Validar comprovante?', text: `Confirme que o Pix de <b>R$ 40,00</b> da rematrícula de <b>${esc(displayName(r.name))}</b> entrou na conta. A rematrícula passa a constar como <b>confirmada</b>.`, ok: 'Validar e confirmar' }))) return;
-  else if (action === 'reset' && !(await confirmBox({ title: 'Desfazer a validação?', text: 'O comprovante volta para “aguardando validação”.', ok: 'Desfazer' }))) return;
+  } else if (action === 'clear' && !(await confirmBox({ title: 'Liberar a pendência de 2026?', text: `Confirme que <b>${esc(displayName(r.name))}</b> não tem nenhum débito de 2026 em aberto. ${r.fee_status === 'aprovado' ? 'A rematrícula passa a constar como <b>confirmada</b>.' : 'A rematrícula será confirmada quando a taxa for paga.'}`, ok: 'Sem pendências' }))) return;
   try {
     await liveRequireSession();
-    const { error } = await financeDbClient().rpc('reenroll_staff_fee', { p_athlete: r.id, p_action: action, p_note: note });
+    const { error } = await financeDbClient().rpc('reenroll_staff_debt', { p_athlete: r.id, p_action: action, p_note: note });
     if (error) throw error;
     closeDialog();
-    toast(action === 'approve' ? 'Comprovante validado. Rematrícula confirmada.' : action === 'reject' ? 'Comprovante recusado. A família verá o motivo no formulário.' : 'Validação desfeita.');
+    toast(action === 'clear' ? 'Pendência liberada.' : 'Pendência registrada. A confirmação fica retida até a quitação.');
     await reenrollLoad(true);
   } catch (e) { toast(e.message || 'Não foi possível salvar.', true); }
 }
@@ -212,13 +220,15 @@ function reDetail(r) {
   const steps = Object.keys(RE_MISSING);
   const stepAt = k => r.steps?.[k];
   const edit = canEdit('rematricula');
-  const fee = RE_FEE[r.fee_status] || RE_FEE.pendente;
-  const feeBox = r.fee_at || r.fee_status !== 'pendente' ? `<div class="banner ${r.fee_status === 'recusado' ? '' : 'note'}" style="margin:0 0 12px">${icon(r.fee_status === 'aprovado' ? 'check' : 'file')}<div>
-      <b>Taxa de rematrícula (Pix R$ 40,00):</b> <span class="tag ${fee[1]}">${fee[0]}</span>
-      ${r.fee_at ? `<br><span class="hint">Comprovante enviado em ${fmtTs(r.fee_at)}${r.fee_name ? ` · ${esc(r.fee_name)}` : ''}</span>` : ''}
-      ${r.fee_reviewed_at ? `<br><span class="hint">${r.fee_status === 'aprovado' ? 'Validado' : 'Analisado'} em ${fmtTs(r.fee_reviewed_at)} por ${esc(r.fee_reviewed_by || '—')}</span>` : ''}
-      ${r.fee_status === 'recusado' && r.fee_note ? `<br><b>Motivo:</b> ${esc(r.fee_note)}` : ''}
-      ${!r.fee_path && r.fee_at ? '<br><span class="hint">O arquivo só é visível para a administração e o financeiro.</span>' : ''}</div></div>` : '';
+  const paid = r.fee_status === 'aprovado', legacy = r.fee_path && !String(r.fee_path).startsWith('asaas:');
+  const feeBox = `<div class="banner ${paid && r.confirmed_at ? 'note' : ''}" style="margin:0 0 12px">${icon(r.confirmed_at ? 'check' : 'clock')}<div>
+      <b>Taxa de rematrícula (Pix R$ 40,00):</b> <span class="tag ${paid ? 'st-ok' : 'st-pendente'}">${paid ? 'Paga' : 'Falta pagar'}</span>
+      ${paid && r.fee_paid_at ? `<br><span class="hint">Pix do Asaas confirmado em ${fmtTs(r.fee_paid_at)}${r.asaas_payment_id ? ` · ${esc(r.asaas_payment_id)}` : ''}</span>` : ''}
+      ${paid && legacy ? `<br><span class="hint">Comprovante enviado antes da mudança para o Asaas${r.fee_reviewed_by ? `; validado por ${esc(r.fee_reviewed_by)}` : ''}.</span>` : ''}
+      <br><b>Pendências de 2026:</b> <span class="tag ${r.debt_status === 'liberado' ? 'st-ok' : 'st-warn'}">${r.debt_status === 'liberado' ? 'Liberada' : 'A conferir'}</span>
+      ${r.debt_at ? `<br><span class="hint">${r.debt_status === 'liberado' ? 'Liberada' : 'Registrada'} em ${fmtTs(r.debt_at)} por ${esc(r.debt_by || '—')}</span>` : ''}
+      ${r.debt_note ? `<br><b>${r.debt_status === 'liberado' ? 'Observação' : 'Em aberto'}:</b> ${esc(r.debt_note)}` : ''}
+      <br><b>Situação:</b> ${r.confirmed_at ? `confirmada em ${fmtTs(r.confirmed_at)}` : 'ainda não confirmada (precisa de taxa paga e pendências liberadas)'}</div></div>`;
   openDialog(dHead('Rematrícula 2027', esc(name), `${esc(reTeamName(r.team_id))}${r.minor ? ` · responsável: ${esc(displayName(r.contact_name))}` : ''}`) + `<div class="d-body">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px"><span class="tag ${cls}">${label}</span>${r.updated_at ? `<span class="hint">atualizada em ${fmtTs(r.updated_at)}</span>` : ''}</div>
     ${r.status === 'declinada' ? `<div class="banner">${icon('info')}<div><b>Motivo:</b> ${esc(r.decline_reason || '—')}${r.decline_note ? `<br><b>Mensagem:</b> ${esc(r.decline_note)}` : ''}<br><span class="hint">Registrado em ${fmtTs(r.declined_at)} por ${r.declined_by === 'familia' ? 'atleta ou responsável' : esc(r.declined_by || '—')}.</span>${r.delete_requested ? `<br><b style="color:var(--brand-ink)">Pediu a exclusão dos dados pessoais (LGPD).</b> Avalie o que precisa ser mantido por obrigação legal antes de excluir.` : ''}</div></div>` : ''}
@@ -235,9 +245,9 @@ function reDetail(r) {
     ${edit && (r.status === 'declinada' || r.status === 'concluida') ? `<button class="btn left" data-act="re-reopen" data-id="${r.id}">Reabrir rematrícula</button>` : ''}
     ${r.atestado_path ? `<button class="btn" data-act="re-file" data-id="${r.id}">${icon('file')} Atestado</button>` : ''}
     ${r.contract_version && reCanContract() ? `<button class="btn" data-act="re-contract" data-id="${r.id}">${icon('file')} Contrato</button>` : ''}
-    ${r.fee_path ? `<button class="btn" data-act="re-fee-file" data-id="${r.id}">${icon('file')} Comprovante</button>` : ''}
-    ${r.fee_path && reCanFee() && r.fee_status === 'enviado' ? `<button class="btn" data-act="re-fee-no" data-id="${r.id}">Recusar</button><button class="btn primary" data-act="re-fee-ok" data-id="${r.id}">${icon('check')} Validar Pix</button>` : ''}
-    ${r.fee_path && reCanFee() && (r.fee_status === 'aprovado' || r.fee_status === 'recusado') ? `<button class="btn" data-act="re-fee-reset" data-id="${r.id}">Desfazer análise</button>` : ''}
+    ${legacy ? `<button class="btn" data-act="re-fee-file" data-id="${r.id}">${icon('file')} Comprovante (antigo)</button>` : ''}
+    ${r.status === 'concluida' && reCanFee() && r.debt_status !== 'liberado' ? `<button class="btn primary" data-act="re-debt-clear" data-id="${r.id}">${icon('check')} Sem pendências de 2026</button>` : ''}
+    ${r.status === 'concluida' && reCanFee() ? `<button class="btn" data-act="re-debt-block" data-id="${r.id}">${r.debt_status === 'liberado' ? 'Registrar pendência' : 'Atualizar pendência'}</button>` : ''}
     ${reIsPending(r) && r.contact_phone ? `<button class="btn wa" data-act="re-wa" data-id="${r.id}">${icon('whatsapp')} Lembrete</button>` : ''}
     <button class="btn" data-act="close-dialog">Fechar</button>
   </div>`);
@@ -301,9 +311,8 @@ document.addEventListener('click', e => {
     case 're-wa': e.preventDefault(); return r && reWhatsApp(r);
     case 're-file': return r && reOpenFile(r.atestado_path, 'o atestado');
     case 're-fee-file': return r && reOpenFile(r.fee_path, 'o comprovante');
-    case 're-fee-ok': return r && reFeeSet(r, 'approve');
-    case 're-fee-no': return r && reFeeSet(r, 'reject');
-    case 're-fee-reset': return r && reFeeSet(r, 'reset');
+    case 're-debt-clear': return r && reDebtSet(r, 'clear');
+    case 're-debt-block': return r && reDebtSet(r, 'block');
     case 're-contract': return r && reOpenContract(r);
     case 're-decline': return r && reStaffSet(r, 'decline');
     case 're-reopen': return r && reStaffSet(r, 'reopen');

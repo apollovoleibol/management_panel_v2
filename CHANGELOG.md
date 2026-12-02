@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.25.0 · Rematrícula: taxa por Pix do Asaas e controle de pendências de 2026 — 2026-12-02
+
+- Formulário de rematrícula: a taxa de R$ 40,00 deixa de ser Pix para a chave com envio de comprovante e passa a ser uma **cobrança Pix do Asaas** gerada na hora (QR Code e copia e cola). A tela confere o pagamento sozinha a cada poucos segundos; sem pagar, não avança. Função nova `reenroll-pay`; migração 069 (não aplicada).
+- **Só confirma quem não tem débito de 2026**: a rematrícula fica *confirmada* com a taxa paga **e** a pendência de 2026 liberada. Administração e financeiro controlam isso no Huddle (Rematrícula > atleta: "Sem pendências de 2026" ou "Registrar pendência", com o motivo que a família lê na tela final). Filtros novos: "Taxa paga · conferir pendência de 2026", "Falta pagar a taxa".
+- A virada de ciclo (`season_rollover`) passa a mover só atletas com rematrícula confirmada.
+- O envio de comprovante foi desligado no banco. Comprovantes antigos continuam consultáveis (nenhum existe hoje).
+- Operação: `VERIFY_069.sql`, `ROLLBACK_069.sql`. Testes: `reenroll-pay.test.mjs`, `rematricula-asaas-db.test.mjs`. Hoje o Asaas está em **sandbox** (`ASAAS_BASE_URL`): trocar a chave e a URL para produção antes de cobrar famílias de verdade.
+
 ## v2.24.0 (complemento) · Composição de planos por equipe — 2026-12-02
 
 - Editor da equipe, aba **Composição de planos** (antes "Pacotes"): o administrador define quantas vezes por semana o atleta da equipe pode treinar (1x a 7x) e a mensalidade-base de cada opção, para qualquer equipe (ex.: Armstrong 1x, 2x e 3x, cada uma com seu preço). Grava em `teams.available_payment_plans` no formato de sempre; plano que não mudou mantém o rótulo; plano com atleta ativo fica travado (reajuste na página Planos). Mesma tela no Manager App (v0.28.0, Gestão > Equipe > Editar equipe).

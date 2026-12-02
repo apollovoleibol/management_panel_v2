@@ -84,3 +84,12 @@ Ordem, sempre com a sua autorização e uma etapa por vez:
 5. Colar `chatbot_v2/apps-script/Code.gs` no Apps Script e criar nova implantação (lê a grade por ciclo; sem a migração, usa `teams.training_schedule`).
 6. Publicar o Huddle (`HEAD:main`). Equipes novas nascem fora do agendamento; liberar quando o ciclo começar.
 7. **Em 01/01/2027, e antes de 18/01/2027:** `select public.season_rollover(2027);` (ensaio) e, conferido, `select public.season_rollover(2027, true);`. Antes de 01/01 o gatilho recusa editar `teams.training_schedule` fora da linha do ciclo, com mensagem clara; use o editor da equipe no Huddle.
+
+## Rematrícula: taxa por Pix do Asaas e pendências de 2026 (migração 069 e função `reenroll-pay`) — NÃO publicadas
+
+Ordem, sempre com a sua autorização e uma etapa por vez (a função e o formulário dependem da migração):
+1. Aplicar `supabase/migrations/069_rematricula_taxa_asaas.sql` no SQL Editor e rodar `supabase/VERIFY_069.sql` (tudo `true`). Desfazer: `ROLLBACK_069.sql`. Hoje há 1 rematrícula em andamento (Aldrin, sem comprovante): nada dela se perde.
+2. Criar a função `reenroll-pay` (Edge Functions > Deploy a new function), com `verify_jwt` ligado (padrão) e os arquivos `index.ts`, `../_shared/billing-guard.mjs`, `../_shared/billing-runtime.ts` e `../_shared/reenroll-pay.mjs`. Usa os mesmos segredos da `enroll` (`ASAAS_API_KEY`, `ASAAS_BASE_URL`, origem permitida).
+3. Publicar o Huddle (`HEAD:main`): formulário e painel novos.
+4. **Antes de abrir para as famílias: Asaas em produção.** Hoje `ASAAS_BASE_URL` aponta para o sandbox, onde ninguém consegue pagar de verdade. Trocar `ASAAS_API_KEY` e `ASAAS_BASE_URL` nos segredos das funções (isso vale também para `enroll`) e fazer um Pix real de R$ 40,00 acompanhado.
+5. Teste no sandbox (antes da troca): fazer a rematrícula de um atleta de teste até a etapa do Pix e pagar pela tela de simulação do Asaas; a tela deve confirmar sozinha. No painel, "Sem pendências de 2026" muda a situação para *Confirmada*.
