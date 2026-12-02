@@ -23,3 +23,9 @@ test('migração 061 concede por coluna e deixa de fora as duas financeiras', ()
   assert.match(sql, /column_name not in \('payment_plan', 'payment_bank'\)/);
   assert.match(sql, /grant select \(%1\$s\), insert \(%1\$s\), update \(%1\$s\) on public\.athletes to authenticated/);
 });
+
+test('nenhum script chama .catch direto em rpc/from do supabase-js (o retorno não tem catch e travava o login)', () => {
+  for (const f of fs.readdirSync('js').filter(n => n.endsWith('.js'))) {
+    assert.doesNotMatch(read('js/' + f), /\.rpc\([^)]*\)\s*\.catch\(/, f);
+  }
+});
