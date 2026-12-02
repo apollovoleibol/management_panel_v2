@@ -156,5 +156,23 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
 .ov-upcoming{margin-bottom:8px}
 .ov-upcoming .panel-head{padding:14px 16px 8px;border-bottom:0}
 .ov-up-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:0 12px 14px}
-.ov-ev.is-comp{border-left-color:var(--warn)}
+
 @media (max-width:900px){.ov-home{grid-template-columns:1fr}.ov-tasks,.ov-side>.ov-today{height:auto}}
+
+/* Em breve: cartão com folha de calendário */
+.ov-up{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.ov-up:hover{background:var(--surface-2);border-color:color-mix(in srgb,var(--ink) 18%,var(--line))}
+.ov-up:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ov-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:56px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);overflow:hidden;line-height:1}
+.ov-date small{align-self:stretch;text-align:center;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 0 3px;background:var(--surface-3);color:var(--muted)}
+.ov-date b{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px;color:var(--ink)}
+.ov-date em{font-style:normal;font-size:10.5px;color:var(--muted);margin:2px 0 4px}
+.ov-date.is-today{border-color:var(--brand)}.ov-date.is-today small{background:var(--brand);color:#fff}
+.ov-date.is-soon small{background:var(--brand-soft);color:var(--brand-ink)}
+.ov-up.is-comp .ov-date small{background:var(--warn-soft);color:var(--warn)}
+.ov-up-body{min-width:0;display:flex;flex-direction:column;gap:4px}
+.ov-up-body b{font-size:13.5px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-up-body small{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-time{display:inline-flex;align-items:center;gap:4px;font-weight:650;color:var(--ink-2);margin-right:8px;padding:1px 7px 1px 5px;border-radius:999px;background:var(--surface-3);font-variant-numeric:tabular-nums}
+.ov-time .i{width:12px;height:12px}
+.ov-kind{font-weight:600}

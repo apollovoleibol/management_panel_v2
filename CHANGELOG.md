@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.23.3 · Datas em forma de calendário — 2026-12-02
+
+- "Em breve": a data de cada teste e competição aparece como uma folha de calendário (dia da semana, número do dia e mês), com Hoje e Amanhã em destaque; o horário vira uma etiqueta com relógio ao lado do tipo e da equipe.
+
 ## v2.23.2 · Visão geral no celular — 2026-12-02
 
 - No celular os três números da Visão geral continuam lado a lado, em cartões compactos, em vez de empilhados.

@@ -76,10 +76,14 @@ function ovUpcomingHTML() {
   const tests = canView('bookings') ? BOOKINGS.filter(b => mine.includes(b.teamId) && !b.archived && b.status !== 'Cancelado' && parseLocal(b.date) >= NOW && parseLocal(b.date) <= addDays(NOW, 7)).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const comps = COMPETITIONS.filter(k => mine.includes(k.teamId) && k.date >= key && k.date <= ymd(addDays(TODAY, 30)) && k.status !== 'completed').sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`)).slice(0, 3);
   if (!tests.length && !comps.length) return '';
-  const when = s => { const d = parseLocal(s), dd = Math.round((startOfDay(d) - TODAY) / 864e5); return `${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : DOW[d.getDay()].toLowerCase() + ' ' + fmtShort(d)} ${s.slice(11, 16)}`; };
+  // Bloco de data em forma de folha de calendário: dia da semana, número do dia e mês; hoje e amanhã em destaque
+  const MON3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const dateTile = d => { const dd = Math.round((startOfDay(d) - TODAY) / 864e5), rel = dd === 0 ? 'Hoje' : dd === 1 ? 'Amanhã' : DOW[d.getDay()];
+    return `<span class="ov-date ${dd === 0 ? 'is-today' : dd === 1 ? 'is-soon' : ''}" aria-label="${fmtDate(d)}"><small>${esc(rel)}</small><b>${d.getDate()}</b><em>${MON3[d.getMonth()]}</em></span>`; };
+  const card = ({ cls, act, id, d, time, title, kind, team, tag = '' }) => `<button class="ov-up ${cls}" data-act="${act}" data-id="${id}">${dateTile(d)}<span class="ov-up-body"><b>${title}</b><small>${time ? `<span class="ov-time">${icon('clock')}${time}</span>` : ''}<span class="ov-kind">${kind}</span>${team ? ' · ' + team : ''}</small></span>${tag}</button>`;
   const items = [
-    ...tests.slice(0, 6).map(b => `<button class="ov-ev ov-up" data-act="booking-open" data-id="${b.id}"><b>${when(b.date)}</b><span>${esc(bookingName(b))}<small>Teste · ${esc(teamOf(b.teamId)?.name || '')}</small></span>${b.status === 'Pendente' ? stTag(b.status) : ''}</button>`),
-    ...comps.map(k => { const d = parseYmd(k.date); return `<button class="ov-ev ov-up is-comp" data-act="comp-open" data-id="${esc(k.id)}"><b>${DOW[d.getDay()].toLowerCase()} ${fmtShort(d)}${k.time ? ' ' + k.time : ''}</b><span>${esc(k.name)}${k.opponent ? ` x ${esc(k.opponent)}` : ''}<small>Competição · ${esc(teamOf(k.teamId)?.name || '')}</small></span></button>`; })
+    ...tests.slice(0, 6).map(b => card({ cls: '', act: 'booking-open', id: b.id, d: parseLocal(b.date), time: b.date.slice(11, 16), title: esc(bookingName(b)), kind: 'Teste', team: esc(teamOf(b.teamId)?.name || ''), tag: b.status === 'Pendente' ? stTag(b.status) : '' })),
+    ...comps.map(k => card({ cls: 'is-comp', act: 'comp-open', id: esc(k.id), d: parseYmd(k.date), time: k.time || '', title: esc(k.name) + (k.opponent ? ` x ${esc(k.opponent)}` : ''), kind: 'Competição', team: esc(teamOf(k.teamId)?.name || '') }))
   ];
   const sub = [tests.length ? payPlural(tests.length, 'teste', 'testes') + ' em 7 dias' : '', comps.length ? payPlural(comps.length, 'competição', 'competições') + ' em 30 dias' : ''].filter(Boolean).join(' · ');
   return `<section class="panel ov-upcoming"><div class="panel-head"><div><h2>Em breve</h2><div class="sub">${sub}</div></div>${canView('bookings') ? `<button class="btn sm ghost" data-page="bookings">Agendamentos ${icon('arrow')}</button>` : ''}</div>
