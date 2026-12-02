@@ -628,12 +628,15 @@ async function saveAthlete(id) {
     address: data.address || null,
     is_active: data.active };
   if (lenient && !data.cpf) delete payload.cpf; // CPF em branco no cadastro antigo: não grava vazio
-  if (seesFinance()) {
-    payload.payment_bank = data.bank || null;
-    if (plan) payload.payment_plan = planLabel(plan);
-  }
   try {
-    await liveWrite('athletes', payload, id);
+    const saved = await liveWrite('athletes', payload, id);
+    if (seesFinance()) {
+      // Migração 061: plano e banco ficam só na tabela privada (athletes não aceita mais essas colunas)
+      const settings = { athlete_id: saved.id || id, payment_bank: data.bank || null, updated_at: new Date().toISOString() };
+      if (plan) settings.payment_plan = planLabel(plan);
+      const { error: payError } = await financeDbClient().from('v2_athlete_payment_settings').upsert(settings, { onConflict: 'athlete_id' });
+      if (payError) throw new Error(`Cadastro salvo, mas plano e banco não: ${payError.message}`);
+    }
     $('#dlg').dataset.dirty = '0'; closeDialog(); await liveReload();
     toast(id ? 'Cadastro atualizado.' : 'Atleta cadastrado.'); return true;
   } catch (error) { return err(`Não foi possível salvar: ${error.message}`); }

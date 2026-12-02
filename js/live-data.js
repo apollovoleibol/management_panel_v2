@@ -108,15 +108,19 @@ async function liveLoadPanel(forceHeavy = true) {
     const role = access.role;
     const isAdmin = role === 'admin';
     const finance = role === 'admin' || role === 'finance';
-    const athleteColumns = finance ? '*' : role === 'coach'
+    // Migração 061: payment_plan e payment_bank não são mais legíveis em athletes; vêm de v2_athlete_payment_settings.
+    // Coluna nova de athletes precisa entrar nesta lista e ser concedida ao papel authenticated na migração.
+    const athleteColumns = finance ? 'id,team_id,full_name,birth_date,position,jersey_number,photo_url,phone,parent_phone,parent_email,health_notes,is_active,joined_at,left_at,created_at,updated_at,cpf,rg,email,address,emergency_contact,parent_name,parent_cpf,parent_rg,height,weight,terms_accepted,raw_form_data,anamnesis_restrictions,anamnesis_pain,anamnesis_fainting,anamnesis_posture,anamnesis_lesion,anamnesis_surgery,anamnesis_deficiency,anamnesis_other_activities,anamnesis_eating_habits,anamnesis_meals_per_day,anamnesis_personal_history,anamnesis_continuous_illness,anamnesis_diagnostics,anamnesis_family_history,anamnesis_medications,anamnesis_observations,training_days' : role === 'coach'
       ? 'id,team_id,full_name,birth_date,phone,parent_phone,parent_email,is_active,joined_at,left_at,created_at,position,jersey_number'
       : 'id,team_id,full_name,birth_date,email,cpf,rg,phone,parent_name,parent_phone,parent_email,address,is_active,joined_at,left_at,created_at,position,jersey_number';
     const teamColumns = finance ? '*' : 'id,name,category,gender,training_days,training_time,gym_location,is_active,training_schedule,location_id,description,age_min,age_max,available_for_booking';
-    const [locations, teams, links, athletes, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
+    const [locations, teams, links, athletes, athletePayments, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
       liveAll('training_locations', 'id,name,venue,address,phone,notes,is_active'),
       liveAll('teams', teamColumns),
       liveAll('team_coaches', 'team_id,coach_id,is_head', 'team_id,coach_id'),
       liveAll('athletes', athleteColumns),
+      // Plano e banco do atleta: tabela privada (RLS por permissão de Pacotes). Sem permissão, segue vazio.
+      finance ? liveAll('v2_athlete_payment_settings', 'athlete_id,payment_plan,payment_bank', 'athlete_id').catch(() => []) : Promise.resolve([]),
       liveAll('tryouts', 'id,name,minor_name,whatsapp_phone,scheduled_at,target_team,team_id,status,reschedule_count,archived_at,created_at,approved_at,athlete_id,booking_consent'),
       isAdmin ? liveAll('profiles', 'id,full_name,email,phone,role,is_active') : liveAll('profiles', 'id,full_name,email,phone,role,is_active'),
       liveAll('team_unavailable_dates', 'team_id,date', 'team_id,date'),
@@ -196,6 +200,8 @@ async function liveLoadPanel(forceHeavy = true) {
       planMap.set(key, livePlan(raw, t.location_id, t.id, planNumber++));
     }));
     PLANS = [...planMap.values()];
+    const paymentOf = new Map(athletePayments.map(p => [p.athlete_id, p]));
+    athletes.forEach(a => { const p = paymentOf.get(a.id); a.payment_plan = p?.payment_plan || null; a.payment_bank = p?.payment_bank || null; });
     ATHLETES = athletes.map(a => ({
       id: a.id, teamId: a.team_id, name: cleanName(a.full_name), birth: a.birth_date || '',
       email: a.email || '', cpf: a.cpf || '', rg: a.rg || '', phone: a.phone || '',

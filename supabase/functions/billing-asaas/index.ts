@@ -220,7 +220,9 @@ Deno.serve(async request => {
         || !['PIX', 'CREDIT_CARD'].includes(method) || !description) return json(400, { error: 'Dados da mensalidade incompletos ou inválidos.' });
       const { data: athlete } = await admin.from('athletes').select('id,full_name,payment_plan,cpf,parent_cpf').eq('id', input.athleteId).maybeSingle().throwOnError();
       if (!athlete) return json(404, { error: 'Atleta não encontrado.' });
-      const raw=String(athlete.payment_plan||'');
+      // Plano do atleta: tabela privada (migração 061); o valor legado em athletes fica parado e só serve de reserva.
+      const { data: planRow } = await admin.from('v2_athlete_payment_settings').select('payment_plan').eq('athlete_id', input.athleteId).maybeSingle().throwOnError();
+      const raw=String(planRow?.payment_plan||athlete.payment_plan||'');
       const amount=(raw.match(/R\$\s*([\d.]+,\d{2})/)||[])[1];
       const packageBase=amount?Math.round(Number(amount.replace(/\./g,'').replace(',','.'))*100):0;
       const override=String(input.baseOverrideReason||'').trim().slice(0,300);
