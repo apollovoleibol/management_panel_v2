@@ -62,18 +62,28 @@ function shortHint(t) {
   return esc(m ? m[0].replace(/^o/, 'O') : String(t.hint || '').split(' · ')[0]);
 }
 
-// Coluna do lado: treinos de hoje, próximos testes e competições
+// Coluna do lado: só os treinos de hoje (mesma altura do bloco de tarefas)
 function ovTodayHTML() {
-  const mine = myTeamIds(), evs = calWeekEvents(TODAY), key = ymd(TODAY);
-  const tests = canView('bookings') ? BOOKINGS.filter(b => mine.includes(b.teamId) && !b.archived && b.status !== 'Cancelado' && parseLocal(b.date) >= NOW && parseLocal(b.date) <= addDays(NOW, 7)).sort((a, b) => a.date.localeCompare(b.date)) : [];
-  const comps = COMPETITIONS.filter(k => mine.includes(k.teamId) && k.date >= key && k.date <= ymd(addDays(TODAY, 30)) && k.status !== 'completed').sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`)).slice(0, 3);
-  const when = s => { const d = parseLocal(s), dd = Math.round((startOfDay(d) - TODAY) / 864e5); return `${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : DOW[d.getDay()].toLowerCase() + ' ' + fmtShort(d)} ${s.slice(11, 16)}`; };
+  const evs = calWeekEvents(TODAY), key = ymd(TODAY);
   const training = e => { const c = e.sub ? { name: trainingPersonName(e.sub) } : coachOf(e.t.coach); return `<button class="ov-ev ${e.cancelled ? 'off' : ''} ${NCLASS(e.t.n)}" data-act="cal-event" data-team="${e.t.id}" data-date="${key}"><b>${e.s.start}</b><span>${esc(e.t.name)}<small>${c ? esc(c.name.split(' ')[0]) + (e.sub ? ' (substituto)' : '') : 'sem técnico'}${e.cancelled ? ' · cancelado' : e.ex ? ' · ' + esc(e.ex) : ''}</small></span>${e.tests.length ? `<span class="tag st-info nodot">${e.tests.length} teste${e.tests.length > 1 ? 's' : ''}</span>` : ''}</button>`; };
   return `<section class="panel ov-today"><div class="panel-head"><div><h2>Hoje</h2><div class="sub">${fmtShort(TODAY)} · ${payPlural(evs.filter(e => !e.cancelled).length, 'treino', 'treinos')}</div></div><button class="btn sm ghost" data-act="ov-tab" data-v="agenda" data-scroll>Semana ${icon('arrow')}</button></div>
-      <div class="ov-ev-list">${evs.map(training).join('') || '<p class="muted small" style="margin:0">Sem treinos hoje.</p>'}</div></section>
-    ${canView('bookings') ? `<section class="panel ov-today"><details class="ov-fold"${tests.length ? ' open' : ''}><summary><span>Próximos testes</span><em>${tests.length ? tests.length + ' nos próximos 7 dias' : 'nenhum nos próximos 7 dias'}</em></summary>
-      ${tests.length ? `<div class="ov-ev-list">${tests.slice(0, 5).map(b => `<button class="ov-ev" data-act="booking-open" data-id="${b.id}"><b>${when(b.date)}</b><span>${esc(bookingName(b))}<small>${esc(teamOf(b.teamId)?.name || '')}</small></span>${b.status === 'Pendente' ? stTag(b.status) : ''}</button>`).join('')}</div>` : ''}<div class="ov-fold-foot"><button class="btn sm ghost" data-page="bookings">Agendamentos ${icon('arrow')}</button></div></details></section>` : ''}
-    ${comps.length ? `<section class="panel ov-today"><details class="ov-fold"><summary><span>Competições</span><em>${comps.length} nos próximos 30 dias</em></summary><div class="ov-ev-list">${comps.map(k => { const d = parseYmd(k.date); return `<button class="ov-ev" data-act="comp-open" data-id="${esc(k.id)}"><b>${DOW[d.getDay()].toLowerCase()} ${fmtShort(d)}</b><span>${esc(k.name)}${k.opponent ? ` x ${esc(k.opponent)}` : ''}<small>${esc(teamOf(k.teamId)?.name || '')}${k.time ? ' · ' + k.time : ''}</small></span></button>`; }).join('')}</div></details></section>` : ''}`;
+      <div class="ov-ev-list">${evs.map(training).join('') || '<p class="muted small" style="margin:0">Sem treinos hoje.</p>'}</div></section>`;
+}
+
+// Faixa de largura total: próximos testes (7 dias) e competições (30 dias), lado a lado em cartões do mesmo tamanho
+function ovUpcomingHTML() {
+  const mine = myTeamIds(), key = ymd(TODAY);
+  const tests = canView('bookings') ? BOOKINGS.filter(b => mine.includes(b.teamId) && !b.archived && b.status !== 'Cancelado' && parseLocal(b.date) >= NOW && parseLocal(b.date) <= addDays(NOW, 7)).sort((a, b) => a.date.localeCompare(b.date)) : [];
+  const comps = COMPETITIONS.filter(k => mine.includes(k.teamId) && k.date >= key && k.date <= ymd(addDays(TODAY, 30)) && k.status !== 'completed').sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`)).slice(0, 3);
+  if (!tests.length && !comps.length) return '';
+  const when = s => { const d = parseLocal(s), dd = Math.round((startOfDay(d) - TODAY) / 864e5); return `${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : DOW[d.getDay()].toLowerCase() + ' ' + fmtShort(d)} ${s.slice(11, 16)}`; };
+  const items = [
+    ...tests.slice(0, 6).map(b => `<button class="ov-ev ov-up" data-act="booking-open" data-id="${b.id}"><b>${when(b.date)}</b><span>${esc(bookingName(b))}<small>Teste · ${esc(teamOf(b.teamId)?.name || '')}</small></span>${b.status === 'Pendente' ? stTag(b.status) : ''}</button>`),
+    ...comps.map(k => { const d = parseYmd(k.date); return `<button class="ov-ev ov-up is-comp" data-act="comp-open" data-id="${esc(k.id)}"><b>${DOW[d.getDay()].toLowerCase()} ${fmtShort(d)}${k.time ? ' ' + k.time : ''}</b><span>${esc(k.name)}${k.opponent ? ` x ${esc(k.opponent)}` : ''}<small>Competição · ${esc(teamOf(k.teamId)?.name || '')}</small></span></button>`; })
+  ];
+  const sub = [tests.length ? payPlural(tests.length, 'teste', 'testes') + ' em 7 dias' : '', comps.length ? payPlural(comps.length, 'competição', 'competições') + ' em 30 dias' : ''].filter(Boolean).join(' · ');
+  return `<section class="panel ov-upcoming"><div class="panel-head"><div><h2>Em breve</h2><div class="sub">${sub}</div></div>${canView('bookings') ? `<button class="btn sm ghost" data-page="bookings">Agendamentos ${icon('arrow')}</button>` : ''}</div>
+    <div class="ov-up-grid">${items.join('')}</div></section>`;
 }
 
 function ovGreeting(tasks) {

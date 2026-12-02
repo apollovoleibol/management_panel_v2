@@ -2,7 +2,7 @@
 kbd{font:600 10.5px/1 inherit;font-family:inherit;padding:3px 5px;border-radius:5px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);white-space:nowrap}
 
 /* Visão geral */
-.ov-home{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:16px;align-items:start;margin-bottom:8px}
+.ov-home{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:16px;align-items:stretch;margin-bottom:16px}
 .ov-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .ov-tasks .panel-head{border-bottom:0;padding-bottom:6px}
 .ov-task-list{display:flex;flex-direction:column;padding:0 12px 12px}
@@ -148,3 +148,13 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
 .ov-fold>summary span{font-weight:650;font-size:14px}.ov-fold>summary em{font-style:normal;font-size:12px;color:var(--muted)}
 .ov-fold-foot{padding:0 12px 12px;display:flex;justify-content:flex-end}
 @media (max-width:700px){.ov-tiles{grid-template-columns:1fr}.ov-hero{grid-template-columns:44px minmax(0,1fr)}.ov-hero .ov-task-go{grid-column:1/-1}.ov-hero .ov-task-n{width:44px;height:44px;font-size:20px}}
+
+/* Faixa 1 com a mesma altura nas duas colunas; faixa 2 (Em breve) em largura total */
+.ov-tasks,.ov-side>.ov-today{display:flex;flex-direction:column;height:100%}
+.ov-tasks .ov-focus{flex:1}
+.ov-tasks .ov-more{margin-top:auto}
+.ov-upcoming{margin-bottom:8px}
+.ov-upcoming .panel-head{padding:14px 16px 8px;border-bottom:0}
+.ov-up-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;padding:0 12px 14px}
+.ov-ev.is-comp{border-left-color:var(--warn)}
+@media (max-width:900px){.ov-home{grid-template-columns:1fr}.ov-tasks,.ov-side>.ov-today{height:auto}}

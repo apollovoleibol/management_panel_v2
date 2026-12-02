@@ -31,5 +31,5 @@ test('arquivos alterados trazem ?v= novo e o resumo da Início espera a primeira
   assert.match(read('preview-mensalidades.html'), /portal-billing\.js\?v=22/);
   assert.match(read('js/portal-billing.js'), /ready: state\.loaded && !state\.loading/);
   assert.match(read('js/pwa.js'), /scope: '\.\/area-do-atleta\.html'/);
-  assert.match(read('js/version.js'), /v2.23.0/); assert.match(read('CHANGELOG.md'), /## v2\.19\.0/); assert.match(read('CHANGELOG.md'), /## v2\.18\.0/);
+  assert.match(read('js/version.js'), /v2.23.1/); assert.match(read('CHANGELOG.md'), /## v2\.19\.0/); assert.match(read('CHANGELOG.md'), /## v2\.18\.0/);
 });

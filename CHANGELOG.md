@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.23.1 · Visão geral alinhada — 2026-12-02
+
+- "O que fazer agora" e "Hoje" ficam lado a lado com a mesma altura; "Próximos testes" e "Competições" passam para uma faixa única de largura total ("Em breve"), sem blocos desalinhados.
+
 ## v2.23.0 · Visão geral em foco — 2026-12-02
 
 - A Visão geral deixa de listar seis pendências iguais: um **destaque** ("Comece por aqui") com a tarefa mais urgente, **três números** das seguintes e o resto recolhido em "Mais N pendências". A descrição longa de cada item passou para a dica ao passar o mouse ou tocar.

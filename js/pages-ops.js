@@ -74,7 +74,7 @@ function renderOverview() {
   return `
   <div class="page-head"><div><div class="eyebrow">${DOW_FULL[TODAY.getDay()]}, ${TODAY.getDate()} de ${monthName} de ${TODAY.getFullYear()}</div><h1>Visão geral</h1><p>${ovGreeting(tasks)}</p></div>
     <div class="head-actions"><button class="btn" data-act="export-overview">${icon('download')} Exportar resumo</button></div></div>
-  <div class="ov-home"><section class="panel ov-tasks">${ovTasksHTML(tasks)}</section><div class="ov-side">${ovTodayHTML()}</div></div>
+  <div class="ov-home"><section class="panel ov-tasks">${ovTasksHTML(tasks)}</section><div class="ov-side">${ovTodayHTML()}</div></div>${ovUpcomingHTML()}
   ${S.ov.riskOpen ? `<div id="ovRisk" class="ov-risk">${dropoutRiskHTML()}</div>` : ''}
   <div class="section-title ov-insights-head" id="ovInsights"><h2>Agenda e indicadores</h2><div class="seg ov-tabs" role="tablist" aria-label="Agenda e indicadores">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${S.ov.tab === k}" class="${S.ov.tab === k ? 'on' : ''}" data-act="ov-tab" data-v="${k}">${l}</button>`).join('')}</div></div>
   <div class="ov-insights">${body}</div>

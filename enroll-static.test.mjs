@@ -73,7 +73,7 @@ test('Huddle, Agendamentos: mostra e filtra a posição; equipe competitiva exig
   assert.match(ops, /Escolha a posição avaliada: a equipe é competitiva\./);
   assert.match(ops, /if \(t\.competitive\) payload\.position = position;/);
   assert.match(read('js/core.js'), /bk: \{ q: '', status: '', team: '', position: ''/);
-  for (const f of ['pages-ops.js?v=2.22.0', 'live-data.js?v=2.22.0', 'main.js?v=2.21.2']) assert.ok(html.includes(f), f);
+  for (const f of ['pages-ops.js?v=2.23.1', 'live-data.js?v=2.22.0', 'main.js?v=2.21.2']) assert.ok(html.includes(f), f);
 });
 
 test('enroll: pedido limitado, pagador existente não é sobrescrito, e o aceite não vai ao técnico', () => {
