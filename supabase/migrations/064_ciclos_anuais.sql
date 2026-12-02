@@ -1,6 +1,6 @@
 -- 064 · Ciclos anuais (base): tabela de ciclos e função do ciclo atual
 --
--- NÃO APLICADA EM PRODUÇÃO. Só cria uma tabela nova e duas funções; nenhum dado existente é alterado.
+-- APLICADA EM PRODUÇÃO em 02/12/2026 e verificada. Só cria uma tabela nova e duas funções; nenhum dado existente é alterado.
 -- Regra (02/12/2026): a partir de 01/01/2027 os apps mostram só o ciclo 2027. Os dados de 2026 não são apagados: ficam
 -- associados ao ciclo 2026. Eventos com data própria (presenças, treinos, tarefas, agendamentos...) pertencem ao ciclo do ano
 -- da própria data, no fuso de Brasília; por isso esta migração não cria coluna de ciclo nas tabelas de eventos.
