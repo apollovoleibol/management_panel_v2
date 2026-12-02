@@ -59,10 +59,41 @@ function seasonRenderChip() {
   el.textContent = 'Ciclo ' + SEASON.year;
   el.hidden = false;
   el.classList.toggle('preview', SEASON.preview);
+  const admin = typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access && APOLLO_AUTH.access.role === 'admin' && SEASON.years.length > 1;
+  el.textContent = 'Ciclo ' + SEASON.year + (SEASON.preview ? ' (prévia)' : '') + (admin ? ' ▾' : '');
+  el.onclick = admin ? seasonToggleMenu : null; el.style.cursor = admin ? 'pointer' : '';
+  if (admin) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seasonToggleMenu(e); } }; }
+  document.body.classList.toggle('season-preview', SEASON.preview);
   el.title = SEASON.preview ? 'Pré-visualização: este não é o ciclo em andamento' : 'Ciclo em andamento';
 }
 
-async function seasonLoad(preview = null) {
+const SEASON_PREVIEW_KEY = 'apollo.season.preview';
+// Pré-visualização de outro ciclo: só administrador, só nesta aba (sessionStorage); nunca fica gravada no banco.
+function seasonStoredPreview() {
+  try { const v = Number(sessionStorage.getItem(SEASON_PREVIEW_KEY)); return v && typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access && APOLLO_AUTH.access.role === 'admin' ? v : null; } catch (_) { return null; }
+}
+async function seasonSwitch(year) {
+  try { if (year && Number(year) !== SEASON.currentYear) sessionStorage.setItem(SEASON_PREVIEW_KEY, String(year)); else sessionStorage.removeItem(SEASON_PREVIEW_KEY); } catch (_) {}
+  seasonCloseMenu();
+  await liveReload();
+}
+function seasonCloseMenu() { const m = document.getElementById('seasonMenu'); if (m) m.remove(); }
+function seasonToggleMenu(ev) {
+  if (ev) ev.stopPropagation();
+  if (document.getElementById('seasonMenu')) return seasonCloseMenu();
+  const chip = document.getElementById('seasonChip'); if (!chip || SEASON.years.length < 2) return;
+  const menu = document.createElement('div'); menu.id = 'seasonMenu'; menu.className = 'season-menu'; menu.setAttribute('role', 'menu');
+  SEASON.years.forEach(y => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(y === SEASON.year));
+    b.textContent = 'Ciclo ' + y + (y === SEASON.currentYear ? ' · em andamento' : ' · pré-visualização');
+    b.onclick = () => seasonSwitch(y); menu.appendChild(b);
+  });
+  chip.parentNode.appendChild(menu);
+  setTimeout(() => document.addEventListener('click', seasonCloseMenu, { once: true }), 0);
+}
+
+async function seasonLoad(preview) {
+  if (preview === undefined) preview = seasonStoredPreview();
   let info = null;
   try {
     const { data, error } = await financeDbClient().rpc('season_info', { p_preview: preview });

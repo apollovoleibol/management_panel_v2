@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.21.1 · Seletor de ciclo (administrador) — 2026-12-02
+
+- O administrador troca o ciclo exibido pelo rótulo da barra superior (pré-visualização, só nesta aba). Faixa âmbar na barra indica que não é o ciclo em andamento. Nada é gravado.
+
 ## v2.21.0 · Painel pelo ciclo — 2026-12-02
 
 - O painel lê só o ciclo exibido: treinos e presenças, agendamentos de teste, competições, cancelamentos, treinos extras, substitutos, indisponibilidades e lançamentos dos técnicos. Cada evento vale no ciclo da sua data; agendamento de teste vale no ciclo do primeiro contato e no do agendamento.

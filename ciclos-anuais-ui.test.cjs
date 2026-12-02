@@ -31,7 +31,7 @@ assert.ok(html.indexOf('js/season.js') > 0 && html.indexOf('js/season.js') < htm
 assert.ok(live.includes('seasonLoad()'), 'o ciclo carrega junto com os dados do painel');
 assert.ok(css.includes('.season-chip'), 'estilo do rótulo');
 assert.ok(fs.readFileSync('js/season.js', 'utf8').includes("rpc('season_info'"), 'usa a função do banco');
-assert.match(fs.readFileSync('js/version.js', 'utf8'), /v2\.21\.0/);
+assert.match(fs.readFileSync('js/version.js', 'utf8'), /v2\.21\.1/);
 
 console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de consulta e rótulo na barra superior.');
 
