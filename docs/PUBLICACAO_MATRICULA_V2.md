@@ -11,10 +11,15 @@ Ordem para colocar tudo no ar sem quebrar a v1. Cada passo que toca produção p
 - Teste de ponta a ponta no **sandbox** do Asaas: `options`, `finish` com Pix, pagamento no sandbox, matrícula `paid`.
 - Interface do chat v2 refeita (commit `ed71876`): logo assinatura, contraste nos temas claro e escuro, header sempre visível (inclusive ao voltar para conferir a aprovação), "Quando você começa" em cartões de data com a regra recolhida, texto de identificação reescrito, `matricula.js?v=3`.
 
+**02/12, mais tarde:**
+- Chatbot v1 fora do ar: `apollovoleibol.github.io/chatbot/` redireciona para o v2 (commit `006c864`, repositório `chatbot`).
+- Equipes classificadas como competitivas: Aldrin, Borman, Collins, Hopper, Johnson, Equipe Masculino e Equipe Feminino (Armstrong ficou de fora). Posições ainda precisam ser abertas pelo técnico no Manager App.
+- **Sigilo financeiro aplicado (migração 061):** `authenticated` não lê nem grava `athletes.payment_plan` e `athletes.payment_bank`; os valores vivem em `v2_athlete_payment_settings`. Verificação `VERIFY_061.sql` com tudo `true`; testado como administrador, técnico e família. Huddle `2.20.2`, Manager App (`d813e92`) e `billing-asaas` (implantada, hash igual ao repositório) leem a tabela privada. Painel v1 deixa de funcionar nas telas de atletas (decisão do responsável). Coluna nova em `athletes` precisa de `grant select/insert/update` ao `authenticated`. Desfazer: `ROLLBACK_061.sql`. Os campos legados continuam preenchidos (limpá-los é um passo posterior).
+- Corrigido o login do Huddle (`auth.js`: `rpc().catch` não existe no supabase-js), que travava em "Não foi possível verificar o acesso" desde a v2.19.0.
+
 **Continua pendente:**
 - Produção do Asaas: configurar `ASAAS_BASE_URL` e a chave de produção (tarefa do responsável). **Não divulgar o link do chat v2 às famílias antes disso.**
-- Sigilo de `payment_plan` e `payment_bank` (o papel `authenticated` ainda lê essas colunas).
-- Classificar as equipes competitivas (Johnson, Aldrin, Collins, Borman, Equipe Masculino sub, Equipe Feminino sub) só depois do chat v2 realmente no ar.
+- Abrir as posições das equipes competitivas no Manager App; remover do legado (`private.v2_legacy_customers`) a conta do v1, se o v1 foi aposentado; limpar os campos legados de `athletes` (passo 3 de `ISOLAMENTO_FINANCEIRO_LEGADO.md`).
 - Revalidar que o assistente não inventa posições em equipes não competitivas.
 - Não testado: primeiro login Google ligando o atleta, escolha de forma de pagamento com `not_before`, PWA em aparelhos reais, arte do ícone maskable, e o chat v2 em celular real.
 
