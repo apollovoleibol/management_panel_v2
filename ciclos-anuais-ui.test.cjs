@@ -34,3 +34,19 @@ assert.ok(fs.readFileSync('js/season.js', 'utf8').includes("rpc('season_info'"),
 assert.match(fs.readFileSync('js/version.js', 'utf8'), /v2\.20\.0/);
 
 console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de consulta e rótulo na barra superior.');
+
+// Painel pelo ciclo e situação do atleta
+{
+  const { seasonAthleteState } = require('./js/season.js');
+  const s27 = seasonNormalize({ year: 2027, grace_until: '2027-01-31', current_year: 2027 }), s26 = seasonNormalize({ year: 2026, current_year: 2026 });
+  const a = { id: 'a', is_active: true, created_at: '2025-03-01T10:00:00Z' };
+  assert.equal(seasonAthleteState(s26, a, {}, '2026-12-02'), 'active');
+  assert.equal(seasonAthleteState(s27, a, {}, '2027-01-31'), 'pending');
+  assert.equal(seasonAthleteState(s27, a, {}, '2027-02-01'), 'out');
+  assert.equal(seasonAthleteState(s27, a, { a: 'concluida' }, '2027-03-01'), 'active');
+  assert.equal(seasonAthleteState(s27, a, { a: 'declinada' }, '2027-01-10'), 'out');
+  assert.equal(seasonAthleteState(s27, { ...a, created_at: '2027-01-20T12:00:00Z' }, {}, '2027-03-01'), 'active');
+  const l = fs.readFileSync('js/live-data.js', 'utf8');
+  for (const t of ['await seasonLoad()', 'logs = cycleLogs;', 'competitions = competitions.filter(c => inCycle(c.scheduled_at))', 'tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at))', "seasonAthleteState(SEASON, a, SEASON_REENROLL)", 'inCycle(i.item_date)']) assert.ok(l.includes(t), 'falta: ' + t);
+  console.log('Painel do Huddle pelo ciclo e rematrícula pendente.');
+}

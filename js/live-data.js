@@ -103,8 +103,8 @@ function livePlan(raw, nucleusId, teamId, index) {
 async function liveLoadPanel(forceHeavy = true) {
   if (LIVE.loading) return;
   LIVE.loading = true; LIVE.error = '';
-  seasonLoad().catch(() => {});
   try {
+    await seasonLoad().catch(() => {});
     const access = APOLLO_AUTH.access;
     const role = access.role;
     const isAdmin = role === 'admin';
@@ -115,7 +115,7 @@ async function liveLoadPanel(forceHeavy = true) {
       ? 'id,team_id,full_name,birth_date,phone,parent_phone,parent_email,is_active,joined_at,left_at,created_at,position,jersey_number'
       : 'id,team_id,full_name,birth_date,email,cpf,rg,phone,parent_name,parent_phone,parent_email,address,is_active,joined_at,left_at,created_at,position,jersey_number';
     const teamColumns = finance ? '*' : 'id,name,category,gender,training_days,training_time,gym_location,is_active,training_schedule,location_id,description,age_min,age_max,available_for_booking';
-    const [locations, teams, links, athletes, athletePayments, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
+    let [locations, teams, links, athletes, athletePayments, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
       liveAll('training_locations', 'id,name,venue,address,phone,notes,is_active'),
       liveAll('teams', teamColumns),
       liveAll('team_coaches', 'team_id,coach_id,is_head', 'team_id,coach_id'),
@@ -134,6 +134,16 @@ async function liveLoadPanel(forceHeavy = true) {
       liveAll('v2_training_changes', 'id,team_id,training_date,kind,start_time,end_time,makeup_for', 'id').catch(() => []),
       liveAll('v2_training_substitutes', 'team_id,training_date,substitute_id', 'team_id,training_date').catch(() => [])
     ]);
+    // Ciclo: cada evento pertence ao ciclo da sua própria data; o que é do cadastro (atletas, equipes) segue como está.
+    // Agendamentos de teste valem no ciclo do primeiro contato e no do agendamento.
+    const inCycle = v => seasonHas(SEASON, v);
+    const cycleLogs = logs.filter(l => inCycle(l.started_at));
+    const cycleLogIds = new Set(cycleLogs.map(l => l.id));
+    logs = cycleLogs; attendance = attendance.filter(a => cycleLogIds.has(a.log_id));
+    unavailable = unavailable.filter(u => inCycle(u.date)); cancellations = cancellations.filter(u => inCycle(u.training_date));
+    trainingChanges = trainingChanges.filter(c => inCycle(c.training_date)); trainingSubs = trainingSubs.filter(x => inCycle(x.training_date));
+    competitions = competitions.filter(c => inCycle(c.scheduled_at));
+    tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at));
     const user = APOLLO_AUTH.user;
     LIVE.teamCoachIds = new Map();
     for (const link of links) LIVE.teamCoachIds.set(link.team_id,
@@ -211,7 +221,8 @@ async function liveLoadPanel(forceHeavy = true) {
       plan: finance ? (a.payment_plan || '') : '',
       planId: finance ? (PLANS.find(p => p.sourceLabel === a.payment_plan && p.teams.includes(a.team_id))
         || PLANS.find(p => p.teams.includes(a.team_id) && planMatches(p, a.payment_plan)))?.id : null,
-      since: a.joined_at || (a.created_at || '').slice(0, 10) || ymd(TODAY), active: a.is_active !== false
+      since: a.joined_at || (a.created_at || '').slice(0, 10) || ymd(TODAY), active: seasonAthleteState(SEASON, a, SEASON_REENROLL) !== 'out',
+      reenrollPending: seasonAthleteState(SEASON, a, SEASON_REENROLL) === 'pending'
     }));
     PORTAL_ACCESS = portalLinks.map(link => ({ ...link,
       userName: coaches.find(p => p.id === link.user_id)?.full_name || 'Conta sem perfil',
@@ -253,12 +264,12 @@ async function liveLoadPanel(forceHeavy = true) {
         const coach = COACHES.find(c => c.id === r.coach_id);
         if (coach) Object.assign(coach, { rate: r.hourly_cents, daily: r.daily_cents, pix: r.pix_key || '' });
       }
-      COACH_ITEMS = items.map(i => ({ id: i.id, coach: i.coach_id, teamId: i.team_id,
+      COACH_ITEMS = items.filter(i => inCycle(i.item_date)).map(i => ({ id: i.id, coach: i.coach_id, teamId: i.team_id,
         date: i.item_date, type: ({ training: 'treino', competition: 'competicao', extra: 'extra' })[i.kind],
         desc: i.description, hours: Number(i.hours), amount: i.amount_cents,
         status: ({ approved: 'aprovado', rejected: 'reprovado' })[i.status] || 'pendente',
         origin: i.created_by === i.coach_id ? 'Técnico' : 'Manual' }));
-      PAYOUTS = Object.fromEntries(payouts.map(p => [`${p.coach_id}|${p.month.slice(0, 7)}`,
+      PAYOUTS = Object.fromEntries(payouts.filter(p => inCycle(p.month.slice(0, 10))).map(p => [`${p.coach_id}|${p.month.slice(0, 7)}`,
         { paidAt: p.paid_at.slice(0, 10), amount: p.amount_cents }]));
     }
     FIN_MANUAL.splice(0);

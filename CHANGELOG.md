@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.21.0 · Painel pelo ciclo — 2026-12-02
+
+- O painel lê só o ciclo exibido: treinos e presenças, agendamentos de teste, competições, cancelamentos, treinos extras, substitutos, indisponibilidades e lançamentos dos técnicos. Cada evento vale no ciclo da sua data; agendamento de teste vale no ciclo do primeiro contato e no do agendamento.
+- Atletas: em 2027, quem não concluiu a rematrícula fica como "rematrícula pendente" até 31/01/2027; depois sai dos ativos. Quem recusou sai na hora; quem foi cadastrado no ciclo conta como matriculado. Nada é apagado nem alterado no banco.
+- Mensalidades e inadimplência não mudaram: o saldo que passa de 2026 para 2027 será definido à parte.
+
 ## v2.20.0 · Ciclos anuais (base) — 2026-12-02
 
 - A partir de 01/01/2027 o painel e o Manager App trabalham com um ciclo por vez (2027). Os dados de 2026 não são apagados: ficam associados ao ciclo 2026. Eventos com data própria pertencem ao ciclo do ano da sua data, no fuso de Brasília.

@@ -36,7 +36,22 @@ function seasonApply(query, season, column, isDate = false) {
   return isDate ? query.gte(column, season.start).lte(column, season.end) : query.gte(column, season.startTs).lt(column, season.endTs);
 }
 
+// Situação do atleta no ciclo: 'active' | 'pending' (rematrícula pendente, dentro da tolerância) | 'out'.
+// Sem prazo de tolerância no ciclo (2026) vale só is_active. reenroll: { [athlete_id]: 'concluida' | 'declinada' }.
+function seasonAthleteState(season, athlete, reenroll, today) {
+  reenroll = reenroll || {};
+  today = today || new Date().toLocaleDateString('en-CA', { timeZone: SEASON_TZ });
+  if (!athlete || athlete.is_active === false) return 'out';
+  if (!season.graceUntil) return 'active';
+  if (athlete.created_at && seasonHas(season, athlete.created_at)) return 'active'; // cadastrado dentro do ciclo
+  const r = reenroll[athlete.id];
+  if (r === 'concluida') return 'active';
+  if (r === 'declinada') return 'out';
+  return today <= season.graceUntil ? 'pending' : 'out';
+}
+
 let SEASON = seasonNormalize(null);
+let SEASON_REENROLL = {};
 
 function seasonRenderChip() {
   const el = document.getElementById('seasonChip');
@@ -54,9 +69,16 @@ async function seasonLoad(preview = null) {
     if (!error) info = data;
   } catch (_) { /* sem sessão ou sem rede: vale o ano de Brasília */ }
   SEASON = seasonNormalize(info);
+  SEASON_REENROLL = {};
+  if (SEASON.graceUntil) {
+    try {
+      const { data } = await financeDbClient().rpc('manager_reenrollment_status', { p_season: SEASON.year });
+      for (const r of data || []) SEASON_REENROLL[r.athlete_id] = r.status;
+    } catch (_) { /* sem a função: ninguém conta como rematriculado */ }
+  }
   seasonRenderChip();
   return SEASON;
 }
 
-if (typeof module !== 'undefined') module.exports = { seasonBrazilYear, seasonWindow, seasonNormalize, seasonHas, seasonApply };
+if (typeof module !== 'undefined') module.exports = { seasonBrazilYear, seasonWindow, seasonNormalize, seasonHas, seasonApply, seasonAthleteState };
 else seasonRenderChip();
