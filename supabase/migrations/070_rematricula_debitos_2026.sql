@@ -105,6 +105,7 @@ begin
   -- Conferidos no cadastro de produção em 03/12/2026 (grafias diferentes da planilha). Luana Corbani Pracz está INATIVA: o débito fica
   -- registrado e vale se ela for reativada (inativo não consegue entrar no formulário).
   insert into debt_alias(name, athlete_id) values
+    ('Giovanna Gabrielli Alberguini', '35f686a8-ed6f-489e-937a-a61bebb8a41c'), -- duplicada no cadastro (Pré-equipe e Escolinha B): débito da Escolinha B, definido pela administração
     ('Iago Brandon Maciel da Silva', 'b27169a8-ef37-41fe-81bf-ba043bd4a20b'),
     ('Leandro Freitas Pires', '7ed0726e-6a3b-4d49-a852-19a8503af572'),
     ('Luana Corbani Pracz', '18bb3203-1de0-475d-877d-66644a92769b'),

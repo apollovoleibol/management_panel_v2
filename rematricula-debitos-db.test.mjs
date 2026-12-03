@@ -68,7 +68,7 @@ const NAMES = ["Angelo Thomazi", "Anna Beatriz Crestani Wognski", "Camila Ramos 
 const DEBTOR = 'aaaaaaaa-0000-4000-8000-0000000000d1';
 for (const [i, n] of NAMES.entries()) {
   // Os seis do cadastro com grafia diferente da planilha entram por id fixo (alias da migração)
-  const ALIAS = { 'Iago Brandon Maciel da Silva': ['b27169a8-ef37-41fe-81bf-ba043bd4a20b', 'Iago Brandon Maciel Silva'], 'Leandro Freitas Pires': ['7ed0726e-6a3b-4d49-a852-19a8503af572', 'Leandro de Freitas Pires'],
+  const ALIAS = { 'Giovanna Gabrielli Alberguini': ['35f686a8-ed6f-489e-937a-a61bebb8a41c', 'Giovanna Gabrieli Alberguini'], 'Iago Brandon Maciel da Silva': ['b27169a8-ef37-41fe-81bf-ba043bd4a20b', 'Iago Brandon Maciel Silva'], 'Leandro Freitas Pires': ['7ed0726e-6a3b-4d49-a852-19a8503af572', 'Leandro de Freitas Pires'],
     'Luana Corbani Pracz': ['18bb3203-1de0-475d-877d-66644a92769b', 'Luana Corbani Pracz'], 'Nathalia Calegalim Rocha': ['5d64eee3-e628-4b7d-a4b6-f0423c91b696', 'Nathalia Callegalim Rocha'],
     'Nicolas Assman': ['42929030-6afb-4e6e-acd6-acb5ba0c5f1c', 'Nicolas Assmann'], 'Sophia da Silva Sene': ['c9eeef18-562d-4b19-82b8-88e76e4b329c', 'Sophia Silva da sene'] };
   const id = n === 'Gabriel dos Santos e Silva' ? DEBTOR : ALIAS[n] ? ALIAS[n][0] : `aaaaaaaa-0000-4000-8000-${String(100 + i).padStart(12, '0')}`;
