@@ -8,6 +8,7 @@
 --     Isso vale no banco, não só na tela. Cair o débito (pagamento no Asaas ou 'Sem pendências' no Huddle) libera.
 --   * Pagamento: uma cobrança do Asaas por atleta (Pix = valor-base; cartão = valor-base + 3,5%), feita pela função reenroll-pay.
 --   * Pagamento confirmado grava debt_status = 'liberado', então a confirmação da rematrícula depende só da taxa de R$ 40.
+--   * Atletas fora da lista nascem com debt_status = 'liberado' (padrão da coluna): confirmam sozinhos, com a taxa paga.
 begin;
 
 create or replace function private.reenroll_norm_name(p text) returns text language sql immutable set search_path = '' as $$
@@ -115,8 +116,19 @@ begin
     select m.athlete_id, s.name, s.ref_month, s.cents from debt_seed s join debt_match m on m.name = s.name
     on conflict (athlete_id, ref_month) do nothing;
   -- A rematrícula de cada inadimplente já existe: a equipe consegue liberar quem pagar fora do Asaas e o painel os mostra
-  insert into public.reenrollments(season, athlete_id) select distinct private.reenroll_season(), athlete_id from debt_match on conflict (season, athlete_id) do nothing;
+  insert into public.reenrollments(season, athlete_id, debt_status) select distinct private.reenroll_season(), athlete_id, 'pendente' from debt_match on conflict (season, athlete_id) do nothing;
+  -- Quem está na lista e já tinha a rematrícula liberada sem ter pago continua bloqueado até quitar (a equipe pode liberar de novo)
+  update public.reenrollments r set debt_status = 'pendente'
+    where r.season = private.reenroll_season() and r.debt_status = 'liberado' and r.debt_reviewed_at is null and r.athlete_id in (select athlete_id from debt_match);
 end $seed$;
+
+-- Atletas FORA da lista de inadimplentes são liberados automaticamente (sem conferência manual da administração).
+-- Decisão de 03/12/2026: o débito é o da planilha; quem não consta nela não tem pendência de 2026.
+-- Rematrículas já criadas e ainda não revisadas pela equipe passam a 'liberado' (as que a equipe bloqueou com motivo ficam como estão).
+alter table public.reenrollments alter column debt_status set default 'liberado';
+update public.reenrollments r set debt_status = 'liberado'
+  where r.debt_status = 'pendente' and r.debt_reviewed_at is null
+    and not exists (select 1 from public.reenroll_debts d where d.athlete_id = r.athlete_id);
 
 -- ─── Regras ───
 create or replace function private.reenroll_debt_open_cents(p_athlete uuid) returns integer

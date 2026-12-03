@@ -126,6 +126,11 @@ const d2 = await call('reenroll_get', t2);
 assert.equal(d2.athletes.find(a => a.id === ADULT).debt, null);
 await call('reenroll_pay_context', t2, ADULT); // não lança
 
+// 6b) Fora da lista: liberado automaticamente (padrão da coluna e linhas antigas sem revisão); dentro da lista: pendente
+assert.equal((await q(`select debt_status s from public.reenrollments where athlete_id = $1`, [ADULT]))[0].s, 'liberado', 'Carla (fora da lista) nasce liberada ou foi liberada pela migração');
+assert.equal((await q(`select column_default d from information_schema.columns where table_name = 'reenrollments' and column_name = 'debt_status'`))[0].d, "'liberado'::text");
+assert.equal((await q(`select count(distinct r.athlete_id)::int n from public.reenrollments r join public.reenroll_debts d on d.athlete_id = r.athlete_id where r.debt_status = 'pendente' and d.status = 'aberto'`))[0].n, 24, 'os demais inadimplentes seguem pendentes (Gabriel já pagou)');
+
 // 7) Liberação pela equipe (pagou fora do Asaas) e recusa continuam possíveis
 const SOPHIA = (await q(`select athlete_id from public.reenroll_debts where name_raw like 'Sophia%' limit 1`))[0].athlete_id;
 assert.equal((await q(`select count(*)::int n from public.reenrollments where athlete_id = $1`, [SOPHIA]))[0].n, 1, 'a migração já cria a rematrícula dos inadimplentes (a equipe consegue liberar)');
