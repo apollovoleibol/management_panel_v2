@@ -3,6 +3,7 @@
 // a identificação da família é a sessão da rematrícula (token), conferida no banco.
 import { UserError, publicMessage } from '../_shared/billing-guard.mjs';
 import { handleReenrollPay } from '../_shared/reenroll-pay.mjs';
+import { handleReenrollDebt } from '../_shared/reenroll-debt.mjs';
 import { ORIGIN, ENV, CORS, response, adminClient } from '../_shared/billing-runtime.ts';
 
 const BASE = Deno.env.get('ASAAS_BASE_URL') || 'https://api-sandbox.asaas.com/v3';
@@ -38,6 +39,19 @@ function makeStore(admin: any) {
       if (c) return (await admin.from('billing_customers').update({ asaas_id: created.id }).eq('id', c.id).select().single().throwOnError()).data;
       return (await admin.from('billing_customers').insert({ env: ENV, asaas_id: created.id, name: payer.name, cpf_cnpj: payer.doc, email: payer.email || null, phone: payer.phone || null }).select().single().throwOnError()).data;
     },
+    async debtContext(token: string, athleteId: string) {
+      const { data, error } = await admin.rpc('reenroll_debt_context', { p_token: token, p_athlete: athleteId });
+      if (error) throw new UserError(error.message || 'Sua sessão expirou. Identifique-se novamente para continuar.');
+      return data;
+    },
+    async debtAttach(athleteId: string, paymentId: string, method: string, base: number, charged: number) {
+      await admin.rpc('reenroll_debt_attach', { p_athlete: athleteId, p_payment_id: paymentId, p_method: method, p_base: base, p_charged: charged }).throwOnError();
+    },
+    async debtCancel(athleteId: string, paymentId: string) { await admin.rpc('reenroll_debt_cancel', { p_athlete: athleteId, p_payment_id: paymentId }).throwOnError(); },
+    async debtPaid(athleteId: string, paymentId: string, cents: number) {
+      const { data } = await admin.rpc('reenroll_debt_paid', { p_athlete: athleteId, p_payment_id: paymentId, p_value_cents: cents }).throwOnError();
+      return data;
+    },
     async attach(athleteId: string, paymentId: string) { await admin.rpc('reenroll_pay_attach', { p_athlete: athleteId, p_payment_id: paymentId }).throwOnError(); },
     async markPaid(athleteId: string, paymentId: string, cents: number) {
       const { data } = await admin.rpc('reenroll_pay_paid', { p_athlete: athleteId, p_payment_id: paymentId, p_value_cents: cents }).throwOnError();
@@ -58,10 +72,11 @@ Deno.serve(async request => {
   } catch { return response(400, { error: 'JSON inválido.' }); }
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   try {
-    const result = await handleReenrollPay({ store: makeStore(adminClient()), asaas, input, today });
+    const handler = String(input?.action || '').startsWith('debt_') ? handleReenrollDebt : handleReenrollPay;
+    const result = await handler({ store: makeStore(adminClient()), asaas, input, today });
     return response(200, result);
   } catch (e) {
     if (!(e as any)?.userFacing) console.error('reenroll-pay failed', (e as Error)?.message);
-    return response(409, { error: publicMessage(e) });
+    return response(409, { error: publicMessage(e), ...((e as any)?.needsCpf ? { needs_cpf: true } : {}) });
   }
 });

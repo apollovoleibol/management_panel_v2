@@ -305,3 +305,158 @@ select.in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.o
 .btn.sm{min-height:40px;padding:8px 14px;font-size:14px;border-radius:11px}
 .done .seal.bad{background:var(--red-soft);color:var(--red-ink)}
 .team small b{display:inline;font-size:inherit;color:var(--ink)}
+
+/* ─── Débito de 2026 (070) ─── */
+.debt h1{font-size:25px;line-height:1.2}
+.mgrid{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.mt{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;border-radius:12px;padding:6px 2px;font-size:12px}
+.mt b{font-weight:800;letter-spacing:.04em;font-size:12px}
+.mt .i{width:15px;height:15px}
+.mt .v{font-size:11.5px;font-weight:700}
+.mt.late{background:var(--red);color:#fff;box-shadow:0 4px 12px #ee40363d}
+.mt.ok{background:var(--ok-soft);color:var(--ok)}
+.mt.na{background:repeating-linear-gradient(135deg,#f1f2f6 0 6px,#e7e8ee 6px 12px);color:#a4a6b5;border:1px dashed #d3d5e0}
+.mt.cur{background:var(--surface-2);border:1.5px dashed var(--line);color:var(--muted)}
+.mt.cur .bar{width:20px;height:3px;border-radius:2px;background:var(--navy);margin-top:4px}
+.mlegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+.mlegend span{display:inline-flex;align-items:center;gap:6px}
+.mlegend .k{width:12px;height:12px;border-radius:4px;display:inline-block}
+.mlegend .k.late{background:var(--red)}.mlegend .k.ok{background:var(--ok-soft);border:1px solid var(--ok)}.mlegend .k.cur{border:1.5px dashed var(--muted)}
+.pay-opts{display:grid;gap:10px}
+.pay-opt{display:flex;align-items:center;gap:12px;border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;background:var(--surface)}
+.pay-opt:has(input:checked){border-color:var(--red);background:var(--red-soft)}
+.pay-opt input{accent-color:var(--red);width:18px;height:18px;flex:none}
+.pay-in{display:flex;flex-direction:column;flex:1;min-width:0}
+.pay-in b{font-size:16px}.pay-in small{color:var(--muted);font-size:13px}
+.pay-v{font:700 18px/1 var(--display);color:var(--navy);white-space:nowrap}
+@media (max-width:380px){.mgrid{gap:5px}.mt{min-height:58px}}
+
+/* ─── Débito: resumo, botão-status e microinterações ─── */
+.dh-tag{display:inline-flex;align-items:center;gap:6px;background:#fff6d6;color:#6b4b00;font-weight:700;font-size:13px;border-radius:999px;padding:5px 11px}
+.mt .v{font-size:10.5px;letter-spacing:-.01em;white-space:nowrap}
+.pay-card{overflow:hidden}
+.pay-wait{display:grid;gap:10px;margin:0 0 14px;animation:rise .35s ease both}
+.pay-wait>b{font-size:16px}
+.pay-wait p{margin:0;color:var(--muted);font-size:13.5px}
+.pay-wait img{width:200px;max-width:64%;display:block;margin:2px auto;background:#fff;padding:8px;border-radius:14px;border:1px solid var(--line)}
+.pay-btn{position:relative;display:block;width:100%;min-height:60px;border:0;border-radius:16px;padding:0 18px;overflow:hidden;cursor:pointer;color:#fff;background:var(--red);box-shadow:0 8px 20px #ee40363a;transition:background-color .35s,box-shadow .35s,transform .15s;-webkit-tap-highlight-color:transparent}
+.pay-btn:active:not([disabled]){transform:scale(.98)}
+.pay-btn[disabled]{cursor:default;opacity:1}
+.pb-fill{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
+.pb-in{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;min-height:60px}
+.pb-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.2}
+.pb-txt b{font-size:16.5px;font-weight:700}
+.pb-txt small{font-size:12.5px;font-weight:500;opacity:.85;margin-top:2px}
+.pb-ico{display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;flex:none}
+.pb-ico .i{width:20px;height:20px}
+.pay-btn[data-state=idle] .pb-ico{transition:transform .25s}
+.pay-btn[data-state=idle]:hover .pb-ico{transform:translateX(3px)}
+.pay-btn[data-state=idle] .pb-in{order:0}
+.pay-btn[data-state=idle] .pb-ico{order:2}
+.pay-btn[data-state=working],.pay-btn[data-state=waiting]{background:var(--navy);box-shadow:0 8px 20px #0f133333}
+.pay-btn[data-state=working] .pb-fill,.pay-btn[data-state=waiting] .pb-fill{opacity:1;background:linear-gradient(100deg,transparent 0 30%,#ffffff2e 50%,transparent 70% 100%);background-size:220% 100%;animation:sweep 1.5s linear infinite}
+.pay-btn[data-state=waiting] .pb-fill{animation-duration:2.6s}
+.pay-btn[data-state=waiting]::after,.pay-btn[data-state=working]::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#ee4036,#ff8f87);transform-origin:left;animation:grow 2.2s ease-in-out infinite}
+.pay-btn[data-state=working]::after{animation-duration:1.1s}
+.pay-btn[data-state=done]{background:var(--ok);box-shadow:0 8px 24px #1d7a5547;animation:pop .5s cubic-bezier(.2,1.4,.4,1) both}
+.pay-btn[data-state=done]::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#ffffff55,#ffffff00 60%);animation:burst .9s ease-out both;pointer-events:none}
+.pay-btn[data-state=error]{background:var(--red-ink)}
+.pb-ico .spin{width:20px;height:20px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:spin .7s linear infinite}
+.pb-ico .pulse{width:12px;height:12px;border-radius:50%;background:#6ee7a8;box-shadow:0 0 0 0 #6ee7a899;animation:ping 1.6s ease-out infinite}
+.pb-ico .ck{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.pb-ico .ck path{stroke-dasharray:26;stroke-dashoffset:26;animation:draw .45s .15s ease-out forwards}
+.pay-btn.shake{animation:shake .4s}
+.pay-opt{transition:border-color .2s,background-color .2s,transform .15s}
+.pay-opt:active{transform:scale(.985)}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes sweep{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes grow{0%{transform:scaleX(.05);opacity:.9}70%{transform:scaleX(1);opacity:.9}100%{transform:scaleX(1);opacity:0}}
+@keyframes ping{0%{box-shadow:0 0 0 0 #6ee7a8aa}80%,100%{box-shadow:0 0 0 12px #6ee7a800}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes burst{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes twinkle{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.85)}}
+@media (prefers-reduced-motion:reduce){.pay-btn *,.pay-btn,.pay-btn::after,.debt-hero,.pay-wait,.dh-tag i{animation:none!important;transition:none!important}.pay-btn[data-state=working] .pb-fill,.pay-btn[data-state=waiting] .pb-fill{background:#ffffff1f}.pb-ico .ck path{stroke-dashoffset:0}}
+
+.pay-brand{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-2);transition:background-color .2s,border-color .2s}
+.pay-opt:has(input:checked) .pay-brand{background:#fff;border-color:#f6c2be}
+.pk-brand{width:24px;height:24px;flex:none}
+.pk-cardic{fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pay-ttl{display:flex;align-items:center;gap:8px}
+.pay-ttl .pk-brand{width:22px;height:22px}
+.pay-card #dpOpts:not(:empty)+#dpPix+.pay-btn,.pay-card #dpOpts:not(:empty)~.pay-btn{margin-top:18px}
+.pay-card #dpPix:not([hidden])+.pay-btn{margin-top:4px}
+
+/* ─── Débito: cartão único, alerta flutuante e microinterações ─── */
+.debt-main{padding:18px 16px 16px;overflow:hidden}
+.dm-head{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.dm-label{font-size:12.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink)}
+.dm-label i{font-style:normal;color:var(--red);margin:0 4px}
+.dm-head small{color:var(--muted);font-size:14px}
+.dm-dec{margin:10px 0 0;font-size:13px}
+.dm-total{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:16px 0 12px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#fff1f0,#ffe3e0);border:1px solid #f6c2be}
+.dm-total span{font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red-ink)}
+.dm-total b{font:700 30px/1.1 var(--display);color:var(--red-ink);letter-spacing:-.01em;font-variant-numeric:tabular-nums;display:inline-block}
+.dm-total b.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+.dh-tag{position:relative;overflow:hidden}
+.dh-tag i{font-style:normal;color:#e0a800;display:inline-block;animation:twinkle 2.4s ease-in-out infinite}
+.dh-tag::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffffa0 50%,transparent 70%);transform:translateX(-120%);animation:glint 4s 1.4s ease-in-out infinite}
+.dh-p{margin:10px 0 0;color:var(--ink-2);font-size:14.5px;line-height:1.45}
+.dh-deadline{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2);font-size:13.5px;color:var(--muted);line-height:1.45}
+.dh-deadline svg{flex:none;margin-top:2px;width:16px;height:16px}
+.dh-deadline b{color:var(--ink)}
+.debt:not(.go) .rv{opacity:0}
+.debt.go .rv{animation:rise .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 110ms)}
+.debt:not(.go) .mt{opacity:0}
+.debt.go .mt{animation:tileIn .5s cubic-bezier(.2,1.2,.4,1) both;animation-delay:calc(180ms + var(--i,0) * 45ms)}
+.mt{transition:transform .2s,box-shadow .2s}
+.mt.late:hover{transform:translateY(-2px);box-shadow:0 8px 16px #ee403650}
+.mt.late .i{animation:nudge 3.2s 1.6s ease-in-out infinite}
+.dmodal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:#0f133299;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .3s ease both}
+.dmodal.out{animation:fadeOut .3s ease both}
+.dm-card{width:100%;max-width:400px;background:#fff;border-radius:24px;padding:26px 22px 22px;text-align:center;box-shadow:0 24px 60px #0f133355,0 0 0 1px #ee403633;animation:modalIn .5s cubic-bezier(.2,1.25,.4,1) both}
+.dmodal.out .dm-card{animation:modalOut .3s ease both}
+.dm-ico{position:relative;display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;background:var(--red-soft);color:var(--red);margin-bottom:12px}
+.dm-ico .i{width:28px;height:28px}
+.dm-ico::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--red);animation:ring 1.8s ease-out infinite}
+.dm-card h2{margin:0 0 8px;font:700 24px/1.2 var(--display)}
+.dm-card p{margin:0 0 20px;color:var(--ink-2);font-size:16px;line-height:1.5}
+.dm-card p b{color:var(--red-ink)}
+body.modal-open{overflow:hidden}
+@keyframes tileIn{from{opacity:0;transform:translateY(10px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes modalIn{from{opacity:0;transform:translateY(24px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes modalOut{to{opacity:0;transform:translateY(12px) scale(.96)}}
+@keyframes ring{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.6);opacity:0}}
+@keyframes glint{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes nudge{0%,90%,100%{transform:none}93%{transform:rotate(-12deg)}96%{transform:rotate(10deg)}}
+@media (prefers-reduced-motion:reduce){.dmodal,.dm-card,.dm-ico::after,.dh-tag::after,.mt,.mt .i,.debt .rv,.dm-total b{animation:none!important;transition:none!important}.debt:not(.go) .rv,.debt:not(.go) .mt{opacity:1}}
+
+/* ─── Débito: total centralizado, oferta e prazo ─── */
+.dm-total{flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:18px 16px}
+.dm-total span{font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--red-ink)}
+.dm-total b{font-size:38px}
+.dm-offer{display:flex;gap:12px;align-items:center;padding:14px;border-radius:16px;background:linear-gradient(135deg,#fff8dc,#ffeeb0);border:1px solid #f3dc8a;margin:0 0 10px;transition:transform .2s,box-shadow .2s}
+.dm-offer:hover{transform:translateY(-2px);box-shadow:0 8px 18px #e0a80033}
+.of-ico{flex:none;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;background:#ffd54a;color:#5c3f00;font-size:20px;box-shadow:0 4px 10px #e0a8004d;animation:twinkle 2.4s ease-in-out infinite}
+.dm-offer b{display:block;font-size:15.5px;color:#4d3600}
+.dm-offer p{margin:2px 0 0;font-size:13.5px;color:#6b4b00;line-height:1.4}
+.dm-due{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line-2)}
+.cal{flex:none;display:flex;flex-direction:column;align-items:center;width:46px;border-radius:10px;overflow:hidden;background:#fff;border:1px solid var(--line);box-shadow:0 2px 6px #0f13320f}
+.cal small{width:100%;text-align:center;background:var(--red);color:#fff;font-size:10px;font-weight:800;letter-spacing:.08em;padding:2px 0}
+.cal b{font:700 20px/1.35 var(--display);color:var(--ink)}
+.dm-due b{font-size:14.5px;color:var(--ink)}
+.dm-due p{margin:2px 0 0;font-size:13px;color:var(--muted);line-height:1.4}
+@media (prefers-reduced-motion:reduce){.of-ico,.dm-offer{animation:none!important;transition:none!important}}
+
+/* Duas alturas padrão: destaque (valor devido) e linha (oferta, prazo e formas de pagamento) */
+:root{--h-hero:124px;--h-row:88px}
+.dm-total{min-height:var(--h-hero);box-sizing:border-box}
+.dm-offer,.dm-due,.pay-opt{min-height:var(--h-row);box-sizing:border-box;align-items:center}
+.dm-offer{padding:10px 14px}
+.dm-offer p,.dm-due p{line-height:1.35}
+@media (max-width:400px){.pay-opt{gap:10px;padding:10px 12px}.pay-brand{width:36px;height:36px}.pay-v{font-size:16px}.dm-offer,.dm-due{gap:10px;padding:10px 12px}.of-ico{width:38px;height:38px}.dm-offer b,.dm-due b{font-size:14.5px}.dm-offer p,.dm-due p{font-size:13px}}
+.pay-in b{white-space:nowrap}
+@media (max-width:400px){.pay-in b{font-size:15px}.pay-in small{font-size:12.5px}}

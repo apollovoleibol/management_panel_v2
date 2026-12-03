@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.26.0 · Rematrícula: débitos de 2026 pagos no próprio formulário — 2026-12-03
+
+- **Quem tem mensalidade de 2026 em atraso não rematricula até pagar.** Logo depois da identificação, a primeira tela é um aviso: a rematrícula (e a prioridade na vaga de 2027) só é liberada se o débito for quitado **até 05/01/2027**. A tela mostra o **mês a mês de 2026** com o valor em aberto de cada mês, o total e a oferta **"Só agora, durante a rematrícula: multa e juros suspensos"**: paga-se **somente o valor da mensalidade-base**. Dezembro (ainda em aberto) fica fora da cobrança.
+- **Pix ou cartão de crédito pelo Asaas.** Pix = valor-base; cartão = valor-base **+ 3,5%** (o valor é calculado no servidor, nunca pelo navegador). O cartão é pago no ambiente seguro do Asaas (a página não recebe dados de cartão). Trocar de forma cancela a cobrança anterior. A rematrícula só abre depois do pagamento **confirmado** no Asaas, com valor igual ou maior que o cobrado. Sem CPF do pagador no cadastro, a tela pede o CPF.
+- **Bloqueio também no banco** (migração 070, não aplicada): com débito aberto nenhuma etapa grava, a rematrícula não conclui e a taxa de R$ 40 não pode ser cobrada. Quitar no Asaas ou "Sem pendências de 2026" pela administração/financeiro libera. Atleta sem débito não muda em nada.
+- Dados: 25 atletas, R$ 6.105,90, de julho a novembro de 2026, vindos da planilha "Inadimplentes Tecnofit - atualizada 03/12 às 13:10". Quem só devia dezembro (Alicia Bueno Marinho e Emanuele Brum Fontoura Mordini) não entra. **A migração para com erro se algum nome não bater com um único atleta ativo** (um inadimplente sem vínculo escaparia do bloqueio): rode `PREFLIGHT_070.sql` antes.
+- Operação: `PREFLIGHT_070.sql`, `VERIFY_070.sql`, `ROLLBACK_070.sql`. Testes: `reenroll-debt.test.mjs`, `rematricula-debitos-db.test.mjs`. Função `reenroll-pay` ganhou as ações `debt_state` e `debt_create` (publicar de novo). O Asaas continua em **sandbox**.
+
 ## v2.25.0 · Rematrícula: taxa por Pix do Asaas e controle de pendências de 2026 — 2026-12-02
 
 - Formulário de rematrícula: a taxa de R$ 40,00 deixa de ser Pix para a chave com envio de comprovante e passa a ser uma **cobrança Pix do Asaas** gerada na hora (QR Code e copia e cola). A tela confere o pagamento sozinha a cada poucos segundos; sem pagar, não avança. Função nova `reenroll-pay`; migração 069 (não aplicada).
