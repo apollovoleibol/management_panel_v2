@@ -122,6 +122,7 @@ const respondentName = () => { const a = ST.data?.athletes[0]; return a ? (a.min
 
 /* ─── Estrutura de tela ─── */
 function setScreen(name, { progress = null, actions = '', exit = true, push = true } = {}) {
+  stopPayPoll();
   ST.screen = name;
   $('#exitBtn').hidden = !exit || !ST.token;
   const p = $('#progress');
@@ -142,7 +143,8 @@ window.addEventListener('popstate', e => {
   flushDraft();
   const s = e.state;
   if (!ST.token || !ST.data) return renderIdent('', false);
-  if (!s || s.screen === 'ident' || s.screen === 'hub') return renderHub(false);
+  if (s?.screen === 'debt' && s.athleteId && ST.data.athletes.some(a => a.id === s.athleteId)) return renderDebtGate(s.athleteId, false);
+  if (!s || s.screen === 'ident' || s.screen === 'hub') return enter(false);
   if (s.screen === 'step' && s.athleteId) { ST.athleteId = s.athleteId; ST.step = s.step; return renderStep(false); }
   renderHub(false);
 });
@@ -150,7 +152,6 @@ window.addEventListener('popstate', e => {
 /* ─── 1. Identificação ─── */
 function renderIdent(message = '', push = true) {
   $('#app').innerHTML = `<section class="screen">
-    <div class="eyebrow">Temporada 2027</div>
     <h1>Vamos renovar a matrícula?</h1>
     <div class="alert-slot" id="formAlert">${message ? `<div class="alert" role="alert">${icon('alert')}<div>${esc(message)}</div></div>` : ''}</div>
     <div class="card">
@@ -178,7 +179,7 @@ function renderIdent(message = '', push = true) {
       <button type="submit" class="sr" tabindex="-1">Continuar</button>
     </form>
     <p class="lock-note">${icon('lock')} Conexão protegida. Usamos esses dados só para confirmar sua identidade.</p>
-    <p class="foot">Dúvidas? Fale com a secretaria pelo WhatsApp oficial da Apollo.<br><a href="contrato-2027.html" target="_blank" rel="noopener">Contrato 2027</a> · <a href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta 2027</a></p>
+    <p class="foot">Dúvidas? Fale com a secretaria pelo <a href="https://wa.me/554199147597" target="_blank" rel="noopener">WhatsApp oficial da Apollo</a>.<br><a href="contrato-2027.html" target="_blank" rel="noopener">Contrato 2027</a> · <a href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta 2027</a></p>
   </section>`;
   setScreen('ident', { exit: false, push, actions: `<button class="btn primary block" type="button" id="identGo">Continuar ${icon('arrow')}</button>` });
   bindMasks();
@@ -200,9 +201,16 @@ async function submitIdent(btn) {
     if (!r.ok) return showAlert(r.error);
     ST.token = r.token; ST.ident = ident; ST.others = r.others || 0; saveSession();
     await reload();
-    renderHub();
+    enter();
   } catch (e) { if (!e.handled) showAlert(friendlyError(e)); }
   finally { setBusy(btn, false); }
+}
+
+/* Quem tem mensalidade de 2026 em aberto vê primeiro o aviso de débito; o resto do formulário só abre depois do pagamento */
+function enter(push = true) {
+  const b = ST.data.athletes.find(x => x.debt?.blocked);
+  if (b) return renderDebtGate(b.id, push, true);
+  renderHub(push);
 }
 
 /* ─── 2. Atletas da sessão ─── */
@@ -210,7 +218,6 @@ function renderHub(push = true) {
   const ath = ST.data.athletes;
   const who = firstName(titleName(respondentName()));
   $('#app').innerHTML = `<section class="screen">
-    <div class="eyebrow">Rematrícula 2027</div>
     <h1>Olá${who ? ', ' + esc(who) : ''}!</h1>
     <p class="lead">${ath.length > 1 ? 'Escolha o(a) atleta para continuar.' : 'Confirme se vocês vão seguir com a Apollo em 2027.'}</p>
     <div class="alert-slot" id="formAlert"></div>
@@ -222,10 +229,11 @@ function renderHub(push = true) {
         <span class="err">Informe a data no formato DD/MM/AAAA.</span></div>
       <button class="btn dark block" type="submit" id="sibGo">Incluir atleta</button>
     </form>` : ''}
-    <p class="foot">Dúvidas? Fale com a secretaria pelo WhatsApp oficial da Apollo.<br><a href="contrato-2027.html" target="_blank" rel="noopener">Contrato 2027</a> · <a href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta 2027</a></p>
+    <p class="foot">Dúvidas? Fale com a secretaria pelo <a href="https://wa.me/554199147597" target="_blank" rel="noopener">WhatsApp oficial da Apollo</a>.<br><a href="contrato-2027.html" target="_blank" rel="noopener">Contrato 2027</a> · <a href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta 2027</a></p>
   </section>`;
   setScreen('hub', { push });
   bindMasks();
+  $$('[data-debt]').forEach(b => b.onclick = () => renderDebtGate(b.dataset.id));
   $$('[data-go]').forEach(b => b.onclick = () => { ST.athleteId = b.dataset.id; ST.step = firstOpenStep(athlete()); renderStep(); });
   $$('[data-decline]').forEach(b => b.onclick = () => { ST.athleteId = b.dataset.id; renderDecline(); });
   $$('[data-fee]').forEach(b => b.onclick = () => { ST.athleteId = b.dataset.id; ST.step = STEPS.findIndex(s => s.id === 'pagamento'); renderStep(); });
@@ -253,7 +261,9 @@ function hubCard(a) {
   let body;
   const fee = r.fee || {}, o = offerOf(r.offer_key);
   const turma = `Turma 2027: <b>${esc(o?.label || teamName(r.team_2027_id))}</b>${r.team_2027_id && r.team_2027_id !== a.team?.id ? ' (mudança em análise pela coordenação)' : ''}`;
-  if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
+  if (a.debt?.blocked) body = `<div class="state no debt-state">${icon('alert')}<div><b>Mensalidades de 2026 em aberto: ${ctMoney(a.debt.open_cents)}</b><br>A rematrícula é liberada depois do pagamento, até ${isoToBr(a.debt.deadline)}.</div></div>
+    <div class="ath-actions"><button class="btn primary block" type="button" data-debt data-id="${a.id}">Ver o débito e pagar ${icon('arrow')}</button></div>`;
+  else if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
   else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('clock')}<div><b>Taxa paga. Falta conferir as pendências de 2026</b>: a rematrícula é confirmada pela administração quando não houver débito em aberto.<br>${turma}</div></div>`;
   else if (r.status === 'concluida') body = `<div class="state ok">${icon('clock')}<div><b>Rematrícula enviada</b> em ${fmtDate(r.completed_at)}. Falta pagar a taxa por Pix.<br>${turma}</div></div>
     <div class="ath-actions"><button class="btn primary block" type="button" data-fee data-id="${a.id}">Pagar a taxa por Pix ${icon('arrow')}</button></div>`;
@@ -262,8 +272,8 @@ function hubCard(a) {
   else body = `<div class="steps-mini" aria-hidden="true">${REQUIRED.map(s => `<i class="${done[s] ? 'on' : ''}"></i>`).join('')}</div>
     <p class="small muted" style="margin:0 0 12px">${nDone ? `${nDone} de ${REQUIRED.length} etapas concluídas. Falta: ${miss.map(m => MISSING_LABEL[m]).join(', ')}.` : 'Nenhuma etapa preenchida ainda.'}</p>
     <div class="ath-actions">
-      <button class="btn primary block" type="button" data-go data-id="${a.id}">${nDone ? 'Continuar rematrícula' : 'Sim, vamos continuar'} ${icon('arrow')}</button>
-      <button class="btn block" type="button" data-decline data-id="${a.id}">Não vamos continuar em 2027</button>
+      <button class="btn primary block" type="button" data-go data-id="${a.id}">${nDone ? 'Continuar rematrícula' : 'Iniciar a rematrícula'} ${icon('arrow')}</button>
+      <button class="btn block" type="button" data-decline data-id="${a.id}">Não vou continuar em 2027</button>
     </div>`;
   return `<article class="ath"><div class="ath-head"><span class="avatar" aria-hidden="true">${esc(initials(name))}</span><div><b>${esc(name)}</b><small>${esc(a.team?.name || 'Sem equipe')}${a.minor ? ' · menor de idade' : ''}</small></div></div>${body}</article>`;
 }
@@ -279,6 +289,7 @@ function setDraft(step, val) { const k = ST.athleteId; ST.drafts[k] = ST.drafts[
 
 function renderStep(push = true) {
   const a = athlete(); if (!a) return renderHub();
+  if (a.debt?.blocked) return renderDebtGate(a.id);
   const s = STEPS[ST.step];
   // Concluída: só volta à etapa do Pix enquanto a taxa não foi paga
   const feeRetry = reen(a).status === 'concluida' && reen(a).fee?.status !== 'aprovado' && s.id === 'pagamento';
@@ -870,6 +881,219 @@ async function collectTermos() {
   return { contrato: true, dados: true, declaracao: true, imagem: img, hash, version: CT.data.version, ua: navigator.userAgent };
 }
 
+
+/* ─── Débitos de 2026: aviso, mês a mês e pagamento (Pix ou cartão, só o valor-base) ─── */
+const MONTHS_SHORT = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+// R$100 (sem centavos quando redondo) e R$98,90
+const brlShort = c => 'R$' + (c % 100 === 0 ? String(c / 100) : (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+let DEBT_CPF = '';
+// Mesmos ícones da área do atleta (portal-packages.js)
+const PIX_ICON = '<svg class="pk-brand pk-pix" viewBox="0 0 24 24" aria-hidden="true"><path fill="#32BCAD" d="M5.283 18.36a3.505 3.505 0 0 0 2.493-1.032l3.6-3.6a.684.684 0 0 1 .946 0l3.613 3.613a3.504 3.504 0 0 0 2.493 1.032h.71l-4.56 4.56a3.647 3.647 0 0 1-5.156 0L4.85 18.36ZM18.428 5.627a3.505 3.505 0 0 0-2.493 1.032l-3.613 3.614a.67.67 0 0 1-.946 0l-3.6-3.6A3.505 3.505 0 0 0 5.283 5.64h-.434l4.573-4.572a3.646 3.646 0 0 1 5.156 0l4.559 4.559ZM1.068 9.422 3.79 6.699h1.492a2.483 2.483 0 0 1 1.744.722l3.6 3.6a1.73 1.73 0 0 0 2.443 0l3.614-3.613a2.482 2.482 0 0 1 1.744-.723h1.767l2.737 2.737a3.646 3.646 0 0 1 0 5.156l-2.736 2.736h-1.768a2.482 2.482 0 0 1-1.744-.722l-3.613-3.613a1.77 1.77 0 0 0-2.444 0l-3.6 3.6a2.483 2.483 0 0 1-1.744.722H3.791l-2.723-2.723a3.646 3.646 0 0 1 0-5.156"/></svg>';
+const CARD_ICON = '<svg class="pk-brand pk-cardic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg>';
+
+function debtGrid(debt) {
+  const by = Object.fromEntries((debt.months || []).map(m => [m.month, m]));
+  const first = MONTHS_SHORT.findIndex((_, i) => by[`2026-${String(i + 1).padStart(2, '0')}`]);
+  const tiles = MONTHS_SHORT.map((lab, i) => {
+    const m = by[`2026-${String(i + 1).padStart(2, '0')}`];
+    const li = cls => `<li class="mt ${cls}" style="--i:${i}"`;
+    if (i === 11) return `${li("cur")} aria-label="Dezembro: mês atual, fora desta cobrança"><b>${lab}</b><i class="bar"></i></li>`;
+    if (m && m.status === 'aberto') return `${li("late")} aria-label="${MONTHS_LONG[i]}: em atraso, ${ctMoney(m.cents)}"><b>${lab}</b><span class="v">${brlShort(m.cents)}</span>${icon('alert')}</li>`;
+    if (m || i > first) return `${li("ok")} aria-label="${MONTHS_LONG[i]}: em dia"><b>${lab}</b>${icon('check')}</li>`;
+    return `${li("na")} aria-hidden="true"><b>${lab}</b></li>`;
+  }).join('');
+  return `<ol class="mgrid" aria-label="Mês a mês de 2026">${tiles}</ol>
+    <div class="mlegend"><span><i class="k late"></i>Em atraso</span><span><i class="k ok"></i>Em dia</span><span><i class="k cur"></i>Mês atual</span></div>`;
+}
+
+function renderDebtGate(athleteId, push = true, withAlert = false) {
+  const a = ST.data.athletes.find(x => x.id === athleteId); if (!a) return renderHub();
+  if (!a.debt?.blocked) return renderHub();
+  ST.athleteId = athleteId;
+  const d = a.debt, name = titleName(a.data.full_name), first = firstName(name);
+  const nLate = (d.months || []).filter(m => m.status === 'aberto').length, deadline = isoToBr(d.deadline);
+  const others = ST.data.athletes.filter(x => x.id !== a.id);
+  $('#app').innerHTML = `<section class="screen debt" id="debtScreen">
+    <div class="alert-slot" id="formAlert"></div>
+    <section class="card debt-main rv" style="--d:0" aria-label="Mensalidades pendentes">
+      <div class="dm-head"><span class="dm-label">Mensalidades pendentes</span><small>${esc(name)}</small></div>
+      ${debtGrid(d)}
+      <p class="small muted dm-dec">Dezembro ainda está em aberto e não entra nesta cobrança.</p>
+      <div class="dm-total"><span>Você está devendo:</span><b id="dmTotal" data-cents="${d.open_cents}">${ctMoney(d.open_cents)}</b></div>
+      <div class="dm-offer"><span class="of-ico" aria-hidden="true">✦</span><div><b>Só agora: sem multa e sem juros</b><p>Na rematrícula, você paga apenas a mensalidade-base.</p></div></div>
+      <div class="dm-due"><span class="cal" aria-hidden="true"><small>${MONTHS_SHORT[+d.deadline.slice(5, 7) - 1]}</small><b>${d.deadline.slice(8, 10)}</b></span><div><b>Prazo final: ${deadline}</b><p>Libera a rematrícula e a prioridade de vaga em 2027.</p></div></div>
+    </section>
+    <div class="card pay-card rv" style="--d:2" id="debtPay" aria-live="polite">
+      <div id="dpOpts"></div>
+      <div id="dpPix" hidden></div>
+      <button class="pay-btn" type="button" id="debtBtn" data-state="working" disabled>
+        <span class="pb-fill" aria-hidden="true"></span>
+        <span class="pb-in"><span class="pb-ico" aria-hidden="true"></span><span class="pb-txt"><b id="pbLabel">Preparando…</b><small id="pbSub"></small></span></span>
+      </button>
+      <button class="btn link" type="button" id="debtSwitch" hidden></button>
+    </div>
+    <p class="lock-note rv" style="--d:3">${icon('lock')} Pagamento seguro pelo Asaas. A rematrícula abre sozinha quando o pagamento é confirmado.</p>
+    ${others.length ? `<p style="margin:0 0 14px"><button class="btn block" type="button" id="debtOthers">Ver outros atletas</button></p>` : ''}
+    <p class="foot">Dúvidas? Fale com a secretaria pelo <a href="https://wa.me/554199147597" target="_blank" rel="noopener">WhatsApp oficial da Apollo</a>.</p>
+  </section>`;
+  setScreen('debt', { push });
+  DEBT = { a, p: null, shownId: '', done: false, busy: false };
+  if ($('#debtOthers')) $('#debtOthers').onclick = () => renderHub();
+  debtSync(a);
+  if (withAlert) debtAlertModal(nLate, () => debtReveal(d.open_cents)); else debtReveal(d.open_cents);
+}
+
+
+/* Alerta flutuante na entrada: só some com "Verificar" (a regularização é obrigatória) */
+function debtReveal(cents) {
+  const sc = $('#debtScreen'); if (!sc) return;
+  requestAnimationFrame(() => {
+    sc.classList.add('go');
+    const el = $('#dmTotal'); if (!el) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t0 = performance.now(), dur = 900;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = ctMoney(Math.round(cents * e));
+      if (k < 1 && $('#dmTotal') === el) requestAnimationFrame(step); else { el.textContent = ctMoney(cents); el.classList.add('pop'); }
+    };
+    setTimeout(() => requestAnimationFrame(step), 350);
+  });
+}
+function debtAlertModal(nLate, onClose) {
+  const old = $('#debtModal'); if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'debtModal'; m.className = 'dmodal';
+  m.innerHTML = `<div class="dm-card" role="alertdialog" aria-modal="true" aria-labelledby="dmT" aria-describedby="dmD">
+    <span class="dm-ico" aria-hidden="true">${icon('alert')}</span>
+    <h2 id="dmT">Atenção</h2>
+    <p id="dmD">Você tem <b>${nLate === 1 ? '1 mensalidade atrasada' : nLate + ' mensalidades atrasadas'}</b> do ciclo 2026. Para prosseguir com sua rematrícula, é obrigatória a regularização de sua situação financeira.</p>
+    <button class="btn primary block" type="button" id="dmGo">Verificar ${icon('arrow')}</button></div>`;
+  document.body.appendChild(m);
+  document.body.classList.add('modal-open');
+  const go = $('#dmGo', m); go.focus({ preventScroll: true });
+  go.onclick = () => {
+    m.classList.add('out'); document.body.classList.remove('modal-open'); window.scrollTo(0, 0);
+    onClose();
+    setTimeout(() => m.remove(), 320);
+  };
+  // foco preso no botão enquanto o alerta está aberto
+  m.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); go.focus(); } });
+}
+
+/* O botão de pagar é também o indicador de status: preparando → aguardando → confirmado */
+let DEBT = null;
+const BTN_ICO = {
+  idle: icon('arrow'), working: '<i class="spin"></i>', waiting: '<i class="pulse"></i>',
+  done: '<svg class="i ck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>', error: icon('alert')
+};
+function setBtn(state, label, sub = '') {
+  const b = $('#debtBtn'); if (!b) return;
+  b.dataset.state = state;
+  $('#pbLabel').textContent = label; $('#pbSub').textContent = sub; $('#pbSub').hidden = !sub;
+  $('.pb-ico', b).innerHTML = BTN_ICO[state] || '';
+  b.disabled = state === 'working' || state === 'waiting';
+  b.setAttribute('aria-busy', String(state === 'working' || state === 'waiting'));
+  b.hidden = false;
+}
+const methodName = m => (m === 'CARD' ? 'cartão de crédito' : 'Pix');
+
+function debtOptsHtml(p) {
+  const sur = String(p.card_surcharge_percent).replace('.', ',');
+  return `<div class="card-head"><div><h2>Como prefere pagar?</h2><p>Só o valor-base, sem multa e sem juros.</p></div></div>
+    <div class="pay-opts" role="radiogroup" aria-label="Forma de pagamento">
+      <label class="pay-opt"><input type="radio" name="dm" value="PIX" checked><span class="pay-brand">${PIX_ICON}</span><span class="pay-in"><b>Pix</b><small>Confirmação na hora</small></span><span class="pay-v">${ctMoney(p.pix_cents)}</span></label>
+      <label class="pay-opt"><input type="radio" name="dm" value="CARD"><span class="pay-brand">${CARD_ICON}</span><span class="pay-in"><b>Cartão de crédito</b><small>Acréscimo de ${sur}%</small></span><span class="pay-v">${ctMoney(p.card_cents)}</span></label>
+    </div>
+    ${p.needs_cpf ? `<div class="fld" data-f="debtCpf" style="margin-top:12px"><label for="debtCpf">CPF de quem vai pagar</label>
+      <input class="in" id="debtCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" data-mask="cpf" value="${esc(DEBT_CPF)}">
+      <span class="err">Informe um CPF válido.</span></div>` : ''}`;
+}
+function debtPixHtml(p) {
+  if (p.method === 'CARD') return `<div class="pay-wait"><b class="pay-ttl">${CARD_ICON}Pagamento no cartão · ${ctMoney(p.charged_cents)}</b>
+      <p>Valor-base + ${String(p.card_surcharge_percent).replace('.', ',')}%. Os dados do cartão são informados no ambiente seguro do Asaas.</p>
+      ${/^https:\/\//.test(p.invoiceUrl || '') ? `<a class="btn sm" href="${esc(p.invoiceUrl)}" target="_blank" rel="noopener">Abrir pagamento seguro ${icon('arrow')}</a>` : ''}</div>`;
+  return `<div class="pay-wait"><b class="pay-ttl">${PIX_ICON}Pix · ${ctMoney(p.charged_cents)}</b>
+    ${p.pix?.encodedImage ? `<img alt="QR Code do Pix" src="data:image/png;base64,${esc(p.pix.encodedImage)}">` : ''}
+    <div class="pix-row"><span>Pix copia e cola</span><code class="pix-code">${esc(p.pix?.payload || '')}</code><button class="btn sm primary" type="button" data-copy="${esc(p.pix?.payload || '')}">Copiar código</button></div></div>`;
+}
+
+function debtApply(a, p) {
+  if (!DEBT || !$('#debtPay')) return;
+  DEBT.p = p;
+  const opts = $('#dpOpts'), pix = $('#dpPix'), sw = $('#debtSwitch'), b = $('#debtBtn');
+  if (p.state === 'paid' || p.paid) {
+    stopPayPoll(); opts.innerHTML = ''; pix.hidden = true; sw.hidden = true;
+    setBtn('done', 'Pagamento confirmado', 'Liberando a rematrícula…');
+    if (!DEBT.done) {
+      DEBT.done = true;
+      const go = async () => { try { await reload(); enter(); } catch (e) { if (!e.handled) showAlert(friendlyError(e)); } };
+      b.disabled = false; b.onclick = go;
+      setTimeout(() => { if (ST.screen === 'debt' && DEBT?.done) go(); }, 2200);
+    }
+    return;
+  }
+  if (p.closed) {
+    stopPayPoll(); opts.innerHTML = `<div class="alert" role="alert">${icon('alert')}<div>O prazo para quitar o débito e fazer a rematrícula terminou em ${isoToBr(p.deadline)}. Fale com a secretaria da Apollo.</div></div>`;
+    pix.hidden = true; sw.hidden = true; b.hidden = true; return;
+  }
+  if (p.state === 'pending') {
+    opts.innerHTML = ''; pix.hidden = false;
+    if (DEBT.shownId !== p.paymentId) { pix.innerHTML = debtPixHtml(p); DEBT.shownId = p.paymentId; bindCopy(); }
+    setBtn('waiting', p.method === 'CARD' ? 'Aguardando o cartão…' : 'Aguardando o Pix…', 'Confirmamos sozinhos, é só pagar');
+    sw.hidden = false; sw.textContent = `Prefiro pagar com ${methodName(p.method === 'CARD' ? 'PIX' : 'CARD')}`; sw.dataset.method = p.method === 'CARD' ? 'PIX' : 'CARD';
+    sw.onclick = () => debtCreate(a, sw.dataset.method);
+    if (!PAY_TIMER) PAY_TIMER = setInterval(() => debtSync(a, true), 5000);
+    return;
+  }
+  // nenhuma cobrança ainda: escolher a forma
+  pix.hidden = true; sw.hidden = true; DEBT.shownId = '';
+  if (!opts.querySelector('.pay-opts')) { opts.innerHTML = debtOptsHtml(p); bindMasks(); }
+  const label = () => { const m = ($('input[name="dm"]:checked') || {}).value || 'PIX'; setBtn('idle', `Pagar ${ctMoney(m === 'CARD' ? p.card_cents : p.pix_cents)} com ${methodName(m)}`); };
+  label();
+  $$('input[name="dm"]').forEach(r => r.onchange = label);
+  b.onclick = () => {
+    const m = ($('input[name="dm"]:checked') || {}).value || 'PIX';
+    const cpfEl = $('#debtCpf');
+    if (cpfEl) { const ok = cpfOk(cpfEl.value); markErr('debtCpf', !ok); if (!ok) return focusFirstError(); DEBT_CPF = cpfEl.value; }
+    debtCreate(a, m, cpfEl ? digits(cpfEl.value) : '');
+  };
+}
+function bindCopy() {
+  $$('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copiado ✓'; setTimeout(() => { b.textContent = 'Copiar código'; }, 1800); } catch (e) { toast('Não foi possível copiar. Selecione e copie manualmente.'); }
+  });
+}
+async function debtCreate(a, method, cpf = '') {
+  if (!DEBT || DEBT.busy) return;
+  DEBT.busy = true; showAlert(''); stopPayPoll();
+  setBtn('working', method === 'CARD' ? 'Preparando pagamento seguro…' : 'Gerando seu Pix…', 'Só um instante');
+  try {
+    const p = await payCall('debt_create', a, { method, ...(cpf ? { cpf } : {}) });
+    DEBT.shownId = ''; DEBT.busy = false; debtApply(a, p);
+    if (method === 'CARD' && p.state === 'pending' && /^https:\/\//.test(p.invoiceUrl || '')) window.open(p.invoiceUrl, '_blank', 'noopener');
+  } catch (e) {
+    DEBT.busy = false;
+    if (e.handled) return;
+    if (e.needsCpf) { const st = await payCall('debt_state', a).catch(() => null); if (st) { $('#dpOpts').innerHTML = ''; debtApply(a, { ...st, needs_cpf: true }); } }
+    else if (DEBT.p) debtApply(a, DEBT.p);
+    const b = $('#debtBtn'); if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
+    showAlert(friendlyError(e));
+  }
+}
+async function debtSync(a, quiet = false) {
+  if (!DEBT || !$('#debtPay') || DEBT.busy) return;
+  try { debtApply(a, await payCall('debt_state', a)); }
+  catch (e) {
+    stopPayPoll(); if (e.handled || !$('#debtPay')) return;
+    if (!DEBT.p) { setBtn('error', 'Tentar de novo', 'Não foi possível carregar o pagamento'); const b = $('#debtBtn'); b.disabled = false; b.onclick = () => { setBtn('working', 'Preparando…'); debtSync(a); }; }
+    if (!quiet) showAlert(friendlyError(e));
+  }
+}
+// Voltou da aba do cartão: confere na hora, sem esperar o próximo ciclo
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ST.screen === 'debt' && DEBT?.a && DEBT.p?.state === 'pending') debtSync(DEBT.a, true); });
+
 /* Taxa de rematrícula (Pix) */
 const feeOf = a => reen(a).fee || { status: 'pendente' };
 const confirmedOf = a => !!reen(a).enrollment_confirmed;
@@ -878,12 +1102,12 @@ const debtOf = a => reen(a).debt_status || 'pendente';
 /* Taxa de rematrícula por Pix do Asaas (função reenroll-pay). A confirmação é automática: a tela confere o pagamento a cada poucos segundos. */
 let PAY_TIMER = null;
 function stopPayPoll() { if (PAY_TIMER) { clearInterval(PAY_TIMER); PAY_TIMER = null; } }
-async function payCall(action, a) {
-  const { data, error } = await sb.functions.invoke('reenroll-pay', { body: { action, token: ST.token, athleteId: a.id } });
+async function payCall(action, a, extra = {}) {
+  const { data, error } = await sb.functions.invoke('reenroll-pay', { body: { action, token: ST.token, athleteId: a.id, ...extra } });
   if (error) {
-    let msg = 'Não foi possível falar com o pagamento agora. Tente de novo em instantes.';
-    try { const b = await error.context.json(); if (b?.error) msg = b.error; } catch (e) { /* mantém a mensagem padrão */ }
-    throw new Error(msg);
+    let msg = 'Não foi possível falar com o pagamento agora. Tente de novo em instantes.', needsCpf = false;
+    try { const b = await error.context.json(); if (b?.error) msg = b.error; needsCpf = !!b?.needs_cpf; } catch (e) { /* mantém a mensagem padrão */ }
+    throw Object.assign(new Error(msg), { needsCpf });
   }
   return data;
 }
@@ -969,7 +1193,6 @@ function renderDone() {
     : `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a taxa de R$ 40,00 por Pix para a rematrícula ser confirmada.`;
   $('#app').innerHTML = `<section class="screen done">
     <div class="seal">${paid ? icon('check') : icon('clock')}</div>
-    <div class="eyebrow">Rematrícula 2027</div>
     <h1>${title}</h1>
     <p class="lead">${msg} Os avisos sobre o início dos treinos chegam pelos canais oficiais da Apollo.</p>
     ${r.contract_version ? `<p><button class="btn" type="button" id="doneContract">${icon('file')} Baixar o contrato em PDF</button></p>` : ''}
@@ -1059,7 +1282,7 @@ function exit() { clearSession(); renderIdent(); toast('Você saiu. Até logo!')
   if (saved?.token) {
     ST.token = saved.token; ST.ident = saved.ident || '';
     $('#app').innerHTML = `<p class="muted" style="text-align:center;padding:40px 0">Carregando…</p>`;
-    try { await reload(); return renderHub(); } catch (e) { if (e.handled) return; clearSession(); }
+    try { await reload(); return enter(false); } catch (e) { if (e.handled) return; clearSession(); }
   }
   renderIdent('', false);
 })();
