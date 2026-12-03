@@ -102,6 +102,15 @@ begin
   ('Sophia da Silva Sene', '2026-11-01', 17690);
   -- Ajuste manual: nome da planilha (como está acima) → atleta, para quem tem o cadastro com outro nome. Vazio por padrão.
   create temporary table debt_alias(name text primary key, athlete_id uuid not null) on commit drop;
+  -- Conferidos no cadastro de produção em 03/12/2026 (grafias diferentes da planilha). Luana Corbani Pracz está INATIVA: o débito fica
+  -- registrado e vale se ela for reativada (inativo não consegue entrar no formulário).
+  insert into debt_alias(name, athlete_id) values
+    ('Iago Brandon Maciel da Silva', 'b27169a8-ef37-41fe-81bf-ba043bd4a20b'),
+    ('Leandro Freitas Pires', '7ed0726e-6a3b-4d49-a852-19a8503af572'),
+    ('Luana Corbani Pracz', '18bb3203-1de0-475d-877d-66644a92769b'),
+    ('Nathalia Calegalim Rocha', '5d64eee3-e628-4b7d-a4b6-f0423c91b696'),
+    ('Nicolas Assman', '42929030-6afb-4e6e-acd6-acb5ba0c5f1c'),
+    ('Sophia da Silva Sene', 'c9eeef18-562d-4b19-82b8-88e76e4b329c');
 
   create temporary table debt_match on commit drop as
     select s.name, coalesce(al.athlete_id, (select a.id from public.athletes a where a.is_active is true and private.reenroll_norm_name(a.full_name) = private.reenroll_norm_name(s.name))) as athlete_id,
