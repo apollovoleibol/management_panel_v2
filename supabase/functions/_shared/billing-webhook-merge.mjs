@@ -42,6 +42,8 @@ export async function mergePayment(admin, row, { subscription, providerPayment }
   for (const key of ['asaas_subscription_id', 'subscription_id', 'athlete_id', 'value_cents', 'net_cents', 'billing_type', 'due_date', 'paid_at', 'invoice_url', 'pix_transaction_id', 'pix_conciliation_id']) {
     if (value[key] == null && previous?.[key] != null) value[key] = previous[key];
   }
+  // Hora do pagamento: o primeiro registro vale (cartão: CONFIRMED chega antes de RECEIVED; avisos repetidos não mexem)
+  if (previous?.paid_at_ts || !PAID.has(status)) delete value.paid_at_ts;
   if (!previous?.policy_snapshot && subscription?.base_cents != null) {
     const method = ['PIX', 'CREDIT_CARD'].includes(value.billing_type) ? value.billing_type : subscription.method;
     const policy = ['PIX', 'CREDIT_CARD'].includes(method) ? await policyAtIssue(admin, subscription, providerPayment) : null;

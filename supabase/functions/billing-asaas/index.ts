@@ -8,6 +8,8 @@ import { firstDue } from '../_shared/billing-due.mjs';
 import {mergePayment} from '../_shared/billing-webhook-merge.mjs';
 import {assertEnabled} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
+import { revalidatePayment } from '../_shared/billing-payment.mjs';
+import { provider, paymentStore } from '../_shared/billing-runtime.ts';
 import {UserError,publicMessage,assertValueWithinLimits,limitsFrom,assertPayer,assertPolicyWithinLimits,hasSecondFactor,mfaRequired,rateFrom,assertUnderRate} from '../_shared/billing-guard.mjs';
 
 const origin = 'https://apollovoleibol.github.io';
@@ -332,6 +334,95 @@ Deno.serve(async request => {
         const pays = await asaas(`/subscriptions/${sub.asaas_subscription_id}/payments`);
         await upsertPayments(admin, sub, pays?.data || []);
       }
+      return json(200, { ok: true });
+    }
+    // ─── Mensalidades v3 (página da administração) ───
+    // Pix Copia e Cola de uma cobrança em aberto, com o valor do dia. Mensalidade: mesma revalidação da Área do atleta (multa e
+    // juros da política congelada; não troca a forma). Demais cobranças (avulsa, matrícula, rematrícula): o título como está no Asaas.
+    if (input.action === 'pix') {
+      if (typeof input.paymentId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.paymentId)) return json(400, { error: 'Cobrança inválida.' });
+      const { data: p } = await admin.from('billing_payments').select('*').eq('id', input.paymentId).eq('env', ENV).maybeSingle().throwOnError();
+      if (!p) return json(404, { error: 'Cobrança não encontrada.' });
+      if (!['PENDING', 'OVERDUE'].includes(p.status)) return json(409, { error: 'Esta cobrança não está em aberto.' });
+      await audit(admin, { actor: u.user.id, action: 'pix', athlete_id: p.athlete_id, subscription_id: p.subscription_id, value_cents: p.value_cents, detail: { payment: p.asaas_payment_id } });
+      if (p.subscription_id) {
+        const result = await revalidatePayment({ store: paymentStore(admin), provider, paymentId: p.id, env: ENV });
+        if (result.paid) return json(409, { error: 'Esta cobrança acabou de ser paga.', paid: true });
+        if (result.automaticDebit) return json(409, { error: 'Débito automático em andamento: aguarde a confirmação do Asaas.', automaticDebit: true });
+        return json(200, { payload: result.pix?.payload || null, valueCents: result.quote.value_cents, invoiceUrl: result.invoiceUrl });
+      }
+      const remote = await asaas(`/payments/${encodeURIComponent(p.asaas_payment_id)}`);
+      if (!['PENDING', 'OVERDUE'].includes(remote.status)) return json(409, { error: 'Esta cobrança não está mais em aberto no Asaas.' });
+      const q = ['PIX', 'UNDEFINED', 'BOLETO'].includes(remote.billingType) ? await asaas(`/payments/${encodeURIComponent(p.asaas_payment_id)}/pixQrCode`).catch(() => null) : null;
+      return json(200, { payload: q?.payload || null, valueCents: Math.round(Number(remote.value) * 100), invoiceUrl: remote.invoiceUrl || null });
+    }
+
+    // Débito de 2026 (Tecnofit): devolve o Pix que a família já gerou no formulário de rematrícula, se ainda valer.
+    // Não cria cobrança nova aqui: o valor e o prazo do débito são regra da rematrícula (reenroll-pay).
+    if (input.action === 'debt_pix') {
+      if (typeof input.athleteId !== 'string' || !/^[0-9a-f-]{36}$/i.test(input.athleteId)) return json(400, { error: 'Atleta inválido.' });
+      const { data: rows } = await admin.from('reenroll_debt_payments').select('asaas_payment_id,charged_cents,created_at').eq('athlete_id', input.athleteId)
+        .eq('method', 'PIX').eq('status', 'pendente').order('created_at', { ascending: false }).limit(3).throwOnError();
+      const today = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+      for (const row of rows || []) {
+        const remote = await asaas(`/payments/${encodeURIComponent(row.asaas_payment_id)}`).catch(() => null);
+        if (!remote || remote.status !== 'PENDING' || String(remote.dueDate || '') < today) continue;
+        const q = await asaas(`/payments/${encodeURIComponent(row.asaas_payment_id)}/pixQrCode`).catch(() => null);
+        if (q?.payload) return json(200, { payload: q.payload, valueCents: Math.round(Number(remote.value) * 100) });
+      }
+      return json(409, { error: 'A família ainda não gerou o Pix do débito: a mensagem leva o link da rematrícula.' });
+    }
+
+    // Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência)
+    if (input.action === 'charge') {
+      const payer = input.payer || {};
+      const doc = digits(payer.cpfCnpj), value = Math.round(Number(input.valueCents)), name = String(payer.name || '').trim();
+      const description = String(input.description || '').trim().slice(0, 120), due = String(input.dueDate || '');
+      const method = ['PIX', 'CREDIT_CARD', 'UNDEFINED'].includes(input.method) ? input.method : 'UNDEFINED';
+      const ref = /^\d{4}-(0[1-9]|1[0-2])-01$/.test(String(input.referenceMonth || '')) ? input.referenceMonth : null;
+      const today = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+      if (!input.athleteId || ![11, 14].includes(doc.length) || !name || !description || !Number.isSafeInteger(value) || value < 500 || value > 2147483647
+        || !/^\d{4}-\d{2}-\d{2}$/.test(due) || due < today) return json(400, { error: 'Dados da cobrança incompletos ou inválidos.' });
+      const { data: athlete } = await admin.from('athletes').select('id,cpf,parent_cpf').eq('id', input.athleteId).maybeSingle().throwOnError();
+      if (!athlete) return json(404, { error: 'Atleta não encontrado.' });
+      const limits = limitsFrom(guardEnv);
+      assertValueWithinLimits({ valueCents: value, baseCents: 0, limits });
+      assertPayer({ payerDoc: doc, athlete, overrideReason: String(input.payerOverrideReason || '').trim().slice(0, 300) });
+      const since = new Date(Date.now() - 24 * 3600e3).toISOString();
+      const { count: userCount } = await admin.from('billing_audit_log').select('id', { count: 'exact', head: true }).eq('env', ENV).in('action', ['create', 'charge']).eq('actor', u.user.id).gte('at', since).throwOnError();
+      const { count: dayCount } = await admin.from('billing_audit_log').select('id', { count: 'exact', head: true }).eq('env', ENV).in('action', ['create', 'charge']).gte('at', since).throwOnError();
+      assertUnderRate({ userCount: userCount || 0, dayCount: dayCount || 0, rate: rateFrom(guardEnv) });
+      let { data: customer } = await admin.from('billing_customers').select('*').eq('env', ENV).eq('cpf_cnpj', doc).maybeSingle().throwOnError();
+      if (!customer) {
+        ({ data: customer } = await admin.from('billing_customers').insert({ env: ENV, name, cpf_cnpj: doc, email: payer.email || null, phone: digits(payer.phone) || null }).select().single().throwOnError());
+      }
+      customer = await ensureAsaasCustomer(admin, customer, athlete.id);
+      // Atraso: multa e juros nativos do Asaas a partir das regras em vigor (a revalidação própria vale só para mensalidades)
+      const { data: rule } = await admin.from('billing_policy_versions').select('policy').order('version', { ascending: false }).limit(1).single().throwOnError();
+      const policy = validatePolicy(rule.policy), tier = policy.tiers[0];
+      const rules = input.applyRules !== false && policy.enabled;
+      const fine = rules ? (policy.fine.type === 'FIXED' ? { value: policy.fine.value / 100, type: 'FIXED' } : { value: policy.fine.value, type: 'PERCENTAGE' }) : { value: 0, type: 'PERCENTAGE' };
+      const interest = { value: rules && tier ? Math.min(10, tier.period === 'day' ? tier.rate * 30 : tier.period === 'week' ? tier.rate * 30 / 7 : tier.rate) : 0, type: 'PERCENTAGE' };
+      const ext = `avulsa:${crypto.randomUUID()}`;
+      await audit(admin, { actor: u.user.id, action: 'charge', athlete_id: athlete.id, value_cents: value, detail: { description, due, method, ext } });
+      const pay = await asaas('/payments', { method: 'POST', body: JSON.stringify({ customer: customer.asaas_id, billingType: method, value: value / 100, dueDate: due,
+        description: description.slice(0, 500), externalReference: ext, fine, interest, discount: { value: 0, type: 'PERCENTAGE' } }) });
+      await mergePayment(admin, { env: ENV, asaas_payment_id: pay.id, subscription_id: null, athlete_id: athlete.id, value_cents: Math.round(Number(pay.value) * 100),
+        net_cents: pay.netValue == null ? null : Math.round(Number(pay.netValue) * 100), billing_type: pay.billingType, status: pay.status, due_date: pay.dueDate,
+        paid_at: null, invoice_url: pay.invoiceUrl || null, updated_at: new Date().toISOString() }, {});
+      const { data: saved } = await admin.from('billing_payments').update({ kind: 'avulsa', description, reference_month: ref, created_by: u.user.id })
+        .eq('asaas_payment_id', pay.id).select('id').single().throwOnError();
+      return json(200, { ok: true, id: saved.id, invoiceUrl: pay.invoiceUrl || null });
+    }
+
+    // Cancelar cobrança avulsa ainda em aberto (some no Asaas e não pode mais ser paga)
+    if (input.action === 'charge_cancel') {
+      const { data: p } = await admin.from('billing_payments').select('*').eq('id', String(input.paymentId || '')).eq('env', ENV).maybeSingle().throwOnError();
+      if (!p || p.kind !== 'avulsa') return json(404, { error: 'Cobrança avulsa não encontrada.' });
+      if (!['PENDING', 'OVERDUE'].includes(p.status)) return json(409, { error: 'Só cobranças em aberto podem ser canceladas.' });
+      await audit(admin, { actor: u.user.id, action: 'charge_cancel', athlete_id: p.athlete_id, value_cents: p.value_cents, detail: { payment: p.asaas_payment_id } });
+      await asaas(`/payments/${encodeURIComponent(p.asaas_payment_id)}`, { method: 'DELETE' });
+      await admin.from('billing_payments').update({ status: 'DELETED', updated_at: new Date().toISOString() }).eq('id', p.id).in('status', ['PENDING', 'OVERDUE']).throwOnError();
       return json(200, { ok: true });
     }
     return json(400, { error: 'Ação desconhecida.' });

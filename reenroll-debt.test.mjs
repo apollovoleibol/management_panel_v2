@@ -167,6 +167,6 @@ test('a tela de débito confere ao voltar ao primeiro plano (visibilidade, foco,
 
 test('o webhook não consulta o Pix Automático para as cobranças avulsas da rematrícula (taxa e débito)', () => {
   const src = readFileSync(new URL('./supabase/functions/billing-webhook/index.ts', import.meta.url), 'utf8').split('\r\n').join('\n');
-  assert.ok(src.includes("const ownReenroll=/^reenroll(-debt)?:/.test(String(p.externalReference"), 'define ownReenroll pela referência externa');
+  assert.ok(src.includes("const ownReenroll=/^(reenroll(-debt)?|avulsa):/.test(String(p.externalReference"), 'define ownReenroll pela referência externa (rematrícula, débito e avulsas da administração)');
   assert.ok(src.includes('!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction'), 'ownReenroll evita firstPaymentContext');
 });

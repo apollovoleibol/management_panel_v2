@@ -1,9 +1,10 @@
-/* Mensalidades (Asaas): visão do mês, atrasos e mensalidades por atleta.
+/* Mensalidades (Asaas): criação da mensalidade recorrente, mensagens e ações sobre a assinatura.
+   A página em si (resumo, grade, cobranças, configurações, planos e relatórios) fica em mens-page.js / mens-config.js / mens-reports.js.
    A administração cria a mensalidade; quem paga (atleta adulto ou responsável) escolhe a forma na Área do atleta. */
 'use strict';
 
 const BILL = { loaded: false, loading: false, error: '', subs: [], pays: [], customers: new Map() };
-const BILL_SANDBOX = true;
+const BILL_SANDBOX = false; // Asaas em produção desde 04/12/2026
 const BILL_VIEW = { tab: 'month', q: '' };
 const BILL_PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 const BILL_OPEN = new Set(['PENDING', 'OVERDUE']);
@@ -47,6 +48,7 @@ async function billingLoad(force = false) {
     BILL.loaded = true;
   } catch (e) { BILL.error = e.message || 'Não foi possível carregar as mensalidades.'; }
   BILL.loading = false;
+  if (typeof mensLoad === 'function') return mensLoad(true); // a página nova recarrega e redesenha
   if (S.page === 'billing') render();
 }
 
@@ -61,7 +63,8 @@ function billMatches(athleteId) {
   return String(a?.name || '').toLowerCase().includes(q);
 }
 
-function renderBilling() {
+// Versão anterior da página (até a v2.26). A página em uso é renderBilling, em mens-page.js.
+function renderBillingLegacy() {
   if (!BILL.loaded && !BILL.loading) billingLoad();
   const today = billToday(), cur = seasonClampMonth(today.slice(0, 7));
   const subOf = id => BILL.subs.find(s => s.id === id);
@@ -144,7 +147,7 @@ async function billingForm() {
         <div class="field"><label for="blPhone">WhatsApp</label><input class="input" id="blPhone" inputmode="tel"></div></div></fieldset>
     <div class="field hide" id="blPayerReasonBox"><label for="blPayerReason">Por que quem paga não é o atleta nem o responsável cadastrado? *</label><input class="input" id="blPayerReason" maxlength="300" placeholder="Ex.: o tio paga a mensalidade"></div>
     <div class="row2"><div class="field"><label for="blValue">Valor mensal (R$) *</label><input class="input" id="blValue" inputmode="decimal" placeholder="0,00"><span class="hint" id="blPlanHint"></span></div>
-      <div class="field"><label for="blDay">Vence todo dia *</label><input class="input" id="blDay" type="number" min="1" max="28" value="10"></div></div>
+      <div class="field"><label for="blDay">Vence todo dia *</label><input class="input" id="blDay" type="number" min="1" max="28" value="${typeof mensSettings === 'function' ? mensSettings().due_day : 10}"></div></div>
     <div class="field hide" id="blOverrideBox"><label for="blOverride">Por que o valor é diferente do pacote? *</label><input class="input" id="blOverride" maxlength="300" placeholder="Ex.: bolsa parcial, irmãos, valor antigo"></div>
     <p class="hint billing-price-preview" id="blPricePreview" role="status" aria-live="polite"></p>
     <details class="bl-advanced"><summary>A família não usa a Área do atleta? Definir a forma agora</summary>

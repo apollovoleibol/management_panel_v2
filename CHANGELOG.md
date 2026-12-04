@@ -1,5 +1,24 @@
 # Histórico de versões
 
+## v2.27.0 · Mensalidades v3: o Huddle no lugar do Tecnofit — (proposta, ainda não publicada)
+
+- Página **Mensalidades** refeita em seis abas, com o resumo financeiro no topo: previsto no mês, recebido no mês e no ano, a receber, inadimplência e taxa de pagamento em dia.
+- **Visão geral:** todos os atletas ativos, com 12 quadradinhos por ano nas mesmas cores e ícones da Área do atleta. A regra do status do mês é a mesma: `mens-core.test.cjs` extrai `monthStatus` de `portal-billing.js` e compara 20 mil casos. Menores mostram o responsável. Filtros por mês, situação, plano, equipe, técnico, núcleo e forma de pagamento, e agrupamento com subtotais. Exportação em CSV.
+- **Cobranças:** mês a mês, começando pelo mês vigente, mais o filtro "Inadimplentes · todos os meses". Mostra dias desde o vencimento, valor devido, detalhe ao clicar e botão de WhatsApp. Para inadimplentes, o botão leva o Pix Copia e Cola gerado pelo servidor com o valor do dia. O botão **Nova cobrança** lança cobranças avulsas no Asaas, e uma cobrança avulsa em aberto pode ser cancelada.
+- **Pacotes:** a aba de pacotes e pedidos de saída da versão anterior foi mantida.
+- **Configurações:** vencimento padrão, bonificação por pagamento em dia, modelos editáveis das mensagens de WhatsApp e resumo de multa, juros e ajuste por forma. Essas três regras continuam no editor versionado já existente.
+- **Planos:** por equipe e ciclo, cada opção de frequência com os dias da semana, o horário e a mensalidade. Grava em `reenroll_offers`, a mesma tabela da rematrícula e do contrato 2027. Opcionalmente atualiza também os planos da matrícula.
+- **Relatórios:** mapa anual, inadimplência, envelhecimento da dívida, previsto × recebido (bruto, taxa e líquido), recebimentos, receita por grupo, cobranças avulsas e atletas sem mensalidade. Exportação em CSV ou Excel (.xlsx), por relatório ou no pacote completo.
+- **Data e hora de cada pagamento** (`billing_payments.paid_at_ts`):
+  - **Origem:** o Asaas só informa a data na cobrança, então o instante vem do aviso de pago do webhook (`dateCreated`, horário de Brasília). Sem esse campo, vale a hora em que o aviso chegou.
+  - **Regra:** vale o primeiro aviso de pago. No cartão, é a hora da confirmação, não a do repasse.
+  - **Pagamentos antigos:** a migração 073 recupera a hora a partir dos avisos já guardados em `billing_events`.
+  - **Onde aparece:** no detalhe da cobrança, na exportação e no relatório de Recebimentos (com hora, dia da semana e antecedência em relação ao vencimento).
+  - **Relatório novo:** "Horário dos pagamentos", com um mapa de faixa de horário × dia da semana.
+- Removido o aviso "Ambiente de testes do Asaas", que ainda aparecia em produção.
+- Servidor (aplicar junto): migração 073 e as ações `pix`, `debt_pix`, `charge` e `charge_cancel` em `billing-asaas`. O webhook passa a tratar `avulsa:` como cobrança própria.
+- Prévia local com dados fictícios em `preview-mensalidades-huddle.html`, que não grava nada.
+
 ## v2.26.5 · Ofertas de rematrícula 2027 com chaves explícitas (equipe-Nx-2027) — 2026-12-04
 
 - Migração 071 (**já aplicada em produção em 04/12/2026**): as 20 chaves de `reenroll_offers` passam a `{equipe}-{N}x-2027` (ex.: `armstrong` → `armstrong-3x-2027`, `escolinha-c` → `escolinha-c-2x-2027`, `adulto-misto-sex` → `adulto-misto-1x-2027`) e o `slot_group` ganha `-2027`. `reenrollments.offer_key` acompanha (FK com `ON UPDATE CASCADE`). Nada de 2026 muda. Nenhuma função do banco citava as chaves por nome.

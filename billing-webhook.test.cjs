@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { stripTypeScriptTypes } = require('node:module');
 const guard = require('./supabase/functions/_shared/billing-guard.mjs');
+const kindModule = require('./supabase/functions/_shared/billing-kind.mjs');
 const mergeModule = import('./supabase/functions/_shared/billing-webhook-merge.mjs');
 const pixModule = import('./supabase/functions/_shared/billing-pix-automatic.mjs');
 const replaceModule = import('./supabase/functions/_shared/billing-replace.mjs');
@@ -82,7 +83,7 @@ function harness(failures = [], paymentExtra = {}) {
       if(typeof remote==='number')return new Response('{}',{status:remote});
       return new Response(JSON.stringify(remote),{status:200});}
     const body=state.provider.get(key);if(!body)throw new Error(`Unexpected provider lookup ${url}`);return new Response(JSON.stringify(body),{status:200});};
-  vm.runInNewContext(source, { Response, Request, fetch:providerFetch, safeEqual: guard.safeEqual, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
+  vm.runInNewContext(source, { Response, Request, fetch:providerFetch, safeEqual: guard.safeEqual, ...kindModule, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
     applyPixAutomaticEvent:(...args)=>pixModule.then(m=>m.applyPixAutomaticEvent(...args)),finishReplacement:(...args)=>replaceModule.then(m=>m.finishReplacement(...args)),
     activatePackage:async args=>{state.packageActivations.push(args.paymentId);return {handled:false};},PACKAGE_PAID:new Set(['RECEIVED','CONFIRMED','RECEIVED_IN_CASH']),
     firstPaymentContext:(...args)=>pixModule.then(m=>m.firstPaymentContext(...args)),reconcileFirstPayment:(...args)=>pixModule.then(m=>m.reconcileFirstPayment(...args)),
