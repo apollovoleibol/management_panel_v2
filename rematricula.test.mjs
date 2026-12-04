@@ -49,6 +49,9 @@ await db.exec(readFileSync('supabase/migrations/055_rematricula_vagas_dias_rascu
 // Antes da 066: Funcel já tem a equipe da Sub-15/16 feminino (as novas herdam o local dela)
 await db.exec(`insert into public.teams(name, category) values ('Sub-15/16/17 Feminino', 'Sub-16'), ('Adulto Iniciante B (Núcleo Funcel)', 'Adulto')`);
 await db.exec(readFileSync('supabase/migrations/066_quadro_turmas_2027_comunicado15.sql', 'utf8'));
+// 071: chaves das ofertas viram {equipe}-{N}x-2027 (reaplicar é inofensivo)
+await db.exec(readFileSync('supabase/migrations/071_chaves_ofertas_2027.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/071_chaves_ofertas_2027.sql', 'utf8'));
 
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', KID = 'aaaaaaaa-0000-4000-8000-000000000002', SIB = 'aaaaaaaa-0000-4000-8000-000000000003', OLD = 'aaaaaaaa-0000-4000-8000-000000000004';
@@ -93,17 +96,17 @@ assert.equal(data.contract, CONTRATO_VERSION, 'server and contract text agree on
 // Turmas do banco = Anexo I do contrato
 assert.deepEqual(data.offers.map(o => [o.key, o.label, o.days, o.time, o.freq]), TURMAS_2027.map(t => [t.key, t.label, t.days, t.time, t.freq]), 'offers match contract annex I');
 // Valores só no banco (o arquivo público do contrato não traz preços)
-const FEES = { 'escolinha-b': 11090, 'escolinha-c-1x': 11090, 'escolinha-c': 17990, 'pre-equipe': 11090, 'sub-17-18-m': 15990, 'sub-16-17-f': 19490, johnson: 10490, 'pre-equipe-b': 17990, 'sub-15-16-f': 10000, 'sub-15-16-m': 10000, 'adulto-misto-seg-qua': 15990, 'adulto-misto-sex': 10990, aldrin: 10490, borman: 10490, collins: 10490, hopper: 10490, 'armstrong-1x': 10990, 'armstrong-2x': 15990, armstrong: 19000 };
+const FEES = { 'escolinha-b-1x-2027': 11090, 'escolinha-c-1x-2027': 11090, 'escolinha-c-2x-2027': 17990, 'pre-equipe-1x-2027': 11090, 'sub-17-18-m-2x-2027': 15990, 'sub-16-17-f-3x-2027': 19490, 'johnson-1x-2027': 10490, 'pre-equipe-b-2x-2027': 17990, 'sub-15-16-f-2x-2027': 10000, 'sub-15-16-m-2x-2027': 10000, 'adulto-misto-2x-2027': 15990, 'adulto-misto-1x-2027': 10990, 'aldrin-1x-2027': 10490, 'borman-1x-2027': 10490, 'collins-1x-2027': 10490, 'hopper-1x-2027': 10490, 'armstrong-1x-2027': 10990, 'armstrong-2x-2027': 15990, 'armstrong-3x-2027': 19000 };
 assert.deepEqual(Object.fromEntries(data.offers.map(o => [o.key, o.fee_cents])), FEES, 'class fees come from the database');
 assert.ok(TURMAS_2027.every(t => !('fee_cents' in t)), 'public contract file has no prices');
-assert.equal(data.offers.find(o => o.key === 'escolinha-b').team_id, T2, 'offer linked to existing team by name');
-assert.equal(data.offers.find(o => o.key === 'collins').team_id, T1);
+assert.equal(data.offers.find(o => o.key === 'escolinha-b-1x-2027').team_id, T2, 'offer linked to existing team by name');
+assert.equal(data.offers.find(o => o.key === 'collins-1x-2027').team_id, T1);
 // Comunicado 15/2026 (066): Escolinha D fora do quadro; turmas novas ligadas às equipes criadas
 assert.equal((await q(`select count(*)::int n from public.teams where name = 'Sub-15/16 Masculino' and available_for_booking is false`))[0].n, 1, 'new team is hidden from booking until 2027');
 assert.equal((await q(`select count(*)::int n from public.teams where name = 'Adulto Misto'`))[0].n, 0, 'no duplicate Adulto Misto team: offers use the existing Funcel team');
-assert.equal((await q(`select is_active from public.reenroll_offers where key = 'escolinha-d'`))[0].is_active, false, 'Escolinha D inactive');
-assert.ok(['sub-15-16-m', 'adulto-misto-sex'].every(k => data.offers.find(o => o.key === k).team_id), 'new offers are linked to the teams created by 066');
-assert.equal(data.offers.find(o => o.key === 'adulto-misto-sex').team_id, data.offers.find(o => o.key === 'adulto-misto-seg-qua').team_id, 'adulto misto offers share one team');
+assert.equal((await q(`select is_active from public.reenroll_offers where key = 'escolinha-d-2x-2027'`))[0].is_active, false, 'Escolinha D inactive');
+assert.ok(['sub-15-16-m-2x-2027', 'adulto-misto-1x-2027'].every(k => data.offers.find(o => o.key === k).team_id), 'new offers are linked to the teams created by 066');
+assert.equal(data.offers.find(o => o.key === 'adulto-misto-1x-2027').team_id, data.offers.find(o => o.key === 'adulto-misto-2x-2027').team_id, 'adulto misto offers share one team');
 await fails(call('reenroll_get', 'token-invalido'), /sessão expirou/, 'invalid token is rejected');
 
 // Responsável por WhatsApp (formato antigo, sem o 9) e irmão na mesma sessão
@@ -198,16 +201,16 @@ assert.equal(mine.saude.q14_text, 'Insulina', 'saved answers come back to the fo
 await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'x' }), /Escolha a turma/i);
 await fails(call('reenroll_contract_preview', adultToken, ADULT, true), /antes do contrato/, 'contract needs the chosen class');
 // Dias de treino: turmas com escolha exigem exatamente os dias da frequência
-await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x', days: ['seg'] }), /Escolha 2 dias/, '2x needs two days');
-await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x', days: ['seg', 'ter'] }), /Escolha 2 dias/, 'only the class days');
-await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-c-1x' }), /Escolha o dia/, '1x needs the day');
-await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x', days: ['sab', 'seg', 'sab'] });
+await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x-2027', days: ['seg'] }), /Escolha 2 dias/, '2x needs two days');
+await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x-2027', days: ['seg', 'ter'] }), /Escolha 2 dias/, 'only the class days');
+await fails(call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-c-1x-2027' }), /Escolha o dia/, '1x needs the day');
+await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'armstrong-2x-2027', days: ['sab', 'seg', 'sab'] });
 assert.deepEqual((await q(`select train_days from public.reenrollments where athlete_id = $1`, [ADULT]))[0].train_days, ['seg', 'sab'], 'days saved in class order');
 assert.equal((await call('reenroll_contract_preview', adultToken, ADULT, false)).data.turma.days, 'Segunda, sábado', 'contract shows the chosen days');
 // Escolha feita antes da 055 (sem dias): a etapa da turma volta a faltar
 await q(`update public.reenrollments set train_days = null where athlete_id = $1`, [ADULT]);
 assert.ok((await q(`select private.reenroll_missing(r) as m from public.reenrollments r where athlete_id = $1`, [ADULT]))[0].m.includes('equipe'), 'class with day choice needs the days');
-await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-b', note: 'Quero treinar à noite', days: ['seg'] });
+await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-b-1x-2027', note: 'Quero treinar à noite', days: ['seg'] });
 assert.equal((await q(`select train_days from public.reenrollments where athlete_id = $1`, [ADULT]))[0].train_days, null, 'fixed-day class keeps no chosen days');
 const preview = await call('reenroll_contract_preview', adultToken, ADULT, false);
 assert.equal(preview.version, CONTRATO_VERSION);
@@ -229,8 +232,8 @@ assert.deepEqual(row.contract_data, preview.data, 'accepted data equals the prev
 await fails(call('reenroll_finish', adultToken, ADULT), /pagamento/, 'cannot finish without the Pix receipt');
 
 // Alterar dados depois do aceite exige aceitar de novo
-await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'collins' });
-r = await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-b' });
+await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'collins-1x-2027' });
+r = await call('reenroll_save', adultToken, ADULT, 'equipe', { offer_key: 'escolinha-b-1x-2027' });
 assert.ok(r.missing.includes('termos'), 'changing the class voids the previous acceptance');
 await call('reenroll_save', adultToken, ADULT, 'termos', TERMS);
 
@@ -246,12 +249,12 @@ await fails(call('reenroll_attach_fee', adultToken, ADULT, slot.path, 'pix.jpg',
 
 // ─── Conclusão ───
 const vagasOf = async key => (await call('reenroll_get', adultToken)).offers.find(o => o.key === key).vagas;
-assert.deepEqual(await vagasOf('escolinha-b'), { sab: 25 }, '25 places per training day');
-assert.deepEqual(await vagasOf('armstrong-1x'), { seg: 25, qua: 25, sab: 25 });
+assert.deepEqual(await vagasOf('escolinha-b-1x-2027'), { sab: 25 }, '25 places per training day');
+assert.deepEqual(await vagasOf('armstrong-1x-2027'), { seg: 25, qua: 25, sab: 25 });
 await q(`update public.reenrollments set drafts = '{"saude":{"estatura":"1"}}' where athlete_id = $1`, [ADULT]);
 r = await call('reenroll_finish', adultToken, ADULT);
 assert.equal(r.ok, true);
-assert.deepEqual(await vagasOf('escolinha-b'), { sab: 24 }, 'a finished re-enrollment takes a place');
+assert.deepEqual(await vagasOf('escolinha-b-1x-2027'), { sab: 24 }, 'a finished re-enrollment takes a place');
 assert.equal((await q(`select drafts from public.reenrollments where athlete_id = $1`, [ADULT]))[0].drafts, null, 'finishing clears drafts');
 const a = (await q(`select * from public.athletes where id = $1`, [ADULT]))[0];
 assert.equal(a.email, 'nova@exemplo.com');
@@ -306,7 +309,7 @@ assert.equal(byId[ADULT].offer_label, 'Escolinha B');
 assert.equal(byId[ADULT].image_consent, false);
 const ct = await call('reenroll_staff_contract', ADULT);
 assert.equal(ct.hash, HASH);
-assert.equal(ct.data.turma.key, 'escolinha-b');
+assert.equal(ct.data.turma.key, 'escolinha-b-1x-2027');
 await fails(call('reenroll_staff_fee', ADULT, 'reject', ''), /motivo/, 'rejection needs a reason');
 await call('reenroll_staff_fee', ADULT, 'reject', 'Valor diferente de R$ 40');
 await as(null);

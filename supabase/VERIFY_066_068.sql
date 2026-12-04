@@ -1,10 +1,10 @@
 -- Verificação das migrações 066, 067 e 068 (SOMENTE LEITURA). Esperado: todas as linhas com ok = true.
-select 'Escolinha D desativada nas ofertas' as item, exists (select 1 from public.reenroll_offers where key = 'escolinha-d' and not is_active) as ok
+select 'Escolinha D desativada nas ofertas' as item, exists (select 1 from public.reenroll_offers where key = 'escolinha-d-2x-2027' and not is_active) as ok
 union all select 'ofertas ativas = 19 (Anexo I)', (select count(*) = 19 from public.reenroll_offers where is_active and season = 2027)
-union all select 'Pré-equipe B: terça e quinta, 17h–18h', exists (select 1 from public.reenroll_offers where key = 'pre-equipe-b' and days = 'Terça e quinta' and time_label = '17h–18h')
-union all select 'Sub-16/17 feminino: terça, quinta e sexta (3x)', exists (select 1 from public.reenroll_offers where key = 'sub-16-17-f' and days = 'Terça, quinta e sexta' and freq = '3x por semana')
-union all select 'Aldrin 10h15–12h15 e Borman 12h15–14h15', (select count(*) = 2 from public.reenroll_offers where (key = 'aldrin' and time_label = '10h15–12h15') or (key = 'borman' and time_label = '12h15–14h15'))
-union all select 'turmas novas ligadas a equipes', (select count(*) = 3 from public.reenroll_offers where key in ('sub-15-16-m', 'adulto-misto-seg-qua', 'adulto-misto-sex') and team_id is not null)
+union all select 'Pré-equipe B: terça e quinta, 17h–18h', exists (select 1 from public.reenroll_offers where key = 'pre-equipe-b-2x-2027' and days = 'Terça e quinta' and time_label = '17h–18h')
+union all select 'Sub-16/17 feminino: terça, quinta e sexta (3x)', exists (select 1 from public.reenroll_offers where key = 'sub-16-17-f-3x-2027' and days = 'Terça, quinta e sexta' and freq = '3x por semana')
+union all select 'Aldrin 10h15–12h15 e Borman 12h15–14h15', (select count(*) = 2 from public.reenroll_offers where (key = 'aldrin-1x-2027' and time_label = '10h15–12h15') or (key = 'borman-1x-2027' and time_label = '12h15–14h15'))
+union all select 'turmas novas ligadas a equipes', (select count(*) = 3 from public.reenroll_offers where key in ('sub-15-16-m-2x-2027', 'adulto-misto-2x-2027', 'adulto-misto-1x-2027') and team_id is not null)
 union all select 'Sub-15/16 Masculino criada fora do agendamento (até a liberação)', (select count(*) = 1 from public.teams where name = 'Sub-15/16 Masculino' and available_for_booking is false)
 union all select 'tabela team_season_schedules', to_regclass('public.team_season_schedules') is not null
 union all select 'grade 2027 semeada (15 equipes ativas + Escolinha D inativa)', (select count(*) filter (where active) = 15 and count(*) filter (where not active) = 1 from public.team_season_schedules where season = 2027)

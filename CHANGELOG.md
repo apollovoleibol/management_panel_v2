@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.26.5 · Ofertas de rematrícula 2027 com chaves explícitas (equipe-Nx-2027) — 2026-12-04
+
+- Migração 071 (**já aplicada em produção em 04/12/2026**): as 20 chaves de `reenroll_offers` passam a `{equipe}-{N}x-2027` (ex.: `armstrong` → `armstrong-3x-2027`, `escolinha-c` → `escolinha-c-2x-2027`, `adulto-misto-sex` → `adulto-misto-1x-2027`) e o `slot_group` ganha `-2027`. `reenrollments.offer_key` acompanha (FK com `ON UPDATE CASCADE`). Nada de 2026 muda. Nenhuma função do banco citava as chaves por nome.
+- `js/contrato-2027.js` (Anexo I) usa as chaves novas e é carregado com `?v=10`; **precisa ser publicado junto** com a 071, pois o Anexo I casa com o banco pela chave. Rollback: `ROLLBACK_071.sql` + arquivo antigo.
+- Migração 072 registra o que foi feito direto em produção: mensalidades da Armstrong 2027 (1x R$ 119,90 · 2x R$ 169,90 · 3x R$ 199,90), Borman no Núcleo PUC e Jean como técnico principal do Sub-15/16 Masculino.
+- `rematricula.test.mjs` aplica a 071 (duas vezes, para provar que reaplicar não muda nada).
+
 ## v2.26.4 · Webhook do Asaas: nenhum Pix avulso consulta a API de transações Pix sem Pix Automático ativo — 2026-12-04
 
 - A correção da v2.26.3 cobria só as cobranças da rematrícula. Qualquer outro Pix avulso (por exemplo, uma cobrança criada à mão no painel do Asaas) ainda consultava `/pix/transactions` e, em produção, recebia 403 e derrubava o webhook com 500.
