@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.26.3 · Webhook do Asaas: cobranças avulsas da rematrícula não consultam o Pix Automático — 2026-12-04
+
+- O primeiro pagamento real de débito (Pix) fez o `billing-webhook` responder **500** ("Pix Automatic lookup failed (403)"): a chave de produção não tem acesso à API do Pix Automático, e o webhook consultava essa API para todo Pix sem assinatura. O Asaas avisou por e-mail e penalizou o webhook (a fila é pausada após 15 tentativas).
+- As cobranças avulsas da rematrícula (`reenroll:` da taxa e `reenroll-debt:` do débito) passam a ser reconhecidas pela referência externa e não consultam aquela API. O pagamento do débito continua sendo baixado pela tela e, agora, também pelo webhook.
+- Para as mensalidades por Pix Automático, o acesso da chave a essa API precisa ser resolvido à parte antes de usá-las em produção.
+
 ## v2.26.2 · Asaas: sem notificações de e-mail e SMS — 2026-12-04
 
 - Todo cliente criado no Asaas pelo sistema (mensalidades, matrícula, pacotes e débito da rematrícula) nasce com `notificationDisabled: true`. O Asaas cobra um **pacote de notificações (e-mail + SMS) por cobrança paga**: R$ 0,99 em promoção até 28/02/2027 e, pela etiqueta da tela de taxas, R$ 1,99 depois. Conferido no extrato de produção: 5 avisos (2 SMS e 3 e-mails) geraram uma única "Taxa de mensageria" de R$ 0,99.

@@ -121,7 +121,10 @@ Deno.serve(async request => {
       const {data:ownPackage}=await admin.from('billing_packages').select('id').eq('env',ENV).eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
       // Primeira mensalidade da matrícula: avulsa, sem assinatura. Não consulta o Pix Automático e já nasce ligada ao atleta.
       const {data:ownEnrollment}=await admin.from('enrollments').select('id,athlete_id').eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
-      const initial=!ownPackage && !ownEnrollment && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
+      // Cobranças avulsas da rematrícula (taxa "reenroll:<id>" e débito "reenroll-debt:<atleta>") não são Pix Automático: não consulta aquela API.
+      // Em produção a chave não tem acesso a ela (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
+      const ownReenroll=/^reenroll(-debt)?:/.test(String(p.externalReference || ''));
+      const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
       // Cobrança pode chegar antes de SUBSCRIPTION_CREATED. O checkout identifica
