@@ -90,7 +90,7 @@ async function confirmedPayment(p: any, event: string) {
   return { ...p, id: remote.id, status: remote.deleted ? 'DELETED' : remote.status, value: remote.value, netValue: remote.netValue,
     billingType: remote.billingType, dueDate: remote.dueDate, paymentDate: remote.paymentDate, clientPaymentDate: remote.clientPaymentDate,
     invoiceUrl: remote.invoiceUrl, subscription: remote.subscription ?? p.subscription, checkoutSession: remote.checkoutSession ?? p.checkoutSession,
-    pixTransaction: remote.pixTransaction ?? p.pixTransaction, customer: remote.customer ?? p.customer };
+    pixTransaction: remote.pixTransaction ?? p.pixTransaction, customer: remote.customer ?? p.customer, externalReference: remote.externalReference ?? p.externalReference };
 }
 
 Deno.serve(async request => {
@@ -142,6 +142,14 @@ Deno.serve(async request => {
       if(initial?.authorization && sub)await reconcileFirstPayment(admin,initial.authorization,sub,ENV);
       // Pagamento de pacote confirmado: ativa o pacote (idempotente; o aviso pode repetir)
       if (PACKAGE_PAID.has(String(p.status)) && String(evt.event).startsWith('PAYMENT_')) await activatePackage({ admin, env: ENV, asaas: providerCall, paymentId: p.id });
+      // Débito de 2026 pago pelo formulário de rematrícula (externalReference "reenroll-debt:<atleta>"): dá a baixa na hora, sem depender
+      // da tela aberta. Só usa o status e o valor da consulta ao Asaas (confirmedPayment). Se falhar, a tela confere de novo ao ser aberta.
+      const debtRef = /^reenroll-debt:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(String(p.externalReference || ''));
+      if (debtRef && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(String(p.status)) && String(evt.event).startsWith('PAYMENT_')) {
+        try {
+          await admin.rpc('reenroll_debt_paid', { p_athlete: debtRef[1], p_payment_id: p.id, p_value_cents: Math.round(Number(p.value) * 100) }).throwOnError();
+        } catch (e) { console.error('reenroll debt paid failed', (e as Error)?.message); }
+      }
       // Estorno confirmado pelo Asaas (o pagamento foi reconsultado acima): a devolução do pacote aprovada vira "devolvida"
       if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED'].includes(evt.event)) await settleExitRefund({ admin, env: ENV, paymentId: p.id });
     }

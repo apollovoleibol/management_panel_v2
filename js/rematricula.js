@@ -1096,7 +1096,12 @@ async function debtSync(a, quiet = false) {
   }
 }
 // Voltou da aba do cartão: confere na hora, sem esperar o próximo ciclo
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ST.screen === 'debt' && DEBT?.a && DEBT.p?.state === 'pending') debtSync(DEBT.a, true); });
+// Voltou do app do banco (ou da aba do cartão): confere na hora, sem esperar o próximo ciclo. Cobre visibilidade, foco, volta de página e rede.
+const debtRecheck = () => { if (!document.hidden && ST.screen === 'debt' && DEBT?.a && DEBT.p?.state === 'pending') debtSync(DEBT.a, true); };
+document.addEventListener('visibilitychange', debtRecheck);
+window.addEventListener('focus', debtRecheck);
+window.addEventListener('pageshow', debtRecheck);
+window.addEventListener('online', debtRecheck);
 
 /* Taxa de rematrícula (Pix) */
 const feeOf = a => reen(a).fee || { status: 'pendente' };

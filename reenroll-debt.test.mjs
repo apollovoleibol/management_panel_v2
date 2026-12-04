@@ -151,3 +151,16 @@ test('Pix: se o QR Code ainda não existe logo após criar a cobrança, tenta de
   const r = await run(w, { action: 'debt_create', method: 'PIX' });
   assert.equal(r.pix.payload, 'PIX-ATRASADO'); assert.equal(n, 3);
 });
+
+test('o webhook dá a baixa do débito da rematrícula (só com pagamento conferido no Asaas e sem derrubar o aviso se falhar)', () => {
+  const src = readFileSync(new URL('./supabase/functions/billing-webhook/index.ts', import.meta.url), 'utf8');
+  assert.match(src, /reenroll-debt:/); assert.match(src, /reenroll_debt_paid/);
+  assert.match(src, /\['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'\]\.includes\(String\(p\.status\)\)/, 'status vem da consulta ao Asaas');
+  assert.match(src, /externalReference: remote\.externalReference/, 'a referência também vem da consulta');
+  assert.match(src, /catch \(e\) \{ console\.error\('reenroll debt paid failed'/, 'falha da baixa não derruba o webhook');
+});
+
+test('a tela de débito confere ao voltar ao primeiro plano (visibilidade, foco, pageshow e rede)', () => {
+  const js = readFileSync(new URL('./js/rematricula.js', import.meta.url), 'utf8');
+  for (const ev of ["'visibilitychange'", "'focus'", "'pageshow'", "'online'"]) assert.ok(js.includes(`addEventListener(${ev}, debtRecheck)`), ev);
+});
