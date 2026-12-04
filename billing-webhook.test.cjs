@@ -119,7 +119,16 @@ test('a package Pix payment (has a pixTransaction, no subscription) never querie
  const reply=await h.send();assert.equal(reply.status,200);
  assert.deepEqual(h.state.packageActivations,['pay-test']);assert.ok(!h.state.lookups.some(url=>url.includes('/pix/transactions')),'package payments must not trigger the first-payment lookup');
  const other=harness([],{pixTransaction:'tx-other'});          // um Pix avulso que não é de pacote continua passando pela conferência
- assert.equal((await other.send()).status,500);               // a consulta de teste não está simulada: segue o caminho antigo (e falha como antes)
+ other.state.pixAuthorizations.set('auth_any',{id:'auth_any',env:'sandbox'});
+ assert.equal((await other.send()).status,500);               // há autorização no ambiente e a consulta não está simulada: falha e o Asaas reenvia
+});
+test('without any Pix Automático authorization a loose Pix never queries the Pix transactions API (403 in production) and is stored',async()=>{
+ const h=harness([],{pixTransaction:'tx-loose',billingType:'PIX'});
+ const reply=await h.send();assert.equal(reply.status,200,h.state.events.get('evt-test')?.error);
+ assert.ok(!h.state.lookups.some(url=>url.includes('/pix/transactions')),'no authorization: no first-payment lookup');
+ assert.equal(h.state.payments.get('pay-test').status,'RECEIVED');assert.ok(h.state.events.get('evt-test').processed_at);
+ const prod=harness([],{pixTransaction:'tx-loose'});prod.state.pixAuthorizations.set('auth_prod',{id:'auth_prod',env:'production'}); // autorização de outro ambiente não conta
+ assert.equal((await prod.send()).status,200);assert.ok(!prod.state.lookups.some(url=>url.includes('/pix/transactions')));
 });
 test('verified first Pix received remains paid and family-linked after authorization refusal',async()=>{
  const h=pixInitialFixture();assert.equal((await h.send('test-secret',h.event)).status,200);
