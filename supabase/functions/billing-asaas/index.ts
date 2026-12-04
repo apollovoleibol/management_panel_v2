@@ -67,7 +67,7 @@ async function upsertPayments(admin: any, sub: any, list: any[]) {
 async function ensureAsaasCustomer(admin: any, customer: any, athleteId: string) {
   if (customer.asaas_id) return customer;
   const c = await asaas('/customers', { method: 'POST', body: JSON.stringify({ name: customer.name, cpfCnpj: customer.cpf_cnpj,
-    email: customer.email || undefined, mobilePhone: customer.phone || undefined, externalReference: athleteId, notificationDisabled: false }) });
+    email: customer.email || undefined, mobilePhone: customer.phone || undefined, externalReference: athleteId, notificationDisabled: true }) });
   const { data } = await admin.from('billing_customers').update({ asaas_id: c.id }).eq('id', customer.id).select().single().throwOnError();
   return data;
 }
@@ -257,7 +257,7 @@ Deno.serve(async request => {
       if (method === 'PIX' && !family && !customer?.asaas_id) {
         const c = await asaas('/customers', { method: 'POST', body: JSON.stringify({
           name, cpfCnpj: doc, email: payer.email || undefined, mobilePhone: digits(payer.phone) || undefined,
-          externalReference: athlete.id, notificationDisabled: false }) });
+          externalReference: athlete.id, notificationDisabled: true }) });
         const { data: saved, error } = await admin.from('billing_customers').upsert({ env: ENV, asaas_id: c.id, name, cpf_cnpj: doc,
           email: payer.email || null, phone: digits(payer.phone) || null }, { onConflict: 'env,cpf_cnpj' }).select().single();
         if (error) throw error;
