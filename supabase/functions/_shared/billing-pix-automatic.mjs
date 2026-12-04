@@ -43,6 +43,10 @@ export function firstPaymentCorrelation(transaction,payment) {
 }
 export async function firstPaymentContext(admin,api,p,env) {
   if(!p.pixTransaction)return {subscription:null,conciliationId:null};
+  // Sem nenhuma autorização de Pix Automático neste ambiente, nenhum Pix pode ser o "primeiro pagamento" de uma: não consulta a API de
+  // transações Pix. Em produção a chave não tem esse acesso (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
+  const {data:any}=await admin.from('billing_pix_authorizations').select('id').eq('env',env).limit(1).throwOnError();
+  if(!any?.length)return {subscription:null,conciliationId:null};
   const transaction=await api(`/pix/transactions/${encodeURIComponent(p.pixTransaction)}`);
   const conciliationId=firstPaymentCorrelation(transaction,p);
   const {data:a}=await admin.from('billing_pix_authorizations').select('*').eq('env',env).eq('conciliation_id',conciliationId).maybeSingle().throwOnError();

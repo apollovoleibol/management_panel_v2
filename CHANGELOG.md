@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.26.4 · Webhook do Asaas: nenhum Pix avulso consulta a API de transações Pix sem Pix Automático ativo — 2026-12-04
+
+- A correção da v2.26.3 cobria só as cobranças da rematrícula. Qualquer outro Pix avulso (por exemplo, uma cobrança criada à mão no painel do Asaas) ainda consultava `/pix/transactions` e, em produção, recebia 403 e derrubava o webhook com 500.
+- `firstPaymentContext` só faz essa consulta quando existe alguma autorização de Pix Automático no ambiente, que é o único caso em que um Pix pode ser o primeiro pagamento de uma. Hoje o Pix Automático está desligado nos dois ambientes (`billing_pix_automatic_config.enabled = false`, nenhuma autorização), então o webhook nunca mais depende dessa API.
+- Teste novo em `billing-webhook.test.cjs`: Pix avulso sem autorização é gravado (200) sem consultar a API; autorização de outro ambiente não conta.
+
 ## v2.26.3 · Webhook do Asaas: cobranças avulsas da rematrícula não consultam o Pix Automático — 2026-12-04
 
 - O primeiro pagamento real de débito (Pix) fez o `billing-webhook` responder **500** ("Pix Automatic lookup failed (403)"): a chave de produção não tem acesso à API do Pix Automático, e o webhook consultava essa API para todo Pix sem assinatura. O Asaas avisou por e-mail e penalizou o webhook (a fila é pausada após 15 tentativas).
