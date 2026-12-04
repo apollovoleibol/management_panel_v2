@@ -8,6 +8,7 @@
 --     Isso vale no banco, não só na tela. Cair o débito (pagamento no Asaas ou 'Sem pendências' no Huddle) libera.
 --   * Pagamento: uma cobrança do Asaas por atleta (Pix = valor-base; cartão = valor-base + 3,5%), feita pela função reenroll-pay.
 --   * Pagamento confirmado grava debt_status = 'liberado', então a confirmação da rematrícula depende só da taxa de R$ 40.
+--   * Atletas fora da lista nascem com debt_status = 'liberado' (padrão da coluna): confirmam sozinhos, com a taxa paga.
 begin;
 
 create or replace function private.reenroll_norm_name(p text) returns text language sql immutable set search_path = '' as $$
@@ -101,6 +102,16 @@ begin
   ('Sophia da Silva Sene', '2026-11-01', 17690);
   -- Ajuste manual: nome da planilha (como está acima) → atleta, para quem tem o cadastro com outro nome. Vazio por padrão.
   create temporary table debt_alias(name text primary key, athlete_id uuid not null) on commit drop;
+  -- Conferidos no cadastro de produção em 03/12/2026 (grafias diferentes da planilha). Luana Corbani Pracz está INATIVA: o débito fica
+  -- registrado e vale se ela for reativada (inativo não consegue entrar no formulário).
+  insert into debt_alias(name, athlete_id) values
+    ('Giovanna Gabrielli Alberguini', '35f686a8-ed6f-489e-937a-a61bebb8a41c'), -- duplicada no cadastro (Pré-equipe e Escolinha B): débito da Escolinha B, definido pela administração
+    ('Iago Brandon Maciel da Silva', 'b27169a8-ef37-41fe-81bf-ba043bd4a20b'),
+    ('Leandro Freitas Pires', '7ed0726e-6a3b-4d49-a852-19a8503af572'),
+    ('Luana Corbani Pracz', '18bb3203-1de0-475d-877d-66644a92769b'),
+    ('Nathalia Calegalim Rocha', '5d64eee3-e628-4b7d-a4b6-f0423c91b696'),
+    ('Nicolas Assman', '42929030-6afb-4e6e-acd6-acb5ba0c5f1c'),
+    ('Sophia da Silva Sene', 'c9eeef18-562d-4b19-82b8-88e76e4b329c');
 
   create temporary table debt_match on commit drop as
     select s.name, coalesce(al.athlete_id, (select a.id from public.athletes a where a.is_active is true and private.reenroll_norm_name(a.full_name) = private.reenroll_norm_name(s.name))) as athlete_id,
@@ -115,8 +126,19 @@ begin
     select m.athlete_id, s.name, s.ref_month, s.cents from debt_seed s join debt_match m on m.name = s.name
     on conflict (athlete_id, ref_month) do nothing;
   -- A rematrícula de cada inadimplente já existe: a equipe consegue liberar quem pagar fora do Asaas e o painel os mostra
-  insert into public.reenrollments(season, athlete_id) select distinct private.reenroll_season(), athlete_id from debt_match on conflict (season, athlete_id) do nothing;
+  insert into public.reenrollments(season, athlete_id, debt_status) select distinct private.reenroll_season(), athlete_id, 'pendente' from debt_match on conflict (season, athlete_id) do nothing;
+  -- Quem está na lista e já tinha a rematrícula liberada sem ter pago continua bloqueado até quitar (a equipe pode liberar de novo)
+  update public.reenrollments r set debt_status = 'pendente'
+    where r.season = private.reenroll_season() and r.debt_status = 'liberado' and r.debt_reviewed_at is null and r.athlete_id in (select athlete_id from debt_match);
 end $seed$;
+
+-- Atletas FORA da lista de inadimplentes são liberados automaticamente (sem conferência manual da administração).
+-- Decisão de 03/12/2026: o débito é o da planilha; quem não consta nela não tem pendência de 2026.
+-- Rematrículas já criadas e ainda não revisadas pela equipe passam a 'liberado' (as que a equipe bloqueou com motivo ficam como estão).
+alter table public.reenrollments alter column debt_status set default 'liberado';
+update public.reenrollments r set debt_status = 'liberado'
+  where r.debt_status = 'pendente' and r.debt_reviewed_at is null
+    and not exists (select 1 from public.reenroll_debts d where d.athlete_id = r.athlete_id);
 
 -- ─── Regras ───
 create or replace function private.reenroll_debt_open_cents(p_athlete uuid) returns integer

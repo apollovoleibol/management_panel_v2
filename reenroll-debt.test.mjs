@@ -139,3 +139,15 @@ test('a função de borda roteia as ações debt_* e devolve needs_cpf', () => {
   assert.match(src, /needs_cpf: true/);
   for (const f of ['reenroll_debt_context', 'reenroll_debt_attach', 'reenroll_debt_cancel', 'reenroll_debt_paid']) assert.match(src, new RegExp(f));
 });
+
+test('Pix: se o QR Code ainda não existe logo após criar a cobrança, tenta de novo até ele aparecer', async () => {
+  const w = world();
+  let n = 0;
+  const base = w.asaas;
+  w.asaas = async (path, method, body) => {
+    if (/pixQrCode$/.test(path)) { n++; if (n < 3) throw new Error('QR ainda não gerado'); return { payload: 'PIX-ATRASADO', encodedImage: 'img', expirationDate: 'x' }; }
+    return base(path, method, body);
+  };
+  const r = await run(w, { action: 'debt_create', method: 'PIX' });
+  assert.equal(r.pix.payload, 'PIX-ATRASADO'); assert.equal(n, 3);
+});

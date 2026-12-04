@@ -1014,6 +1014,9 @@ function debtPixHtml(p) {
   if (p.method === 'CARD') return `<div class="pay-wait"><b class="pay-ttl">${CARD_ICON}Pagamento no cartão · ${ctMoney(p.charged_cents)}</b>
       <p>Valor-base + ${String(p.card_surcharge_percent).replace('.', ',')}%. Os dados do cartão são informados no ambiente seguro do Asaas.</p>
       ${/^https:\/\//.test(p.invoiceUrl || '') ? `<a class="btn sm" href="${esc(p.invoiceUrl)}" target="_blank" rel="noopener">Abrir pagamento seguro ${icon('arrow')}</a>` : ''}</div>`;
+  if (!p.pix?.payload) return `<div class="pay-wait"><b class="pay-ttl">${PIX_ICON}Pix · ${ctMoney(p.charged_cents)}</b>
+    <p>Gerando o QR Code… ele aparece aqui em instantes.</p>
+    ${/^https:\/\//.test(p.invoiceUrl || '') ? `<a class="btn sm" href="${esc(p.invoiceUrl)}" target="_blank" rel="noopener">Abrir o Pix em outra página ${icon('arrow')}</a>` : ''}</div>`;
   return `<div class="pay-wait"><b class="pay-ttl">${PIX_ICON}Pix · ${ctMoney(p.charged_cents)}</b>
     ${p.pix?.encodedImage ? `<img alt="QR Code do Pix" src="data:image/png;base64,${esc(p.pix.encodedImage)}">` : ''}
     <div class="pix-row"><span>Pix copia e cola</span><code class="pix-code">${esc(p.pix?.payload || '')}</code><button class="btn sm primary" type="button" data-copy="${esc(p.pix?.payload || '')}">Copiar código</button></div></div>`;
@@ -1040,7 +1043,8 @@ function debtApply(a, p) {
   }
   if (p.state === 'pending') {
     opts.innerHTML = ''; pix.hidden = false;
-    if (DEBT.shownId !== p.paymentId) { pix.innerHTML = debtPixHtml(p); DEBT.shownId = p.paymentId; bindCopy(); }
+    const hasPix = p.method === 'CARD' || !!p.pix?.payload;
+    if (DEBT.shownId !== p.paymentId || DEBT.shownPix !== hasPix) { pix.innerHTML = debtPixHtml(p); DEBT.shownId = p.paymentId; DEBT.shownPix = hasPix; bindCopy(); }
     setBtn('waiting', p.method === 'CARD' ? 'Aguardando o cartão…' : 'Aguardando o Pix…', 'Confirmamos sozinhos, é só pagar');
     sw.hidden = false; sw.textContent = `Prefiro pagar com ${methodName(p.method === 'CARD' ? 'PIX' : 'CARD')}`; sw.dataset.method = p.method === 'CARD' ? 'PIX' : 'CARD';
     sw.onclick = () => debtCreate(a, sw.dataset.method);
@@ -1071,7 +1075,7 @@ async function debtCreate(a, method, cpf = '') {
   setBtn('working', method === 'CARD' ? 'Preparando pagamento seguro…' : 'Gerando seu Pix…', 'Só um instante');
   try {
     const p = await payCall('debt_create', a, { method, ...(cpf ? { cpf } : {}) });
-    DEBT.shownId = ''; DEBT.busy = false; debtApply(a, p);
+    DEBT.shownId = ''; DEBT.shownPix = null; DEBT.busy = false; debtApply(a, p);
     if (method === 'CARD' && p.state === 'pending' && /^https:\/\//.test(p.invoiceUrl || '')) window.open(p.invoiceUrl, '_blank', 'noopener');
   } catch (e) {
     DEBT.busy = false;

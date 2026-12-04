@@ -67,10 +67,15 @@ await db.exec('rollback');
 const NAMES = ["Angelo Thomazi", "Anna Beatriz Crestani Wognski", "Camila Ramos Pampuch", "Christine Mafuz de Souza", "David Ruan Canani Dantas de Paula", "Gabriel dos Santos e Silva", "Gabriel Toledo da Silva", "Giovanna Gabrielli Alberguini", "Gustavo Henrique dos Santos de Melo Miranda", "Gustavo Rocco Cordeiro", "Iago Brandon Maciel da Silva", "João Francisco", "Julia Gabrielle da Silva", "Leandro Freitas Pires", "Luana Corbani Pracz", "Luis Felipe Magno Moreira", "Maria Vitória Pires da Silva", "Mariah Hecke Martins", "Matheus Almeida da Luz", "Maycon Alexandre Lagos de Oliveira", "Nathalia Calegalim Rocha", "Nicolas Assman", "Rafael Arcanjo", "Samuel da Silva de Oliveira Junior", "Sophia da Silva Sene"];
 const DEBTOR = 'aaaaaaaa-0000-4000-8000-0000000000d1';
 for (const [i, n] of NAMES.entries()) {
-  const id = n === 'Gabriel dos Santos e Silva' ? DEBTOR : `aaaaaaaa-0000-4000-8000-${String(100 + i).padStart(12, '0')}`;
-  const stored = n.startsWith('Maria Vit') ? 'MARIA VITORIA PIRES DA SILVA' : n;
+  // Os seis do cadastro com grafia diferente da planilha entram por id fixo (alias da migração)
+  const ALIAS = { 'Giovanna Gabrielli Alberguini': ['35f686a8-ed6f-489e-937a-a61bebb8a41c', 'Giovanna Gabrieli Alberguini'], 'Iago Brandon Maciel da Silva': ['b27169a8-ef37-41fe-81bf-ba043bd4a20b', 'Iago Brandon Maciel Silva'], 'Leandro Freitas Pires': ['7ed0726e-6a3b-4d49-a852-19a8503af572', 'Leandro de Freitas Pires'],
+    'Luana Corbani Pracz': ['18bb3203-1de0-475d-877d-66644a92769b', 'Luana Corbani Pracz'], 'Nathalia Calegalim Rocha': ['5d64eee3-e628-4b7d-a4b6-f0423c91b696', 'Nathalia Callegalim Rocha'],
+    'Nicolas Assman': ['42929030-6afb-4e6e-acd6-acb5ba0c5f1c', 'Nicolas Assmann'], 'Sophia da Silva Sene': ['c9eeef18-562d-4b19-82b8-88e76e4b329c', 'Sophia Silva da sene'] };
+  const id = n === 'Gabriel dos Santos e Silva' ? DEBTOR : ALIAS[n] ? ALIAS[n][0] : `aaaaaaaa-0000-4000-8000-${String(100 + i).padStart(12, '0')}`;
+  const stored = ALIAS[n] ? ALIAS[n][1] : n.startsWith('Maria Vit') ? 'MARIA VITORIA PIRES DA SILVA' : n;
   await db.query(`insert into public.athletes(id, team_id, full_name, birth_date, cpf, rg, email, phone, emergency_contact)
     values ($1, $2, $3, '1995-03-15', $4, '11.222.333-4', $5, '41999991111', 'Mãe - 41 98888-0000')`, [id, T1, stored, n === 'Gabriel dos Santos e Silva' ? '111.444.777-35' : null, `a${i}@exemplo.com`]);
+  if (n === 'Luana Corbani Pracz') await db.query('update public.athletes set is_active = false where id = $1', [id]);
 }
 // um homônimo inativo não atrapalha
 await db.query(`insert into public.athletes(team_id, full_name, birth_date, is_active) values ($1, 'Nicolas Assman', '2001-01-01', false)`, [T1]);
@@ -125,6 +130,11 @@ const { token: t2 } = await call('reenroll_start', '52998224725', '1990-05-20');
 const d2 = await call('reenroll_get', t2);
 assert.equal(d2.athletes.find(a => a.id === ADULT).debt, null);
 await call('reenroll_pay_context', t2, ADULT); // não lança
+
+// 6b) Fora da lista: liberado automaticamente (padrão da coluna e linhas antigas sem revisão); dentro da lista: pendente
+assert.equal((await q(`select debt_status s from public.reenrollments where athlete_id = $1`, [ADULT]))[0].s, 'liberado', 'Carla (fora da lista) nasce liberada ou foi liberada pela migração');
+assert.equal((await q(`select column_default d from information_schema.columns where table_name = 'reenrollments' and column_name = 'debt_status'`))[0].d, "'liberado'::text");
+assert.equal((await q(`select count(distinct r.athlete_id)::int n from public.reenrollments r join public.reenroll_debts d on d.athlete_id = r.athlete_id where r.debt_status = 'pendente' and d.status = 'aberto'`))[0].n, 24, 'os demais inadimplentes seguem pendentes (Gabriel já pagou)');
 
 // 7) Liberação pela equipe (pagou fora do Asaas) e recusa continuam possíveis
 const SOPHIA = (await q(`select athlete_id from public.reenroll_debts where name_raw like 'Sophia%' limit 1`))[0].athlete_id;

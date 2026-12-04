@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.26.1 · Rematrícula: liberação automática e 070 em produção — 2026-12-03
+
+- Atletas **fora da lista de inadimplentes** são liberados automaticamente (`debt_status = 'liberado'` por padrão): confirmam a rematrícula só com a taxa paga. Quem está na lista segue pendente até quitar ou até a equipe liberar.
+- Migração 070 **aplicada em produção** em 03/12/2026 (VERIFY_070: 7 de 7) e função `reenroll-pay` republicada com as ações `debt_state` e `debt_create`. Sete nomes da planilha tinham grafia diferente no cadastro e entram por alias fixo (Luana Corbani Pracz está inativa; Giovanna Gabrielli Alberguini, duplicada no cadastro, ficou com a Escolinha B).
+- Conferido com um inadimplente real no formulário publicado: alerta, mês a mês e valor corretos. A cobrança (Pix/cartão) não foi gerada no teste.
+
 ## v2.26.0 · Rematrícula: débitos de 2026 pagos no próprio formulário — 2026-12-03
 
 - **Quem tem mensalidade de 2026 em atraso não rematricula até pagar.** Logo depois da identificação, a primeira tela é um aviso: a rematrícula (e a prioridade na vaga de 2027) só é liberada se o débito for quitado **até 05/01/2027**. A tela mostra o **mês a mês de 2026** com o valor em aberto de cada mês, o total e a oferta **"Só agora, durante a rematrícula: multa e juros suspensos"**: paga-se **somente o valor da mensalidade-base**. Dezembro (ainda em aberto) fica fora da cobrança.

@@ -28,9 +28,15 @@ const view = (ctx, extra = {}) => ({
   card_surcharge_percent: CARD_SURCHARGE_PER_MILLE / 10, needs_cpf: !cpfOk(ctx.payer?.cpf), athlete_name: ctx.athlete_name || null, ...extra
 });
 
-async function pixOf(asaas, id) {
-  const q = await asaas(`/payments/${encodeURIComponent(id)}/pixQrCode`).catch(() => null);
-  return q ? { payload: q.payload, encodedImage: q.encodedImage, expirationDate: q.expirationDate } : null;
+// Em produção o QR Code pode levar um instante para existir logo depois da cobrança: tenta algumas vezes antes de desistir
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function pixOf(asaas, id, { tries = 4, wait = 700 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    const q = await asaas(`/payments/${encodeURIComponent(id)}/pixQrCode`).catch(() => null);
+    if (q?.payload) return { payload: q.payload, encodedImage: q.encodedImage, expirationDate: q.expirationDate };
+    if (i < tries - 1) await sleep(wait);
+  }
+  return null;
 }
 
 async function pendingView(ctx, p, row, asaas) {
