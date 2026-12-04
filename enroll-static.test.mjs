@@ -34,7 +34,7 @@ test('a ficha só aceita as colunas permitidas e a identificação tem limite de
 test('o aviso de pagamento do Asaas reconhece a primeira mensalidade da matrícula', () => {
   const hook = read('supabase/functions/billing-webhook/index.ts');
   assert.match(hook, /from\('enrollments'\)\.select\('id,athlete_id'\)\.eq\('asaas_payment_id',p\.id\)/);
-  assert.match(hook, /!ownEnrollment && p\.pixTransaction/);
+  assert.match(hook, /!ownEnrollment && !ownReenroll && p\.pixTransaction/);
   assert.match(hook, /ownEnrollment\?\.athlete_id/);
 });
 
