@@ -77,7 +77,7 @@ function makeStore(admin: any, today: string) {
     async customer(payer: any) {
       let { data: c } = await admin.from('billing_customers').select('*').eq('env', ENV).eq('cpf_cnpj', payer.doc).maybeSingle().throwOnError();
       if (c?.asaas_id) return c;
-      const created = await asaas('/customers', 'POST', { name: payer.name, cpfCnpj: payer.doc, email: payer.email || undefined, mobilePhone: payer.phone || undefined });
+      const created = await asaas('/customers', 'POST', { name: payer.name, cpfCnpj: payer.doc, email: payer.email || undefined, mobilePhone: payer.phone || undefined, notificationDisabled: true });
       // Pagador que já existe (mesmo CPF): só liga o id do Asaas; nome, e-mail e telefone de quem já está cadastrado não são sobrescritos por uma chamada pública.
       if (c) return (await admin.from('billing_customers').update({ asaas_id: created.id }).eq('id', c.id).select().single().throwOnError()).data;
       return (await admin.from('billing_customers').insert({ env: ENV, asaas_id: created.id, name: payer.name, cpf_cnpj: payer.doc, email: payer.email || null, phone: payer.phone || null }).select().single().throwOnError()).data;

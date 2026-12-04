@@ -153,7 +153,7 @@ export async function finishDuePackages({ admin, env, today }) {
 
 async function ensureCustomer(admin, asaas, customer, athleteId) {
   if (customer.asaas_id) return customer;
-  const c = await asaas('/customers', 'POST', { name: customer.name, cpfCnpj: customer.cpf_cnpj, email: customer.email || undefined, mobilePhone: customer.phone || undefined, externalReference: athleteId });
+  const c = await asaas('/customers', 'POST', { name: customer.name, cpfCnpj: customer.cpf_cnpj, email: customer.email || undefined, mobilePhone: customer.phone || undefined, externalReference: athleteId, notificationDisabled: true });
   const { data } = await admin.from('billing_customers').update({ asaas_id: c.id }).eq('id', customer.id).select().single().throwOnError();
   return data;
 }

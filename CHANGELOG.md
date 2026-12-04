@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.26.2 · Asaas: sem notificações de e-mail e SMS — 2026-12-04
+
+- Todo cliente criado no Asaas pelo sistema (mensalidades, matrícula, pacotes e débito da rematrícula) nasce com `notificationDisabled: true`. O Asaas cobra um **pacote de notificações (e-mail + SMS) por cobrança paga**: R$ 0,99 em promoção até 28/02/2027 e, pela etiqueta da tela de taxas, R$ 1,99 depois. Conferido no extrato de produção: 5 avisos (2 SMS e 3 e-mails) geraram uma única "Taxa de mensageria" de R$ 0,99.
+- A família deixa de receber o aviso do Asaas; o aviso de cobrança passa a depender do próprio sistema. Clientes já existentes no Asaas não mudam sozinhos (em produção só existia o de teste).
+- Teste novo `asaas-sem-mensageria.test.mjs` impede qualquer criação de cliente sem esse campo.
+
 ## v2.26.1 · Rematrícula: liberação automática e 070 em produção — 2026-12-03
 
 - Atletas **fora da lista de inadimplentes** são liberados automaticamente (`debt_status = 'liberado'` por padrão): confirmam a rematrícula só com a taxa paga. Quem está na lista segue pendente até quitar ou até a equipe liberar.
