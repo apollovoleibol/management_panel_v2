@@ -30,7 +30,17 @@ const TILE = {
 const up = row => String(row?.status || '').toUpperCase();
 const ym = v => { const s = String(v || '').slice(0, 7); return /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? s : 'unknown'; };
 const monthKey = row => ym(row?.reference_month || row?.due_date);
-const isOverdue = (row, today) => PAYABLE.has(up(row)) && (up(row) === 'OVERDUE' || (/^\d{4}-\d{2}-\d{2}$/.test(row?.due_date || '') && row.due_date < today));
+// <grace> Contrato 2027 (cláusula 4.2): vencimento em sábado, domingo ou feriado nacional → pagar no primeiro dia útil seguinte
+// ainda é em dia. Vale para cobranças com o desconto de pontualidade (policy_snapshot / forecast_terms com "punctuality"),
+// igual ao servidor (billing-payment.mjs → daysOverdue). Mesma regra em portal-billing.js (entre as marcas <grace>).
+const graceEaster = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451); return Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); };
+const graceHoliday = iso => { const y = Number(iso.slice(0, 4)), e = graceEaster(y), d = n => new Date(e + n * 864e5).toISOString().slice(0, 10); return ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].some(md => iso === `${y}-${md}`) || [d(-48), d(-47), d(-2), d(60)].includes(iso); };
+const businessDue = due => { let t = Date.parse(`${due}T00:00:00Z`); for (let i = 0; i < 10; i++) { const iso = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w !== 6 && !graceHoliday(iso)) return iso; t += 864e5; } return new Date(t).toISOString().slice(0, 10); };
+const hasGrace = row => Number((row?.policy_snapshot || row?.forecast_terms || {}).punctuality) > 0;
+const isOverdue = (row, today) => PAYABLE.has(up(row)) && (/^\d{4}-\d{2}-\d{2}$/.test(row?.due_date || '') && hasGrace(row)
+  ? today > businessDue(row.due_date)
+  : (up(row) === 'OVERDUE' || (/^\d{4}-\d{2}-\d{2}$/.test(row?.due_date || '') && row.due_date < today)));
+// </grace>
 const isFuture = (row, today) => monthKey(row) !== 'unknown' && monthKey(row) > today.slice(0, 7) && !isOverdue(row, today);
 const isPaid = row => PAID.has(up(row));
 const isOpen = row => PAYABLE.has(up(row));
@@ -234,7 +244,7 @@ function parseDays(text) {
   return keys.map((k, i) => (new RegExp(`\\b${k}`).test(t) ? i : -1)).filter(i => i >= 0);
 }
 
-return { PAID, PAYABLE, CANCELED, TILE, MONTHS, MONTHS_SHORT, KIND, AGING, WEEKDAYS, monthKey, isOverdue, isPaid, isOpen, monthState, yearStates, packageMonths,
+return { PAID, PAYABLE, CANCELED, TILE, MONTHS, MONTHS_SHORT, KIND, AGING, WEEKDAYS, monthKey, isOverdue, businessDue, hasGrace, isPaid, isOpen, monthState, yearStates, packageMonths,
   daysLate, daysBetween, kindOf, debtAsCharge, unifyCharges, summary, aging, monthly, groupBy, brl, monthName, firstName, paidParts, paidTime, HOUR_BANDS, timing,
   WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, parseDays };
 })();

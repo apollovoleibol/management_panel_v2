@@ -60,3 +60,30 @@ test('migração 073 publica a nova versão da política e não toca em 2026', (
   assert.match(sql, /if p \? 'punctuality' then/);
   assert.doesNotMatch(sql, /bonus/);
 });
+
+// ─── Diferença a cobrar (cláusula 4.3): Pix antigo pago depois do vencimento ───
+import { paymentShortfall } from './supabase/functions/_shared/billing-shortfall.mjs';
+const PAID_ROW = { status: 'RECEIVED', base_cents: 15990, value_cents: 15990, billing_type: 'PIX', due_date: '2027-03-10', policy_snapshot: POLICY };
+test('Pix do valor em dia pago 30 dias depois: diferença = integral + multa + juros − pago', () => {
+  const gap = paymentShortfall({ ...PAID_ROW, paid_at: '2027-04-09' });
+  assert.deepEqual(gap, { shortfallCents: 17293 - 15990, expectedCents: 17293, daysLate: 30 });
+});
+test('sem diferença: pago em dia, no primeiro dia útil, pelo valor já recalculado, em dinheiro ou política antiga', () => {
+  assert.equal(paymentShortfall({ ...PAID_ROW, paid_at: '2027-03-10' }), null);
+  assert.equal(paymentShortfall({ ...PAID_ROW, due_date: '2027-04-10', paid_at: '2027-04-12' }), null); // sábado → segunda
+  assert.equal(paymentShortfall({ ...PAID_ROW, paid_at: '2027-04-09', value_cents: 17293 }), null);
+  assert.equal(paymentShortfall({ ...PAID_ROW, paid_at: '2027-04-09', status: 'RECEIVED_IN_CASH' }), null);
+  assert.equal(paymentShortfall({ ...PAID_ROW, paid_at: '2027-04-09', policy_snapshot: OLD }), null);
+});
+test('família pagou o valor que recebeu já com atraso: os juros dos dias seguintes não viram diferença', () => {
+  const quotedAt5 = calculateQuote(15990, 'PIX', POLICY, 5).totalCents;
+  assert.equal(paymentShortfall({ ...PAID_ROW, quote_date: '2027-03-15', paid_at: '2027-03-17', value_cents: quotedAt5 }), null);
+  // cálculo feito ANTES do vencimento (valor em dia) e pago depois: diferença do dia do pagamento
+  assert.equal(paymentShortfall({ ...PAID_ROW, quote_date: '2027-03-08', paid_at: '2027-03-17' }).expectedCents, calculateQuote(15990, 'PIX', POLICY, 7).totalCents);
+});
+test('o webhook grava a diferença uma vez só, na primeira confirmação do pagamento', () => {
+  const src = readFileSync('./supabase/functions/_shared/billing-webhook-merge.mjs', 'utf8');
+  assert.match(src, /PAID\.has\(status\) && !PAID\.has\(previous\?\.status\) && previous\?\.shortfall_cents == null/);
+  const fn = readFileSync('./supabase/functions/billing-asaas/index.ts', 'utf8');
+  assert.match(fn, /input\.valueCents = shortfallOf\.shortfall_cents/); // valor da diferença vem do banco, nunca da tela
+});

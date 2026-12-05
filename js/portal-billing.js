@@ -133,7 +133,14 @@ window.PortalBilling = (() => {
   const todayKey = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const up = row => String(row.status || '').toUpperCase();
   const isFuture = row => monthKey(row) !== 'unknown' && monthKey(row) > todayKey().slice(0, 7) && !isOverdue(row);
-  function isOverdue(row) { return payable.has(up(row)) && (up(row)==='OVERDUE' || (/^\d{4}-\d{2}-\d{2}$/.test(row.due_date||'') && row.due_date<todayKey())); }
+  // <grace> Contrato 2027 (cláusula 4.2): vencimento em fim de semana ou feriado nacional → o primeiro dia útil seguinte ainda é em dia
+  // (cobranças com desconto de pontualidade). Mesma regra de mens-core.js e do servidor (billing-payment.mjs → daysOverdue).
+  const graceEaster = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451); return Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); };
+  const graceHoliday = iso => { const y = Number(iso.slice(0, 4)), e = graceEaster(y), d = n => new Date(e + n * 864e5).toISOString().slice(0, 10); return ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].some(md => iso === `${y}-${md}`) || [d(-48), d(-47), d(-2), d(60)].includes(iso); };
+  const businessDue = due => { let t = Date.parse(`${due}T00:00:00Z`); for (let i = 0; i < 10; i++) { const iso = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w !== 6 && !graceHoliday(iso)) return iso; t += 864e5; } return new Date(t).toISOString().slice(0, 10); };
+  const hasGrace = row => Number((row?.policy_snapshot || row?.forecast_terms || {}).punctuality) > 0;
+  function isOverdue(row) { return payable.has(up(row)) && (/^\d{4}-\d{2}-\d{2}$/.test(row.due_date||'') && hasGrace(row) ? todayKey() > businessDue(row.due_date) : (up(row)==='OVERDUE' || (/^\d{4}-\d{2}-\d{2}$/.test(row.due_date||'') && row.due_date<todayKey()))); }
+  // </grace>
   // ─── Ícones: mesmo traço do Huddle (24×24, contorno 1.8, pontas arredondadas, como o icon() do painel) ───
   const SVG = {
     check:'M5 12.5l4.5 4.5L19 7.5', alert:'M12 7v6 M12 16.8h.01', alertCircle:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M12 7.5v5 M12 16h.01',

@@ -237,3 +237,35 @@ test('ações que gravam pedem permissão de edição; o Asaas só é chamado pe
   assert.doesNotMatch(page + cfg + read('js/mens-reports.js'), /asaas\.com\/v3|access_token/i);
   assert.match(page, /mensInvoke\(\{ action: 'pix', paymentId: ch\.id \}\)/);
 });
+
+// ─── Dia útil (contrato 2027, cláusula 4.2): Huddle e Área do atleta leem "em atraso" do mesmo jeito ───
+test('vencimento no fim de semana ou feriado: em dia até o primeiro dia útil, igual na Área do atleta', () => {
+  const src = read('js/portal-billing.js');
+  const block = src.slice(src.indexOf('// <grace>'), src.indexOf('// </grace>'));
+  assert.ok(block.includes('function isOverdue'), 'bloco <grace> existe em portal-billing.js');
+  const payable = new Set(['PENDING', 'OVERDUE']), up = row => String(row.status || '').toUpperCase();
+  const portalAt = today => new Function('payable', 'up', 'todayKey', `${block}; return isOverdue;`)(payable, up, () => today);
+  const grace = { punctuality: 5 };
+  // sábado 10/04/2027 → em dia até segunda 12/04; carnaval 08/02/2027 → em dia até quarta 10/02
+  const cases = [
+    [{ status: 'OVERDUE', due_date: '2027-04-10', policy_snapshot: grace }, '2027-04-12', false],
+    [{ status: 'OVERDUE', due_date: '2027-04-10', policy_snapshot: grace }, '2027-04-13', true],
+    [{ status: 'OVERDUE', due_date: '2027-02-08', forecast_terms: grace }, '2027-02-10', false],
+    [{ status: 'PENDING', due_date: '2027-03-10', policy_snapshot: grace }, '2027-03-11', true],
+    [{ status: 'OVERDUE', due_date: '2027-04-10', policy_snapshot: { punctuality: 0 } }, '2027-04-12', true], // sem o desconto: dias corridos
+    [{ status: 'OVERDUE', due_date: '2026-10-31' }, '2026-11-02', true],
+    [{ status: 'RECEIVED', due_date: '2027-04-10', policy_snapshot: grace }, '2027-04-20', false],
+  ];
+  for (const [row, today, late] of cases) {
+    assert.equal(MC.isOverdue(row, today), late, JSON.stringify({ row, today }));
+    assert.equal(portalAt(today)(row), late, `portal ${JSON.stringify({ row, today })}`);
+  }
+  assert.equal(MC.daysLate(cases[1][0], '2027-04-13'), 3); // passado o dia útil, conta desde o vencimento (como o servidor)
+  // os feriados batem com o motor do servidor
+  return import('./js/billing-rules.mjs').then(engine => {
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2029, 0, 1); t += 864e5) {
+      const iso = new Date(t).toISOString().slice(0, 10);
+      assert.equal(MC.businessDue(iso), engine.businessDue(iso), iso);
+    }
+  });
+});

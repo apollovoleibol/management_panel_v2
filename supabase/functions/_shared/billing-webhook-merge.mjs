@@ -1,4 +1,5 @@
 import { calculateQuote } from './billing-rules.mjs';
+import { paymentShortfall } from './billing-shortfall.mjs';
 
 const PAID = new Set(['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH']);
 const OPEN = new Set(['PENDING', 'OVERDUE']);
@@ -55,6 +56,11 @@ export async function mergePayment(admin, row, { subscription, providerPayment }
     }
   }
   const quote = { ...previous, ...value };
+  // Pago em atraso por menos que o devido (Pix antigo, sem o integral, a multa e os juros): registra a diferença a cobrar (cláusula 4.3)
+  if (PAID.has(status) && !PAID.has(previous?.status) && previous?.shortfall_cents == null) {
+    const gap = paymentShortfall(quote);
+    if (gap) Object.assign(value, { shortfall_cents: gap.shortfallCents, shortfall_expected_cents: gap.expectedCents });
+  }
   if (quote.policy_snapshot && PAID.has(status)) value.quote_state = value.value_cents === (quote.principal_cents || 0) + (quote.fine_cents || 0) + (quote.interest_cents || 0) ? 'settled' : 'discrepancy';
   else if (previous?.policy_snapshot && OPEN.has(status) && value.value_cents !== previous.value_cents) value.quote_state = 'uncertain';
   let result;

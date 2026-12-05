@@ -52,7 +52,7 @@ do $$ declare v_name text; begin
   select conname into v_name from pg_constraint where conrelid = 'public.billing_audit_log'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%action%';
   if v_name is not null then execute format('alter table public.billing_audit_log drop constraint %I', v_name); end if;
   alter table public.billing_audit_log add constraint billing_audit_log_action_check check (action in
-    ('create','cancel','sync','create_blocked','withdraw_refused','pix','charge','charge_cancel','settings','plans'));
+    ('create','cancel','sync','create_blocked','withdraw_refused','pix','charge','charge_cancel','settings','plans','shortfall'));
 end $$;
 
 -- 2) Configurações das cobranças ------------------------------------------------------------------------------------
@@ -135,13 +135,12 @@ begin
     if v_fee is null or v_fee < 500 or v_fee > 9999999 then raise exception 'Mensalidade inválida no plano de %x por semana.', v_freq using errcode = '22023'; end if;
     v_key := nullif(p->>'key', '');
     -- Proteção da rematrícula: a oferta já escolhida por alguma família (contrato assinado sobre ela) não muda de preço,
-    -- dias nem frequência; e o ciclo da rematrícula não ganha oferta nova (o Anexo I do contrato casa pela chave com TURMAS_2027).
+    -- dias nem frequência. Opção nova no ciclo da rematrícula é permitida: o Huddle a cria desativada, e a administração liga
+    -- quando quiser que ela apareça para as famílias (o Anexo I do contrato é uma lista fixa; o quadro-resumo mostra a turma escolhida).
     if v_key is not null and exists (select 1 from public.reenrollments r where r.offer_key = v_key)
        and exists (select 1 from public.reenroll_offers o where o.key = v_key and (o.fee_cents <> v_fee or split_part(o.freq, 'x', 1)::int <> v_freq
          or coalesce(o.weekdays, '{}') <> v_days)) then
       raise exception 'O plano % já foi escolhido na rematrícula: preço, dias e frequência não podem mudar.', v_key using errcode = '22023'; end if;
-    if v_key is null and p_season = private.reenroll_season() then
-      raise exception 'O ciclo % está em rematrícula: novas opções entram depois do fim da rematrícula.', p_season using errcode = '22023'; end if;
     if v_key is not null then
       update public.reenroll_offers set freq = v_freq || 'x por semana', days = coalesce(nullif(p->>'days', ''), days), weekdays = v_days,
         time_label = coalesce(nullif(trim(p->>'time_label'), ''), time_label), fee_cents = v_fee, is_active = coalesce((p->>'is_active')::boolean, true)
@@ -268,5 +267,33 @@ begin
 end; $$;
 revoke all on function public.billing_portal_data() from public,anon;
 grant execute on function public.billing_portal_data() to authenticated;
+
+
+-- 6) Diferença a cobrar (contrato 2027, cláusula 4.3) ---------------------------------------------------------------
+-- Mensalidade paga depois do vencimento por menos que o devido (Pix gerado antes do vencimento, sem o integral + 5%, a multa e
+-- os juros). O webhook grava a diferença; a administração cobra à parte (cobrança avulsa ligada aqui) ou dispensa, com motivo.
+alter table public.billing_payments
+  add column if not exists shortfall_cents integer check (shortfall_cents is null or shortfall_cents > 0),
+  add column if not exists shortfall_expected_cents integer,
+  add column if not exists shortfall_payment_id uuid references public.billing_payments(id) on delete set null,
+  add column if not exists shortfall_resolved_at timestamptz,
+  add column if not exists shortfall_resolved_by uuid references auth.users(id) on delete set null,
+  add column if not exists shortfall_note text;
+
+create or replace function public.billing_shortfall_waive(p_payment uuid, p_reason text) returns void language plpgsql security definer set search_path = '' as $$
+declare v_row public.billing_payments;
+begin
+  if not private.v2_can('billing','edit') then raise exception 'Acesso negado' using errcode = '42501'; end if;
+  if length(trim(coalesce(p_reason, ''))) < 3 then raise exception 'Informe o motivo da dispensa.' using errcode = '22023'; end if;
+  select * into v_row from public.billing_payments where id = p_payment for update;
+  if v_row.id is null or v_row.shortfall_cents is null then raise exception 'Esta cobrança não tem diferença a cobrar.' using errcode = '22023'; end if;
+  if v_row.shortfall_resolved_at is not null then raise exception 'A diferença já foi resolvida.' using errcode = '22023'; end if;
+  update public.billing_payments set shortfall_resolved_at = now(), shortfall_resolved_by = auth.uid(),
+    shortfall_note = 'Dispensada: ' || left(trim(p_reason), 300) where id = p_payment;
+  insert into public.billing_audit_log(env, actor, action, athlete_id, value_cents, detail)
+    values (v_row.env, auth.uid(), 'shortfall', v_row.athlete_id, v_row.shortfall_cents, jsonb_build_object('payment', p_payment, 'waived', true, 'reason', left(trim(p_reason), 300)));
+end $$;
+revoke all on function public.billing_shortfall_waive(uuid, text) from public, anon;
+grant execute on function public.billing_shortfall_waive(uuid, text) to authenticated;
 
 commit;

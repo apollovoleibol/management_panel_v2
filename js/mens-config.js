@@ -179,14 +179,15 @@ function mensPlansTab() {
           <td class="ms-col-active"><label class="toggle" title="${p.active ? 'Plano ativo: aparece na matrícula e na rematrícula' : 'Plano desativado: não aparece para novas escolhas'}"><input type="checkbox" data-ms-plan="${i}" data-k="active" ${p.active ? 'checked' : ''} ${dis} aria-label="Plano ativo"><span></span></label></td>
           <td class="row-actions">${p.key && p.athletes ? '' : `<button class="btn sm ghost" data-act="ms-plan-del" data-i="${i}" title="Remover opção" ${dis}>${icon('trash')}</button>`}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nenhuma opção cadastrada para esta equipe.</td></tr>'}
         </tbody></table></div>
-        <div class="ms-plan-foot">${plans.some(p => p.reenrollSeason) ? `<small class="hint">Ciclo em rematrícula: novas opções entram depois do fim da rematrícula.</small>` : `<button class="btn sm" data-act="ms-plan-add" data-team="${esc(t.id)}" data-edit ${dis}>${icon('plus')} Adicionar opção</button>`}<span class="spacer"></span>
+        <div class="ms-plan-foot"><button class="btn sm" data-act="ms-plan-add" data-team="${esc(t.id)}" data-edit ${dis}>${icon('plus')} Adicionar opção</button>${list.some(x => x.p.isNew && !x.p.active) ? '<small class="hint">Opção nova criada desativada (ciclo em rematrícula): ligue o toggle quando quiser que ela apareça para as famílias.</small>' : ''}<span class="spacer"></span>
           ${dirty ? `<button class="btn sm ghost" data-act="ms-plan-undo" data-team="${esc(t.id)}">Desfazer</button>` : ''}<button class="btn sm primary" data-act="ms-plan-save" data-team="${esc(t.id)}" data-edit ${dirty ? '' : 'disabled'}>${icon('check')} Salvar ${esc(t.name)}</button></div></div>` : ''}
     </article>`;
   };
   const total = plans.filter(p => p.active).length;
   return `<section class="ms-plans">
     <div class="panel ms-plans-head"><div><h2>Planos ${season}</h2><p>Para cada equipe: quantas vezes por semana, em quais dias, em que horário e por quanto. É o que aparece na matrícula, na rematrícula, no contrato e no cálculo das mensalidades.</p></div>
-      <div class="seg" role="group" aria-label="Ciclo">${seasons.map(y => `<button class="${y === season ? 'on' : ''}" data-act="ms-plan-season" data-y="${y}">${y}</button>`).join('')}</div></div>
+      <div class="ms-head-actions"><div class="seg" role="group" aria-label="Ciclo">${seasons.map(y => `<button class="${y === season ? 'on' : ''}" data-act="ms-plan-season" data-y="${y}">${y}</button>`).join('')}</div>
+      <button class="btn primary" data-act="ms-plan-new" data-edit ${dis}>${icon('plus')} Novo plano</button></div></div>
     ${MENS_CFG.plansError ? `<div class="banner note">${icon('info')}<span>Planos montados a partir das equipes (${esc(MENS_CFG.plansError)}). Salvar fica disponível depois da migração 073.</span></div>` : ''}
     <div class="ms-plans-meta"><span>${teams.length} equipe(s) · ${total} opção(ões) ativa(s)</span>
       <label class="check-row ms-sync"><input type="checkbox" data-ms-sync ${MENS_CFG.sync ? 'checked' : ''} ${dis}> Ao salvar, usar estes planos também na matrícula de novos atletas</label><button class="btn sm ghost" data-act="ms-plan-expand">${MENS_CFG.open.size ? 'Recolher todas' : 'Expandir todas'}</button></div>
@@ -223,6 +224,26 @@ async function mensPlanSave(teamId, el) {
   loadingBtn(el, false);
 }
 
+// Nova opção de plano para uma equipe. No ciclo em rematrícula ela nasce desativada (não aparece para as famílias até ligar o toggle).
+function mensPlanAdd(teamId, freqWanted = 0) {
+  const season = mensPlanSeason(), plans = MENS_CFG.plans[season] || [], t = teamOf(teamId); if (!t) return;
+  const used = plans.filter(p => p.team_id === t.id).map(p => p.freq), freq = freqWanted || [1, 2, 3, 4, 5].find(n => !used.includes(n)) || 1;
+  const inSeason = plans.some(p => p.reenrollSeason);
+  plans.push({ key: null, team_id: t.id, label: t.name, freq, days: (t.schedule || []).map(s => s.day).slice(0, freq), time: '', cents: 0, active: !inSeason, isNew: true, reenrollSeason: inSeason, location: nucleusOf(t.n)?.venue || '', note: '', athletes: 0, _dirty: true });
+  MENS_CFG.open.add(t.id); render();
+  requestAnimationFrame(() => { const rows = document.querySelectorAll(`[data-act="ms-plan-toggle"][data-team="${t.id}"]`); rows[0]?.closest('.ms-plan')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+}
+function mensPlanNew() {
+  const teams = TEAMS.filter(t => t.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  openDialog(dHead('Planos', 'Novo plano', `Escolha a equipe e a frequência. Os dias, o horário e o valor você completa na linha que vai aparecer na equipe, e então salva.`) + `<div class="d-body">
+    <div class="field"><label for="msPnTeam">Equipe *</label><select class="select" id="msPnTeam"><option value="">Escolha a equipe…</option>${teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
+    <div class="field"><label for="msPnFreq">Frequência</label><select class="select" id="msPnFreq">${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}x por semana</option>`).join('')}</select></div>
+    ${(MENS_CFG.plans[mensPlanSeason()] || []).some(p => p.reenrollSeason) ? `<div class="banner note">${icon('info')}<span>O ciclo ${mensPlanSeason()} está em rematrícula: o plano novo é criado <b>desativado</b>. Ligue o toggle "Ativo" quando ele puder aparecer para as famílias.</span></div>` : ''}
+    <div class="err" id="msPnErr" role="alert"></div></div>
+    <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="msPnGo">${icon('plus')} Adicionar à equipe</button></div>`);
+  $('#msPnGo').onclick = () => { const id = $('#msPnTeam').value; if (!id) return $('#msPnErr').textContent = 'Escolha a equipe.'; closeDialog(); mensPlanAdd(id, Number($('#msPnFreq').value)); };
+}
+
 /* ─── Ações das duas abas (chamadas pelo roteador de mens-page.js) ─── */
 function mensConfigAction(a, el) {
   const season = mensPlanSeason(), plans = MENS_CFG.plans[season] || [];
@@ -233,9 +254,8 @@ function mensConfigAction(a, el) {
     case 'ms-plan-toggle': { const id = el.dataset.team; MENS_CFG.open.has(id) ? MENS_CFG.open.delete(id) : MENS_CFG.open.add(id); return render(); }
     case 'ms-plan-expand': if (MENS_CFG.open.size) MENS_CFG.open.clear(); else TEAMS.forEach(t => MENS_CFG.open.add(t.id)); return render();
     case 'ms-plan-day': { const p = plans[Number(el.dataset.i)], d = Number(el.dataset.d); p.days = p.days.includes(d) ? p.days.filter(x => x !== d) : [...p.days, d]; p._dirty = true; return render(); }
-    case 'ms-plan-add': { const t = teamOf(el.dataset.team), used = plans.filter(p => p.team_id === t.id).map(p => p.freq); const freq = [1, 2, 3, 4, 5].find(n => !used.includes(n)) || 1;
-      plans.push({ key: null, team_id: t.id, label: t.name, freq, days: (t.schedule || []).map(s => s.day).slice(0, freq), time: '', cents: 0, active: true, location: nucleusOf(t.n)?.venue || '', note: '', athletes: 0, _dirty: true });
-      MENS_CFG.open.add(t.id); return render(); }
+    case 'ms-plan-new': return mensPlanNew();
+    case 'ms-plan-add': return mensPlanAdd(el.dataset.team);
     case 'ms-plan-del': { const p = plans[Number(el.dataset.i)]; if (p.key) { p.active = false; p._dirty = true; toast('Opção desativada. Salve para confirmar.'); } else { plans.splice(Number(el.dataset.i), 1); const t = p.team_id; if (plans.some(x => x.team_id === t)) plans.find(x => x.team_id === t)._dirty = true; } return render(); }
     case 'ms-plan-undo': delete MENS_CFG.plans[season]; return render(); // recarrega do banco (ou das equipes)
     case 'ms-plan-save': return mensPlanSave(el.dataset.team, el);

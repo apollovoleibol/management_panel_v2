@@ -55,6 +55,14 @@
   // Linha do sandbox: não pode aparecer na página (filtro por ambiente)
   DB.billing_payments.push({ id: uuid('pay'), env: 'sandbox', asaas_payment_id: 'pay_sandbox', athlete_id: ATHLETES[0].id, value_cents: 999900, status: 'OVERDUE', due_date: `${Y}-01-10`, kind: 'avulsa', description: 'TESTE SANDBOX' });
   const policy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 3.5 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }], punctuality: 5 };
+  // Diferença a cobrar (cláusula 4.3): mensalidades pagas com atraso pelo valor do plano (Pix antigo). O servidor calcula; aqui, igual.
+  const lateQuote = (base, days) => { const full = Math.round(base * 1.05); return full + Math.floor(full * 0.02) + Math.round(full * 0.01 * days / 30); };
+  DB.billing_payments.filter(p => p.kind === 'mensalidade' && p.status === 'RECEIVED' && p.billing_type === 'PIX' && p.reference_month >= `${Y}-08`)
+    .filter((p, i, all) => all.findIndex(x => x.athlete_id === p.athlete_id) === i).slice(0, 4).forEach((p, i) => {
+      const days = [12, 6, 23, 3][i]; p.paid_at = addD(p.due_date, days); p.paid_at_ts = `${p.paid_at}T19:4${i}:00-03:00`; p.value_cents = p.base_cents; p.policy_snapshot = structuredClone(policy);
+      p.shortfall_expected_cents = lateQuote(p.base_cents, days); p.shortfall_cents = p.shortfall_expected_cents - p.value_cents;
+      if (i === 3) Object.assign(p, { shortfall_resolved_at: `${today}T10:00:00-03:00`, shortfall_note: 'Dispensada: família avisou do problema no banco' });
+    });
   const offersFor = season => TEAMS.filter(t => t.active !== false).flatMap(t => plansOfTeam(t.id).map(p => {
     const s0 = (t.schedule || [])[0], days = (t.schedule || []).map(s => s.day).slice(0, p.days);
     return { key: `${t.id}-${p.days}x-${season}`, team_id: t.id, label: t.name, freq: `${p.days}x por semana`, days: MensCore.daysText(days), time_label: s0 ? `${s0.start}–${s0.end}` : '', fee_cents: p.value, is_active: true, location: nucleusOf(t.n)?.venue || '', athletes: athletesOnPlan(p.id).filter(a => a.teamId === t.id).length,
@@ -87,6 +95,7 @@
         const saved = args.p_plans.map(p => ({ key: p.key || `${args.p_team}-${p.freq}x-${args.p_season}-${Math.random().toString(16).slice(2, 6)}`, team_id: args.p_team, label: t.name, freq: `${p.freq}x por semana`, days: p.days, time_label: p.time_label, fee_cents: p.fee_cents, is_active: p.is_active, location: nucleusOf(t.n)?.venue || '', athletes: 0 }));
         DB.plans[args.p_season] = [...keep, ...saved]; return result(saved);
       }
+      if (name === 'billing_shortfall_waive') { const p = DB.billing_payments.find(x => x.id === args.p_payment); Object.assign(p, { shortfall_resolved_at: new Date().toISOString(), shortfall_note: `Dispensada: ${args.p_reason}` }); return result(null); }
       if (name === 'billing_get_policy') return result({ version: 7, policy: structuredClone(policy), workerReady: true });
       if (name === 'billing_policy_history') return result([{ version: 7, created_at: `${today}T12:00:00-03:00`, policy: structuredClone(policy) }]);
       return Promise.resolve({ data: null, error: { message: 'Prévia local: ação sem servidor.' } });
@@ -108,7 +117,9 @@
       }
       if (body.action === 'charge') {
         const row = { id: uuid('pay'), env: 'production', asaas_payment_id: `pay_demo_new_${Date.now()}`, athlete_id: body.athleteId, value_cents: body.valueCents, billing_type: body.method, due_date: body.dueDate, kind: 'avulsa', description: body.description, reference_month: body.referenceMonth, status: 'PENDING', invoice_url: 'https://www.asaas.com/i/demonstracao' };
-        DB.billing_payments.push(row); return { data: { ok: true, id: row.id, invoiceUrl: row.invoice_url }, error: null };
+        DB.billing_payments.push(row);
+        if (body.shortfallOf) Object.assign(DB.billing_payments.find(x => x.id === body.shortfallOf), { shortfall_payment_id: row.id, shortfall_resolved_at: new Date().toISOString(), shortfall_note: 'Cobrada à parte' });
+        return { data: { ok: true, id: row.id, invoiceUrl: row.invoice_url }, error: null };
       }
       if (body.action === 'charge_cancel') { if (pay) pay.status = 'DELETED'; return { data: { ok: true }, error: null }; }
       return { data: null, error: { message: 'Prévia local: esta ação não grava nada.', context: new Response(JSON.stringify({ error: 'Prévia local: esta ação não grava nada.' })) } };

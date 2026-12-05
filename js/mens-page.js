@@ -232,7 +232,8 @@ function mensChargeRows(m) {
   const c = MV.c, month = c.month || mensChargeDefaultMonth(m), q = c.q.trim().toLocaleLowerCase('pt-BR');
   const active = new Map(m.rows.map(r => [r.a.id, r]));
   let list = m.charges.map(ch => ({ ch, r: active.get(ch.athlete_id) || mensGhostRow(ch.athlete_id) }));
-  if (c.status === 'late') list = list.filter(x => MC.isOverdue(x.ch, m.today)); // inadimplência: todos os meses
+  if (c.status === 'shortfall') list = list.filter(x => mensShortfallOpen(x.ch)); // diferenças a cobrar: todos os meses
+  else if (c.status === 'late') list = list.filter(x => MC.isOverdue(x.ch, m.today)); // inadimplência: todos os meses
   else {
     list = list.filter(x => month === 'all' || MC.monthKey(x.ch) === month || (x.ch.due_date || '').startsWith(month));
     if (c.status === 'open') list = list.filter(x => MC.isOpen(x.ch));
@@ -244,6 +245,35 @@ function mensChargeRows(m) {
   const sorters = { days: (a, b) => MC.daysLate(b.ch, m.today) - MC.daysLate(a.ch, m.today) || String(a.ch.due_date).localeCompare(String(b.ch.due_date)),
     value: (a, b) => (b.ch.value_cents || 0) - (a.ch.value_cents || 0), name: (a, b) => a.r.a.name.localeCompare(b.r.a.name, 'pt-BR'), due: (a, b) => String(a.ch.due_date).localeCompare(String(b.ch.due_date)) };
   return list.sort(sorters[c.sort] || sorters.days);
+}
+// Diferença a cobrar (contrato, cláusula 4.3): paga em atraso por menos que o devido (ex.: Pix gerado antes do vencimento).
+// O servidor (webhook) calcula e grava; aqui só se cobra à parte ou se dispensa.
+const mensShortfallOpen = ch => ch.shortfall_cents > 0 && !ch.shortfall_resolved_at;
+function mensShortfallDesc(ch) {
+  const late = ch.due_date && ch.paid_at ? MC.daysBetween(ch.due_date, String(ch.paid_at).slice(0, 10)) : 0;
+  return `Diferença da mensalidade de ${mensMonthLabel(MC.monthKey(ch))} (paga com ${late} dia(s) de atraso: devido ${money(ch.shortfall_expected_cents || 0)}, pago ${money(ch.value_cents || 0)})`.slice(0, 120);
+}
+function mensShortfallBlock(ch, edit) {
+  if (!(ch.shortfall_cents > 0)) return '';
+  const done = ch.shortfall_resolved_at, linked = ch.shortfall_payment_id && mensFindCharge(ch.shortfall_payment_id);
+  const small = ch.shortfall_cents < 500;
+  return `<div class="ms-shortfall ${done ? 'is-done' : ''}"><div><b>${done ? 'Diferença resolvida' : 'Diferença a cobrar'} · ${money(ch.shortfall_cents)}</b>
+    <small>Paga depois do vencimento por ${money(ch.value_cents || 0)}, mas o devido no dia era ${money(ch.shortfall_expected_cents || 0)} (valor integral + multa e juros). Provavelmente a família usou um Pix gerado antes do vencimento. O contrato (cláusula 4.3) permite cobrar a diferença à parte, informando o cálculo.</small>
+    ${done ? `<small class="ms-shortfall-note">${esc(ch.shortfall_note || 'Resolvida')}${linked ? ` · <button type="button" class="ms-link" data-act="ms-charge" data-id="${esc(linked.id)}">ver a cobrança</button>` : ''}</small>`
+      : small ? '<small class="ms-shortfall-note">Abaixo do mínimo de R$ 5,00 do Asaas: não dá para cobrar sozinha. Dispense ou inclua numa próxima cobrança avulsa.</small>' : ''}</div>
+    ${!done && edit ? `<div class="ms-shortfall-actions">${small ? '' : `<button class="btn sm primary" data-act="ms-shortfall-charge" data-id="${esc(ch.id)}" data-edit>${icon('plus')} Cobrar diferença</button>`}<button class="btn sm ghost" data-act="ms-shortfall-waive" data-id="${esc(ch.id)}" data-edit>Dispensar</button></div>` : ''}</div>`;
+}
+function mensShortfallWaive(id) {
+  const ch = mensFindCharge(id); if (!ch) return;
+  openDialog(dHead('Mensalidades', 'Dispensar a diferença', `${money(ch.shortfall_cents)} da mensalidade de ${esc(mensMonthLabel(MC.monthKey(ch)))}. A dispensa fica registrada com o motivo.`) + `<div class="d-body">
+    <div class="field"><label for="msSwReason">Motivo *</label><input class="input" id="msSwReason" maxlength="300" placeholder="Ex.: família avisou do problema no banco; combinado com a direção"></div><div class="err" id="msSwErr" role="alert"></div></div>
+    <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="msSwSave">${icon('check')} Dispensar diferença</button></div>`);
+  $('#msSwSave').onclick = async () => {
+    const reason = $('#msSwReason').value.trim(); if (reason.length < 3) return $('#msSwErr').textContent = 'Informe o motivo.';
+    const btn = $('#msSwSave'); btn.disabled = true;
+    try { const { error } = await financeDbClient().rpc('billing_shortfall_waive', { p_payment: ch.id, p_reason: reason }); if (error) throw error; closeDialog(); await mensLoad(true); toast('Diferença dispensada.'); }
+    catch (e) { $('#msSwErr').textContent = e.message; btn.disabled = false; }
+  };
 }
 function mensGhostRow(id) { // cobrança de atleta inativo: ainda aparece em Cobranças
   const a = ATHLETES.find(x => x.id === id) || { id, name: 'Atleta inativo', teamId: null, parentName: '' };
@@ -258,7 +288,7 @@ function mensChargeTag(ch, today) {
 const mensMethodShort = ch => ch.billing_type === 'CREDIT_CARD' ? 'Cartão' : ch.billing_type === 'PIX' ? 'Pix' : ch.billing_type === 'UNDEFINED' ? 'Pix ou cartão' : ch.billing_type === 'BOLETO' ? 'Boleto' : '—';
 function mensCharges(m) {
   const c = MV.c, month = c.month || mensChargeDefaultMonth(m), list = mensChargeRows(m);
-  const late = m.charges.filter(ch => MC.isOverdue(ch, m.today));
+  const late = m.charges.filter(ch => MC.isOverdue(ch, m.today)), shortN = m.charges.filter(mensShortfallOpen).length;
   const openIn = k => m.charges.filter(ch => MC.isOpen(ch) && MC.monthKey(ch) === k).length;
   const chips = MC.MONTHS_SHORT.map((n, i) => { const k = `${m.year}-${String(i + 1).padStart(2, '0')}`, o = openIn(k);
     return `<button class="ms-chip ${c.status !== 'late' && month === k ? 'on' : ''} ${k === m.today.slice(0, 7) ? 'is-now' : ''}" data-act="ms-cmonth" data-m="${k}">${n}${o ? `<i>${o}</i>` : ''}</button>`; }).join('');
@@ -271,30 +301,31 @@ function mensCharges(m) {
       <td>${mensPerson(r)}</td>
       <td><b>${esc(ch.kind === 'avulsa' ? (ch.description || 'Cobrança avulsa') : MC.KIND[ch.kind] || 'Cobrança')}</b><small class="ms-sub">${ch.kind === 'avulsa' ? 'Avulsa' : `Competência ${esc(mensMonthLabel(MC.monthKey(ch)))}`}</small></td>
       <td>${mensDate(ch.due_date)}${ch.paid_at ? `<small class="ms-sub">pago em ${mensPaid(ch)}</small>` : ''}</td>
-      <td class="num">${d ? `<span class="ms-dd ${d > 60 ? 'is-60' : d > 30 ? 'is-30' : ''}">${d} dia${d === 1 ? '' : 's'}</span>` : '<span class="muted">—</span>'}</td>
-      <td class="num"><b>${money(ch.value_cents || 0)}</b></td>
+      <td class="num">${c.status === 'shortfall' && ch.paid_at ? `<span class="ms-dd">${MC.daysBetween(ch.due_date, String(ch.paid_at).slice(0, 10))} dias</span>` : d ? `<span class="ms-dd ${d > 60 ? 'is-60' : d > 30 ? 'is-30' : ''}">${d} dia${d === 1 ? '' : 's'}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="num">${c.status === 'shortfall' ? `<b class="ms-bad">${money(ch.shortfall_cents)}</b><small class="ms-sub">pago ${money(ch.value_cents || 0)} de ${money(ch.shortfall_expected_cents || 0)}</small>` : `<b>${money(ch.value_cents || 0)}</b>`}</td>
       <td>${mensMethodShort(ch)}</td>
-      <td>${mensChargeTag(ch, m.today)}</td>
-      <td class="row-actions">${MC.isOpen(ch) ? `<button class="btn sq wa-ghost" data-act="ms-wa" data-id="${esc(ch.id)}" title="Enviar mensagem por WhatsApp${d ? ' com o Pix Copia e Cola' : ''}" aria-label="Enviar mensagem por WhatsApp para ${esc(r.payer)}">${icon('whatsapp')}</button>` : ''}</td></tr>`;
+      <td>${mensChargeTag(ch, m.today)}${mensShortfallOpen(ch) ? `<small class="ms-sub ms-bad">diferença de ${money(ch.shortfall_cents)}</small>` : ''}</td>
+      <td class="row-actions">${mensShortfallOpen(ch) && canEdit('billing') ? `<button class="btn sm" data-act="ms-charge" data-id="${esc(ch.id)}" title="Ver o cálculo e cobrar ou dispensar a diferença">Resolver diferença</button>` : MC.isOpen(ch) ? `<button class="btn sq wa-ghost" data-act="ms-wa" data-id="${esc(ch.id)}" title="Enviar mensagem por WhatsApp${d ? ' com o Pix Copia e Cola' : ''}" aria-label="Enviar mensagem por WhatsApp para ${esc(r.payer)}">${icon('whatsapp')}</button>` : ''}</td></tr>`;
   }).join('');
   return `<section class="panel ms-panel">
-    <div class="ms-phead"><div class="ms-ptitle"><h2>${c.status === 'late' ? 'Inadimplentes · todos os meses' : `Cobranças de ${mensMonthLabel(month)}`}</h2><span class="ms-count">${list.length} cobrança(s) · ${money(total)}</span></div>
+    <div class="ms-phead"><div class="ms-ptitle"><h2>${c.status === 'shortfall' ? 'Diferenças a cobrar · pagas em atraso por menos que o devido' : c.status === 'late' ? 'Inadimplentes · todos os meses' : `Cobranças de ${mensMonthLabel(month)}`}</h2><span class="ms-count">${list.length} cobrança(s) · ${money(total)}</span></div>
       <div class="ms-head-actions"><button class="btn sm ghost" data-act="ms-export-charges">${icon('download')} Exportar</button></div></div>
     <div class="ms-stick">
       <div class="ms-cbar">
         <button class="ms-chip ms-chip-late ${c.status === 'late' ? 'on' : ''}" data-act="ms-cstatus" data-v="late">${icon('alert')} Inadimplentes <i>${new Set(late.map(x => x.athlete_id)).size}</i></button>
+        ${shortN || c.status === 'shortfall' ? `<button class="ms-chip ms-chip-late ${c.status === 'shortfall' ? 'on' : ''}" data-act="ms-cstatus" data-v="shortfall" title="Pagas em atraso por menos que o devido (Pix antigo)">Diferenças a cobrar <i>${shortN}</i></button>` : ''}
         <span class="ms-sep" aria-hidden="true"></span>
         <div class="ms-chips" role="group" aria-label="Mês">${chips}</div>
       </div>
       <div class="ms-filters">
         <div class="search ms-search">${icon('search')}<input class="input" id="msCQ" type="search" placeholder="Buscar atleta ou responsável" value="${esc(c.q)}" aria-label="Buscar nas cobranças"></div>
-        ${c.status === 'late' ? '' : `<div class="seg" role="group" aria-label="Situação">${seg.map(([v, l]) => `<button class="${c.status === v ? 'on' : ''}" data-act="ms-cstatus" data-v="${v}">${l}</button>`).join('')}</div>`}
+        ${['late', 'shortfall'].includes(c.status) ? '' : `<div class="seg" role="group" aria-label="Situação">${seg.map(([v, l]) => `<button class="${c.status === v ? 'on' : ''}" data-act="ms-cstatus" data-v="${v}">${l}</button>`).join('')}</div>`}
         <select class="select ms-sel ${c.kind ? 'is-on' : ''}" data-ms-ckind aria-label="Tipo de cobrança">${mensOptions(kinds, c.kind, 'Todos os tipos')}</select>
         <select class="select ms-sel" data-ms-csort aria-label="Ordenar por">${[['days', 'Mais atrasadas primeiro'], ['due', 'Por vencimento'], ['value', 'Maior valor primeiro'], ['name', 'Por nome']].map(([v, l]) => `<option value="${v}" ${c.sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       </div>
     </div>
-    ${list.length ? `<div class="ms-flow"><table class="ms-ctable"><thead><tr><th>Atleta</th><th>Cobrança</th><th>Vencimento</th><th class="num">Desde o vencimento</th><th class="num">Valor devido</th><th>Forma</th><th>Situação</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
-      : emptyState(c.status === 'late' ? 'Nenhum inadimplente' : 'Nenhuma cobrança aqui', c.status === 'late' ? 'Tudo em dia. 👍' : 'Troque o mês ou a situação, ou lance uma nova cobrança.')}
+    ${list.length ? `<div class="ms-flow"><table class="ms-ctable"><thead><tr><th>Atleta</th><th>Cobrança</th><th>Vencimento</th><th class="num">${c.status === 'shortfall' ? 'Pago com atraso de' : 'Desde o vencimento'}</th><th class="num">${c.status === 'shortfall' ? 'Diferença' : 'Valor devido'}</th><th>Forma</th><th>Situação</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
+      : emptyState(c.status === 'shortfall' ? 'Nenhuma diferença a cobrar' : c.status === 'late' ? 'Nenhum inadimplente' : 'Nenhuma cobrança aqui', c.status === 'shortfall' ? 'Todas as diferenças foram cobradas ou dispensadas.' : c.status === 'late' ? 'Tudo em dia. 👍' : 'Troque o mês ou a situação, ou lance uma nova cobrança.')}
     ${list.length > 300 ? '<div class="panel-foot">Mostrando as 300 primeiras. Use os filtros ou exporte a lista completa.</div>' : ''}
   </section>`;
 }
@@ -305,13 +336,15 @@ function mensChargeDetail(id) {
   const m = mensModel(), ch = mensFindCharge(id); if (!ch) return toast('Cobrança não encontrada.', true);
   const r = m.rows.find(x => x.a.id === ch.athlete_id) || mensGhostRow(ch.athlete_id), d = MC.daysLate(ch, m.today);
   const fact = (l, v) => `<div><dt>${l}</dt><dd>${v}</dd></div>`;
-  const comp = [['Valor-base', ch.base_cents], ['Ajuste da forma', ch.method_adjustment_cents], ['Multa', ch.fine_cents], ['Juros', ch.interest_cents]].filter(([, v]) => v != null && v !== 0);
+  const lost = [ch.principal_cents, ch.base_cents, ch.method_adjustment_cents].every(Number.isSafeInteger) ? ch.principal_cents - ch.base_cents - ch.method_adjustment_cents : 0;
+  const comp = [['Valor do plano (em dia)', ch.base_cents], ['Perda do desconto de pontualidade', lost], ['Ajuste da forma', ch.method_adjustment_cents], ['Multa', ch.fine_cents], ['Juros', ch.interest_cents]].filter(([, v]) => v != null && v !== 0);
   const edit = canEdit('billing');
   openDialog(dHead(esc(MC.KIND[ch.kind] || 'Cobrança'), esc(ch.kind === 'avulsa' ? ch.description || 'Cobrança avulsa' : `${MC.KIND[ch.kind] || 'Cobrança'} de ${mensMonthLabel(MC.monthKey(ch))}`), `${esc(displayName(r.a.name) || r.a.name)}${r.minor ? ` · responsável: ${esc(r.payer)}` : ''}`) + `<div class="d-body ms-detail">
     <div class="ms-detail-hero ${d ? 'is-late' : MC.isPaid(ch) ? 'is-paid' : ''}"><div><span>${MC.isPaid(ch) ? 'Valor pago' : 'Valor devido'}</span><strong>${money(ch.value_cents || 0)}</strong></div>${mensChargeTag(ch, m.today)}${d ? `<em>${d} dia${d === 1 ? '' : 's'} desde o vencimento</em>` : ''}</div>
     <dl class="ms-facts">${fact('Competência', esc(mensMonthLabel(MC.monthKey(ch))))}${fact('Vencimento', mensDate(ch.due_date))}${fact('Forma', mensMethodShort(ch))}${fact('Pago em', ch.paid_at ? mensPaid(ch) : '—')}
       ${ch.net_cents != null ? fact('Líquido (após taxa)', money(ch.net_cents)) + fact('Taxa do Asaas', money((ch.value_cents || 0) - ch.net_cents)) : ''}
       ${fact('Equipe', esc(teamOf(r.a.teamId)?.name || '—'))}${fact('Origem', ch.source === 'tecnofit' ? 'Tecnofit (2026)' : 'Asaas')}</dl>
+    ${mensShortfallBlock(ch, edit)}
     ${comp.length ? `<div class="ms-comp"><h3>Composição</h3>${comp.map(([l, v]) => `<div class="stat-line"><span>${l}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
     ${ch.source === 'tecnofit' ? '<p class="hint">Débito importado do Tecnofit. O vencimento de referência é o dia 10 da competência. A família quita pelo formulário de rematrícula ou pela mensagem com Pix.</p>' : ''}
     ${MC.isOverdue(ch, m.today) && ch.source === 'asaas' ? '<p class="hint">Ao gerar o Pix, o servidor recalcula multa e juros do dia: o valor da mensagem é o mesmo do código.</p>' : ''}
@@ -392,11 +425,11 @@ async function mensCopyPix(id, el) {
 
 /* ─── Nova cobrança (avulsa) ─── */
 const MENS_CHARGE_PRESETS = ['Mensalidade avulsa', 'Uniforme', 'Inscrição em campeonato', 'Viagem', 'Treino extra', 'Taxa de matrícula'];
-async function mensNewCharge(athleteId = '') {
+async function mensNewCharge(athleteId = '', preset = null) {
   if (!canEdit('billing')) return toast('Seu perfil não pode lançar cobranças.', true);
   const pool = ATHLETES.filter(a => a.active).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const cfg = mensSettings(), due = new Date(Date.parse(`${mensToday()}T12:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10);
-  openDialog(dHead('Mensalidades', 'Nova cobrança', 'Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência…). Para a mensalidade de todo mês, use “Nova mensalidade recorrente”.') + `<form id="msChargeForm" class="d-body" novalidate>
+  openDialog(dHead('Mensalidades', preset?.shortfallOf ? 'Cobrar diferença' : 'Nova cobrança', preset?.shortfallOf ? 'Diferença de mensalidade paga em atraso por menos que o devido (contrato, cláusula 4.3). O valor é calculado pelo servidor e a descrição informa o cálculo à família.' : 'Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência…). Para a mensalidade de todo mês, use “Nova mensalidade recorrente”.') + `<form id="msChargeForm" class="d-body" novalidate>
     <div class="field"><label for="msCAth">Atleta *</label><input class="input" id="msCAth" list="msCAthList" placeholder="Digite o nome…" autocomplete="off" value="${esc(ATHLETES.find(a => a.id === athleteId)?.name || '')}"><datalist id="msCAthList">${pool.map(a => `<option value="${esc(a.name)}">${esc(teamOf(a.teamId)?.name || '')}</option>`).join('')}</datalist></div>
     <fieldset class="bl-payer"><legend id="msCPayerT">Quem paga</legend>
       <div class="row2"><div class="field"><label for="msCName">Nome *</label><input class="input" id="msCName"></div><div class="field"><label for="msCDoc">CPF *</label><input class="input" id="msCDoc" inputmode="numeric" placeholder="000.000.000-00"></div></div>
@@ -422,6 +455,10 @@ async function mensNewCharge(athleteId = '') {
     } catch { }
   };
   $('#msCAth').addEventListener('change', fill); if (athleteId) fill();
+  if (preset?.shortfallOf) { // diferença: atleta, valor e descrição fixos (o servidor confere o valor)
+    $('#msCAth').readOnly = true; $('#msCDesc').value = preset.description; $('#msCValue').value = (preset.cents / 100).toFixed(2).replace('.', ','); $('#msCValue').readOnly = true;
+    // sem competência: a diferença não deve mexer no quadradinho do mês, que já está pago
+  }
   $('#msCSave').onclick = async () => {
     const err = $('#msCErr'); err.textContent = '';
     const a = pick(), doc = digits($('#msCDoc').value), desc = $('#msCDesc').value.trim(), dueDate = $('#msCDue').value;
@@ -434,7 +471,7 @@ async function mensNewCharge(athleteId = '') {
     if (!dueDate || dueDate < mensToday()) return err.textContent = 'O vencimento não pode ser no passado.';
     const btn = $('#msCSave'); btn.disabled = true; btn.textContent = 'Lançando…';
     try {
-      const data = await mensInvoke({ action: 'charge', athleteId: a.id, description: desc, valueCents: cents, dueDate, method: $('#msCMethod').value,
+      const data = await mensInvoke({ action: 'charge', athleteId: a.id, ...(preset?.shortfallOf ? { shortfallOf: preset.shortfallOf } : {}), description: desc, valueCents: cents, dueDate, method: $('#msCMethod').value,
         referenceMonth: $('#msCRef').value ? `${$('#msCRef').value}-01` : null, applyRules: $('#msCRules').checked, payerOverrideReason: $('#msCReason').value.trim(),
         payer: { name: $('#msCName').value.trim(), cpfCnpj: doc, email: $('#msCEmail').value.trim(), phone: digits($('#msCPhone').value) } });
       closeDialog(); await mensLoad(true);
@@ -486,8 +523,10 @@ document.addEventListener('click', e => {
     case 'ms-more': MV.limit += 120; return render();
     case 'ms-clear': MV.q = ''; Object.keys(MV.f).forEach(k => { MV.f[k] = ''; }); MV.group = ''; return render();
     case 'ms-goto-late': MV.tab = 'charges'; MV.c.status = 'late'; return render();
-    case 'ms-cmonth': MV.c.month = el.dataset.m; if (MV.c.status === 'late') MV.c.status = 'open'; return render();
-    case 'ms-cstatus': MV.c.status = MV.c.status === 'late' && el.dataset.v === 'late' ? 'open' : el.dataset.v; return render();
+    case 'ms-cmonth': MV.c.month = el.dataset.m; if (['late', 'shortfall'].includes(MV.c.status)) MV.c.status = 'open'; return render();
+    case 'ms-cstatus': MV.c.status = MV.c.status === el.dataset.v && ['late', 'shortfall'].includes(el.dataset.v) ? 'open' : el.dataset.v; return render();
+    case 'ms-shortfall-charge': { const ch = mensFindCharge(id); if (!ch) return; closeDialog(); return mensNewCharge(ch.athlete_id, { shortfallOf: ch.id, cents: ch.shortfall_cents, description: mensShortfallDesc(ch), ref: MC.monthKey(ch) }); }
+    case 'ms-shortfall-waive': closeDialog(); return mensShortfallWaive(id);
     case 'ms-charge': return mensChargeDetail(id);
     case 'ms-athlete': return mensAthleteDetail(id);
     case 'ms-wa': e.stopPropagation(); return mensWhatsapp(id, el);

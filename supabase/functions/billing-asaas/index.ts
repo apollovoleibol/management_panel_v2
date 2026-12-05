@@ -376,6 +376,15 @@ Deno.serve(async request => {
     // Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência)
     if (input.action === 'charge') {
       const payer = input.payer || {};
+      // Diferença de mensalidade paga em atraso por menos que o devido (cláusula 4.3): o valor vem do banco, nunca da tela
+      let shortfallOf: any = null;
+      if (input.shortfallOf) {
+        ({ data: shortfallOf } = await admin.from('billing_payments').select('id,env,athlete_id,shortfall_cents,shortfall_payment_id,shortfall_resolved_at')
+          .eq('id', String(input.shortfallOf)).eq('env', ENV).maybeSingle().throwOnError());
+        if (!shortfallOf?.shortfall_cents || shortfallOf.athlete_id !== input.athleteId) return json(404, { error: 'Diferença não encontrada para este atleta.' });
+        if (shortfallOf.shortfall_payment_id || shortfallOf.shortfall_resolved_at) return json(409, { error: 'Esta diferença já foi cobrada ou dispensada.' });
+        input.valueCents = shortfallOf.shortfall_cents;
+      }
       const doc = digits(payer.cpfCnpj), value = Math.round(Number(input.valueCents)), name = String(payer.name || '').trim();
       const description = String(input.description || '').trim().slice(0, 120), due = String(input.dueDate || '');
       const method = ['PIX', 'CREDIT_CARD', 'UNDEFINED'].includes(input.method) ? input.method : 'UNDEFINED';
@@ -412,6 +421,11 @@ Deno.serve(async request => {
         paid_at: null, invoice_url: pay.invoiceUrl || null, updated_at: new Date().toISOString() }, {});
       const { data: saved } = await admin.from('billing_payments').update({ kind: 'avulsa', description, reference_month: ref, created_by: u.user.id })
         .eq('asaas_payment_id', pay.id).select('id').single().throwOnError();
+      if (shortfallOf) {
+        await admin.from('billing_payments').update({ shortfall_payment_id: saved.id, shortfall_resolved_at: new Date().toISOString(), shortfall_resolved_by: u.user.id, shortfall_note: 'Cobrada à parte' })
+          .eq('id', shortfallOf.id).is('shortfall_payment_id', null).throwOnError();
+        await audit(admin, { actor: u.user.id, action: 'shortfall', athlete_id: athlete.id, value_cents: value, detail: { payment: shortfallOf.id, charge: saved.id } });
+      }
       return json(200, { ok: true, id: saved.id, invoiceUrl: pay.invoiceUrl || null });
     }
 
