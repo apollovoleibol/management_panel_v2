@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## Rematrícula 2027: ajustes de lançamento (05/12/2026)
+
+- **Conclusão automática depois da taxa:** com a taxa paga e todas as outras etapas feitas, a rematrícula é concluída sozinha. Isso vale quando o Pix é confirmado na tela, quando a família abre a etapa já paga e quando volta ao formulário depois. Antes, quem pagava no app do banco e não tocava em "Concluir" ficava com a rematrícula em andamento, sem atualizar o cadastro e sem gerar a mensalidade de 2027. É uma tentativa por atleta; se falhar, a família conclui na Revisão, como antes.
+- **Identificação:** quando um CPF não é encontrado, o aviso sugere entrar pelo WhatsApp cadastrado (caso dos cadastros sem o CPF do responsável). A lista "Tenha em mãos" passa a pedir o CPF do responsável para menores.
+- **Textos:** a confirmação é automática quando não há débito de 2026. Saiu "a administração confere".
+- **PDF do contrato:** usa a mesma folha de estilo da página (antes, uma versão antiga do cache).
+- **Quadro de débitos de 2026:** a partir de janeiro, dezembro deixa de aparecer como "mês atual".
+
 ## v2.27.0 · Mensalidades v3: o Huddle no lugar do Tecnofit — (proposta, ainda não publicada)
 
 - Página **Mensalidades** refeita em seis abas, com o resumo financeiro no topo: previsto no mês, recebido no mês e no ano, a receber, inadimplência e taxa de pagamento em dia.

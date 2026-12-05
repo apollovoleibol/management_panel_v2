@@ -159,6 +159,7 @@ function renderIdent(message = '', push = true) {
       <ul class="checklist">
         <li>${icon('pin')}<span><b>Endereço com CEP</b>: ele precisa ser preenchido de novo</span></li>
         <li>${icon('heart')}<span><b>Informações de saúde</b>: a anamnese é respondida a cada ano</span></li>
+        <li>${icon('users')}<span><b>CPF do(a) responsável</b>, se o(a) atleta for menor de idade: é obrigatório</span></li>
         <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula: o código é gerado na hora e o pagamento é confirmado automaticamente</span></li>
         <li>${icon('alert')}<span><b>Sem pendências de 2026</b>: a rematrícula só é confirmada para quem não tem débito em aberto</span></li>
       </ul>
@@ -168,7 +169,7 @@ function renderIdent(message = '', push = true) {
       <div class="fld" data-f="ident">
         <label for="ident">CPF ou WhatsApp</label>
         <input class="in" id="ident" name="ident" inputmode="numeric" autocomplete="off" placeholder="Somente números" value="${esc(ST.ident)}" required>
-        <span class="hint">Do(a) atleta ou do(a) responsável cadastrado(a).</span>
+        <span class="hint">Do(a) atleta ou do(a) responsável cadastrado(a). Se o CPF não for encontrado, tente pelo WhatsApp.</span>
         <span class="err">Informe um CPF ou WhatsApp com DDD.</span>
       </div>
       <div class="fld" data-f="birth">
@@ -198,20 +199,38 @@ async function submitIdent(btn) {
   setBusy(btn, true); showAlert('');
   try {
     const r = await rpc('reenroll_start', { p_identifier: ident, p_birth: birthIso, p_session: ST.token || null });
-    if (!r.ok) return showAlert(r.error);
+    // CPF que não está no cadastro (comum quando falta o CPF do responsável): o WhatsApp cadastrado também identifica
+    if (!r.ok) return showAlert(d.length === 11 && /^Não encontramos/.test(r.error || '') ? `${r.error} Se o CPF não estiver no cadastro, tente pelo número de WhatsApp.` : r.error);
     ST.token = r.token; ST.ident = ident; ST.others = r.others || 0; saveSession();
     await reload();
-    enter();
+    await enter();
   } catch (e) { if (!e.handled) showAlert(friendlyError(e)); }
   finally { setBusy(btn, false); }
 }
 
 /* Quem tem mensalidade de 2026 em aberto vê primeiro o aviso de débito; o resto do formulário só abre depois do pagamento */
-function enter(push = true) {
+async function enter(push = true) {
   const b = ST.data.athletes.find(x => x.debt?.blocked);
   if (b) return renderDebtGate(b.id, push, true);
+  // Voltou depois de pagar a taxa sem tocar em "Concluir": conclui agora
+  try { for (const x of ST.data.athletes) await autoFinish(x); }
+  catch (e) { if (e.handled) return; }   // sessão expirada: a tela de identificação já está aberta
   renderHub(push);
 }
+
+/* Taxa paga e nada mais faltando: a rematrícula é concluída sozinha.
+   Muita gente paga no app do banco e não volta para tocar em "Concluir"; sem a conclusão, o cadastro não é
+   atualizado e a mensalidade de 2027 não é gerada. Uma tentativa por atleta: se falhar, a pessoa conclui na Revisão. */
+const AUTO_FINISH = new Set();
+async function autoFinish(a) {
+  const r = reen(a);
+  if (!a || AUTO_FINISH.has(a.id) || !r.status || ['concluida', 'declinada'].includes(r.status) || a.debt?.blocked
+    || feeOf(a).status !== 'aprovado' || missingOf(a).length) return false;
+  AUTO_FINISH.add(a.id);
+  try { await rpc('reenroll_finish', { p_token: ST.token, p_athlete: a.id }); await reload(); return reen(athleteById(a.id)).status === 'concluida'; }
+  catch (e) { if (e.handled) throw e; return false; }
+}
+const athleteById = id => ST.data?.athletes.find(x => x.id === id);
 
 /* ─── 2. Atletas da sessão ─── */
 function renderHub(push = true) {
@@ -863,7 +882,7 @@ function printContract(html, title) {
   const w = window.open('', '_blank');
   if (!w) return toast('Permita a abertura de nova janela para baixar o PDF.');
   w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(title)}</title>
-    <link rel="stylesheet" href="${new URL('rematricula.css?v=3', location.href)}"></head><body class="ct-print">${html}
+    <link rel="stylesheet" href="${esc(document.querySelector('link[href*="rematricula.css"]')?.href || new URL('rematricula.css', location.href))}"></head><body class="ct-print">${html}
     <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
   w.document.close();
 }
@@ -898,14 +917,16 @@ function debtGrid(debt) {
   const tiles = MONTHS_SHORT.map((lab, i) => {
     const m = by[`2026-${String(i + 1).padStart(2, '0')}`];
     const li = cls => `<li class="mt ${cls}" style="--i:${i}"`;
-    if (i === 11) return `${li("cur")} aria-label="Dezembro: mês atual, fora desta cobrança"><b>${lab}</b><i class="bar"></i></li>`;
+    if (i === 11) return `${li("cur")} aria-label="Dezembro: ${decNow() ? 'mês atual, ' : ''}fora desta cobrança"><b>${lab}</b><i class="bar"></i></li>`;
     if (m && m.status === 'aberto') return `${li("late")} aria-label="${MONTHS_LONG[i]}: em atraso, ${ctMoney(m.cents)}"><b>${lab}</b><span class="v">${brlShort(m.cents)}</span>${icon('alert')}</li>`;
     if (m || i > first) return `${li("ok")} aria-label="${MONTHS_LONG[i]}: em dia"><b>${lab}</b>${icon('check')}</li>`;
     return `${li("na")} aria-hidden="true"><b>${lab}</b></li>`;
   }).join('');
   return `<ol class="mgrid" aria-label="Mês a mês de 2026">${tiles}</ol>
-    <div class="mlegend"><span><i class="k late"></i>Em atraso</span><span><i class="k ok"></i>Em dia</span><span><i class="k cur"></i>Mês atual</span></div>`;
+    <div class="mlegend"><span><i class="k late"></i>Em atraso</span><span><i class="k ok"></i>Em dia</span><span><i class="k cur"></i>${decNow() ? 'Mês atual' : 'Fora desta cobrança'}</span></div>`;
 }
+// O prazo da rematrícula vai até janeiro: dezembro de 2026 só é o "mês atual" até o dia 31
+const decNow = () => { const d = new Date(); return d.getFullYear() === 2026 && d.getMonth() === 11; };
 
 function renderDebtGate(athleteId, push = true, withAlert = false) {
   const a = ST.data.athletes.find(x => x.id === athleteId); if (!a) return renderHub();
@@ -919,7 +940,7 @@ function renderDebtGate(athleteId, push = true, withAlert = false) {
     <section class="card debt-main rv" style="--d:0" aria-label="Mensalidades pendentes">
       <div class="dm-head"><span class="dm-label">Mensalidades pendentes</span><small>${esc(name)}</small></div>
       ${debtGrid(d)}
-      <p class="small muted dm-dec">Dezembro ainda está em aberto e não entra nesta cobrança.</p>
+      <p class="small muted dm-dec">${decNow() ? 'Dezembro ainda está em aberto e não entra nesta cobrança.' : 'A mensalidade de dezembro de 2026 não entra nesta cobrança.'}</p>
       <div class="dm-total"><span>Você está devendo:</span><b id="dmTotal" data-cents="${d.open_cents}">${ctMoney(d.open_cents)}</b></div>
       <div class="dm-offer"><span class="of-ico" aria-hidden="true">✦</span><div><b>Só agora: sem multa e sem juros</b><p>Na rematrícula, você paga apenas a mensalidade-base.</p></div></div>
       <div class="dm-due"><span class="cal" aria-hidden="true"><small>${MONTHS_SHORT[+d.deadline.slice(5, 7) - 1]}</small><b>${d.deadline.slice(8, 10)}</b></span><div><b>Prazo final: ${deadline}</b><p>Libera a rematrícula e a prioridade de vaga em 2027.</p></div></div>
@@ -1122,12 +1143,12 @@ async function payCall(action, a, extra = {}) {
 }
 function stepPagamento() {
   stopPayPoll();
-  return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos.</p>
+  return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a rematrícula é concluída em seguida.</p>
     <div class="card pix">
       <div class="pix-amount"><span>Valor</span><b>R$ 40,00</b><small>antecipação da mensalidade de janeiro: é descontado dela</small></div>
       <div id="payBox" aria-live="polite"><p class="small muted" style="margin:10px 0 0">Preparando o pagamento…</p></div>
     </div>
-    <div class="section-note">${icon('info')}<div><b>Pendências de 2026.</b> A rematrícula só é <b>confirmada</b> para quem não tem nenhum débito de 2026 em aberto. A administração confere; havendo pendência, avisamos pelos canais oficiais e a confirmação acontece depois da quitação.</div></div>
+    <div class="section-note">${icon('info')}<div><b>Confirmação automática.</b> Sem débito de 2026 em aberto, a rematrícula é <b>confirmada</b> assim que o banco avisar o pagamento. Havendo pendência, avisamos pelos canais oficiais e a confirmação acontece depois da quitação.</div></div>
     <div class="section-note">${icon('info')}<div>Os R$ 40,00 são parte da mensalidade de janeiro paga antecipadamente: em janeiro você paga só o saldo. Em caso de desistência antes de janeiro, o valor não é devolvido, exceto nos 7 dias seguintes à confirmação ou se a turma não for formada (contrato, itens 2.4 e 2.5).</div></div>`;
 }
 function payBoxHtml(p) {
@@ -1150,7 +1171,11 @@ async function refreshPay(a, action = 'state', { quiet = false } = {}) {
     if (!$('#payBox')) return;
     box.innerHTML = payBoxHtml(p);
     bindPayBox(a);
-    if (p.state === 'paid' || p.paid) { stopPayPoll(); await reload(); if (!quiet) toast('Pagamento confirmado!'); }
+    if (p.state === 'paid' || p.paid) {
+      stopPayPoll(); await reload();
+      if (await autoFinish(athlete())) { if (ST.screen === 'step' && STEPS[ST.step]?.id === 'pagamento') renderDone(); toast('Pagamento confirmado e rematrícula concluída!'); return; }
+      if (!quiet) toast('Pagamento confirmado!');
+    }
     else if (p.state === 'pending' && !PAY_TIMER) PAY_TIMER = setInterval(() => refreshPay(a, 'state', { quiet: true }), 5000);
   } catch (e) { stopPayPoll(); box.innerHTML = payBoxHtml({ state: 'none' }); bindPayBox(a); if (!e.handled) showAlert(friendlyError(e)); }
 }
@@ -1162,7 +1187,11 @@ function bindPayBox(a) {
   const check = $('#payCheck'); if (check) check.onclick = async () => { setBusy(check, true); await refreshPay(a, 'state'); setBusy($('#payCheck'), false); };
 }
 function bindPagamento(a) {
-  if (feeOf(a).status === 'aprovado') { $('#payBox').innerHTML = payBoxHtml({ state: 'paid' }); return; }
+  if (feeOf(a).status === 'aprovado') {
+    $('#payBox').innerHTML = payBoxHtml({ state: 'paid' });
+    autoFinish(a).then(ok => { if (ok && ST.screen === 'step' && STEPS[ST.step]?.id === 'pagamento') renderDone(); }, () => { /* sessão expirada: já tratada */ });
+    return;
+  }
   refreshPay(a, 'state');
 }
 
@@ -1176,7 +1205,7 @@ function stepRevisao(a) {
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>
     <div class="card"><ul class="summary">${items.map(([k, t]) => `<li class="${ok(k) ? '' : 'miss'}">${ok(k) ? icon('check') : icon('x')}<span>${esc(t)}</span>
       <button class="go" type="button" data-edit-step="${k}">${ok(k) ? 'Editar' : 'Preencher'}</button></li>`).join('')}</ul></div>
-    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> com a taxa paga e sem pendências de 2026, conferidas pela administração; vocês recebem o aviso pelos canais oficiais.</p>`;
+    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> com a taxa paga e sem pendências de 2026.</p>`;
 }
 function bindRevisao() {
   $$('[data-edit-step]').forEach(b => b.onclick = () => { ST.step = STEPS.findIndex(s => s.id === b.dataset.editStep); renderStep(); });
