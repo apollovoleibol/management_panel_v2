@@ -42,7 +42,7 @@ function mensPunctualityCard() {
   let late = null;
   try { if (p && BILL_RULES?.engine) late = BILL_RULES.engine.calculateQuote(base, 'PIX', { ...p, punctuality: pct }, 30); } catch { late = null; }
   return `<article class="panel ms-card"><div class="ms-card-head"><span class="ms-ic is-good">${icon('star')}</span><div><h2>Desconto de pontualidade</h2><p>Regra do contrato 2027 (cláusula 4.2). Não pode ser reduzida durante a temporada.</p></div></div>
-    ${p && !live ? `<div class="banner note ms-pending">${icon('info')}<span><b>Ainda não está nas regras em vigor.</b> Passa a valer quando a migração 073 for aplicada (ela publica uma nova versão das regras com o desconto).</span></div>` : ''}
+    ${p && !live ? `<div class="banner note ms-pending">${icon('info')}<span><b>Ainda não está nas regras em vigor.</b> Passa a valer quando a migração 073 for aplicada: ela publica uma nova versão das regras com o desconto e os encargos do contrato (multa de 2% e juros de 1% ao mês, ligados).</span></div>` : ''}
     <div class="ms-rule-grid"><div><span>Desconto</span><b>${String(pct).replace('.', ',')}%</b></div><div><span>Vale até</span><b>o vencimento</b></div><div><span>Em atraso</span><b>valor do plano + ${String(pct).replace('.', ',')}%</b></div></div>
     <ul class="ms-tiers ms-punct">
       <li>O valor de cada plano (aba Planos) <b>já é o valor com desconto</b>: é o que paga quem paga até o vencimento.</li>

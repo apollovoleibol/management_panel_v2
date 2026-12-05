@@ -280,21 +280,29 @@ begin
 end; $$;
 revoke all on function private.billing_validate_policy(jsonb) from public,anon,authenticated;
 
--- Nova versão da política = a versão em vigor + punctuality 5 (só se ainda não tiver). Multa, juros e ajustes não mudam.
-do $$ declare v_policy jsonb; begin
+-- Nova versão da política com os encargos do contrato 2027 (cláusulas 4.2 e 5.1): desconto de pontualidade de 5%, multa única
+-- de 2% e juros simples de 1% ao mês, ligados. Mantém a tolerância e os ajustes por forma de pagamento da versão em vigor.
+-- Só publica se a versão em vigor ainda não for essa (reaplicar a migração não cria versões repetidas).
+do $$ declare v_old jsonb; v_policy jsonb; begin
   perform pg_advisory_xact_lock(31031031);
-  select policy into v_policy from public.billing_policy_versions order by version desc limit 1;
-  if v_policy is not null and coalesce((v_policy->>'punctuality')::numeric, 0) = 0 then
-    v_policy := v_policy || jsonb_build_object('punctuality', 5);
-    perform private.billing_validate_policy(v_policy);
-    insert into public.billing_policy_versions(policy) values (v_policy);
+  select policy into v_old from public.billing_policy_versions order by version desc limit 1;
+  if v_old is not null then
+    v_policy := v_old || jsonb_build_object('enabled', true, 'punctuality', 5,
+      'fine', jsonb_build_object('type', 'PERCENTAGE', 'value', 2),
+      'tiers', jsonb_build_array(jsonb_build_object('fromDay', 1, 'rate', 1, 'period', 'month')));
+    if v_policy is distinct from v_old then
+      perform private.billing_validate_policy(v_policy);
+      insert into public.billing_policy_versions(policy) values (v_policy);
+    end if;
   end if;
 end $$;
 
--- Mensalidades de 2027 já geradas e ainda em aberto: o snapshot ganha o desconto de pontualidade (o contrato vale para
--- toda a temporada 2027). Cobranças de 2026, pagas ou canceladas não mudam.
+-- Mensalidades de 2027 já geradas e ainda em aberto: o snapshot passa a ter as regras do contrato 2027 (pontualidade, multa e
+-- juros), que valem para toda a temporada. Cobranças de 2026, pagas ou canceladas não mudam.
 update public.billing_payments
-   set policy_snapshot = policy_snapshot || jsonb_build_object('punctuality', 5)
+   set policy_snapshot = policy_snapshot || jsonb_build_object('enabled', true, 'punctuality', 5,
+     'fine', jsonb_build_object('type', 'PERCENTAGE', 'value', 2),
+     'tiers', jsonb_build_array(jsonb_build_object('fromDay', 1, 'rate', 1, 'period', 'month')))
  where policy_snapshot is not null and not (policy_snapshot ? 'punctuality')
    and coalesce(kind, 'mensalidade') = 'mensalidade' and subscription_id is not null
    and due_date >= date '2027-01-01' and status in ('PENDING', 'OVERDUE');

@@ -55,7 +55,9 @@ test('previsão do portal parte do valor do plano e mostra a perda do desconto',
 });
 test('migração 073 publica a nova versão da política e não toca em 2026', () => {
   const sql = readFileSync('./supabase/migrations/073_mensalidades_huddle.sql', 'utf8');
-  assert.match(sql, /jsonb_build_object\('punctuality', 5\)/);
+  // Contrato 2027 (4.2 e 5.1): pontualidade 5%, multa 2%, juros 1% ao mês, encargos ligados (produção estava com tudo zerado)
+  assert.match(sql, /v_old \|\| jsonb_build_object\('enabled', true, 'punctuality', 5,\s+'fine', jsonb_build_object\('type', 'PERCENTAGE', 'value', 2\),\s+'tiers', jsonb_build_array\(jsonb_build_object\('fromDay', 1, 'rate', 1, 'period', 'month'\)\)\)/);
+  assert.match(sql, /if v_policy is distinct from v_old then/, 'reaplicar não cria versão repetida');
   assert.match(sql, /due_date >= date '2027-01-01' and status in \('PENDING', 'OVERDUE'\)/);
   assert.match(sql, /if p \? 'punctuality' then/);
   assert.doesNotMatch(sql, /bonus/);
