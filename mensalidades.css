@@ -206,6 +206,11 @@ tr.ms-group th small{color:var(--muted);font-weight:500}
 .ms-plan-table .select{min-width:140px}
 .ms-plan-table input.input{max-width:130px}
 .ms-plan-table tr.has-err td{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+.ms-plan-table .ms-col-active{vertical-align:middle}
+/* Plano desativado: a linha inteira fica acinzentada; só o toggle continua em destaque para religar */
+.ms-plan-table tr.is-inactive td{background:color-mix(in srgb,var(--line-2) 60%,transparent)}
+.ms-plan-table tr.is-inactive td:not(.ms-col-active){opacity:.45;filter:grayscale(1)}
+.ms-plan-table tr.is-inactive .ms-days button.on{background:var(--muted);border-color:var(--muted)}
 .ms-days{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:4px}
 .ms-days button{width:40px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--surface,#fff);font:inherit;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
 .ms-days button.in-grade{border-color:color-mix(in srgb,var(--ink) 40%,var(--line));color:var(--ink)}
