@@ -2,7 +2,7 @@
 // Cada evento é gravado uma única vez (billing_events.id) e depois aplicado às tabelas de mensalidades.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
-import { paymentKind, debtAthlete, reenrollmentId, eventInstant } from '../_shared/billing-kind.mjs';
+import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, eventInstant } from '../_shared/billing-kind.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
@@ -125,7 +125,8 @@ Deno.serve(async request => {
       // Cobranças avulsas da rematrícula (taxa "reenroll:<id>" e débito "reenroll-debt:<atleta>") não são Pix Automático: não consulta aquela API.
       // Em produção a chave não tem acesso a ela (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
       // Cobranças avulsas lançadas pela administração ("avulsa:<uuid>", Mensalidades v3) também não.
-      const ownReenroll=/^(reenroll(-debt)?|avulsa):/.test(String(p.externalReference || ''));
+      // Janeiro da rematrícula ("jan:<rematrícula>", billing-reenroll) também é avulsa no Asaas.
+      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan):/.test(String(p.externalReference || ''));
       const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
@@ -138,7 +139,7 @@ Deno.serve(async request => {
       // Tipo da cobrança (Mensalidades v3) e atleta das cobranças da rematrícula, para a página da administração
       const kind = paymentKind({ externalReference: p.externalReference, subscription: sub, ownPackage, ownEnrollment });
       let refAthlete = debtAthlete(p.externalReference);
-      const reId = reenrollmentId(p.externalReference);
+      const reId = reenrollmentId(p.externalReference) || januaryReenrollmentId(p.externalReference);
       if (!refAthlete && reId) {
         const { data: re } = await admin.from('reenrollments').select('athlete_id').eq('id', reId).maybeSingle().throwOnError();
         refAthlete = re?.athlete_id || null;

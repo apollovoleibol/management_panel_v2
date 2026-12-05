@@ -33,6 +33,7 @@ const proofs={
  'billing-pix-automatic':[/callerClient\(request\)/,/billing_portal_can_manage_subscription/],
  'billing-webhook':[/safeEqual\(request\.headers\.get\('asaas-access-token'\)/,/ASAAS_WEBHOOK_TOKEN/],
  'billing-reprice':[/safeEqual\(request\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/],
+ 'billing-reenroll':[/safeEqual\(request\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/,/!expected \|\|/],
  'billing-package':[/auth\.getUser\(token\)/,/billing_portal_can_use_athlete/,/v2_my_access/,/safeEqual\(request\.headers\.get\('x-job-token'\)/,/BILLING_JOB_TOKEN/],
  'billing-withdraw-guard':[/safeEqual\(request\.headers\.get\('asaas-access-token'\)/,/ASAAS_WITHDRAW_TOKEN/,/status: 'REFUSED'/],
 };
@@ -48,7 +49,7 @@ test('no function directory is left unlisted by accident with open access in con
  for(const name of open)assert.ok(existsSync(`supabase/functions/${name}/index.ts`),`${name} is listed in config but has no function`);
 });
 test('secret comparisons use the constant-time helper and never plain equality',()=>{
- for(const [name,token] of [['billing-webhook','ASAAS_WEBHOOK_TOKEN'],['billing-reprice','BILLING_JOB_TOKEN']]){
+ for(const [name,token] of [['billing-webhook','ASAAS_WEBHOOK_TOKEN'],['billing-reprice','BILLING_JOB_TOKEN'],['billing-reenroll','BILLING_JOB_TOKEN']]){
   const source=read(`supabase/functions/${name}/index.ts`);
   assert.doesNotMatch(source,new RegExp(`(!==|===)\\s*\`Bearer \\$\\{expected\\}\``),`${name} compares the bearer token with plain equality`);
   assert.match(source,/safeEqual/);assert.ok(source.includes(token));

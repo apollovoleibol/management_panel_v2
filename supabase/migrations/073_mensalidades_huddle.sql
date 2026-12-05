@@ -52,7 +52,7 @@ do $$ declare v_name text; begin
   select conname into v_name from pg_constraint where conrelid = 'public.billing_audit_log'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%action%';
   if v_name is not null then execute format('alter table public.billing_audit_log drop constraint %I', v_name); end if;
   alter table public.billing_audit_log add constraint billing_audit_log_action_check check (action in
-    ('create','cancel','sync','create_blocked','withdraw_refused','pix','charge','charge_cancel','settings','plans','shortfall'));
+    ('create','cancel','sync','create_blocked','withdraw_refused','pix','charge','charge_cancel','settings','plans','shortfall','reenroll_billing'));
 end $$;
 
 -- 2) Configurações das cobranças ------------------------------------------------------------------------------------
@@ -82,7 +82,9 @@ begin
   if length(p_settings->>'wa_overdue') > 1200 or length(coalesce(p_settings->>'wa_reminder', '')) > 1200 or length(coalesce(p_settings->>'wa_overdue_link', '')) > 1200 or length(coalesce(p_settings->>'wa_reminder_pix', '')) > 1200 then raise exception 'Mensagem longa demais (máximo de 1.200 caracteres).' using errcode = '22023'; end if;
   v_clean := jsonb_build_object('due_day', v_due,
     'wa_overdue', p_settings->>'wa_overdue', 'wa_overdue_link', coalesce(p_settings->>'wa_overdue_link', ''), 'wa_reminder', coalesce(p_settings->>'wa_reminder', ''),
-    'wa_reminder_pix', coalesce(p_settings->>'wa_reminder_pix', ''));
+    'wa_reminder_pix', coalesce(p_settings->>'wa_reminder_pix', ''),
+    -- Gera sozinha a mensalidade (Pix a partir de fevereiro) e o janeiro com a taxa abatida de cada rematrícula confirmada (075)
+    'auto_reenroll_billing', coalesce((p_settings->>'auto_reenroll_billing')::boolean, false));
   insert into public.billing_settings(singleton, settings, updated_at, updated_by) values (true, v_clean, now(), auth.uid())
     on conflict (singleton) do update set settings = excluded.settings, updated_at = now(), updated_by = auth.uid();
   insert into public.billing_audit_log(env, actor, action, detail) values ('production', auth.uid(), 'settings', v_clean);

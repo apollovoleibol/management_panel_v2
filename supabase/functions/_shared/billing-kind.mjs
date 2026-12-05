@@ -4,6 +4,7 @@
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const DEBT = new RegExp(`^reenroll-debt:(${UUID})$`, 'i');
 const REENROLL = new RegExp(`^reenroll:(${UUID})$`, 'i');
+const JANUARY = new RegExp(`^jan:(${UUID})$`, 'i');
 
 export function paymentKind({ externalReference, subscription = null, ownPackage = null, ownEnrollment = null } = {}) {
   const ref = String(externalReference || '');
@@ -11,6 +12,7 @@ export function paymentKind({ externalReference, subscription = null, ownPackage
   if (ownEnrollment) return 'matricula';
   if (DEBT.test(ref)) return 'debito';
   if (REENROLL.test(ref)) return 'rematricula';
+  if (JANUARY.test(ref)) return 'mensalidade'; // janeiro gerado pela rematrícula (plano − taxa), fora da assinatura do Asaas
   if (/^avulsa:/.test(ref)) return 'avulsa';
   if (subscription) return 'mensalidade';
   return null; // desconhecida: não grava tipo (não sobrescreve o que já houver)
@@ -27,3 +29,4 @@ export function eventInstant(dateCreated, fallback) {
 // Atleta do débito de 2026 ("reenroll-debt:<atleta>") e id da rematrícula ("reenroll:<id>")
 export const debtAthlete = ref => DEBT.exec(String(ref || ''))?.[1] || null;
 export const reenrollmentId = ref => REENROLL.exec(String(ref || ''))?.[1] || null;
+export const januaryReenrollmentId = ref => JANUARY.exec(String(ref || ''))?.[1] || null;

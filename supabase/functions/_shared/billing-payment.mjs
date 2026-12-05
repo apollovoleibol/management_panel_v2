@@ -3,6 +3,8 @@ import {UserError} from './billing-guard.mjs';
 
 export const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 const OPEN = new Set(['PENDING', 'OVERDUE']);
+// externalReference da mensalidade de janeiro gerada pela rematrícula (billing-reenroll.mjs)
+export const JANUARY_REF = /^jan:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function brasiliaDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
@@ -47,7 +49,11 @@ export async function revalidatePayment({store,provider,paymentId,env,today=bras
     if (!OPEN.has(remote.status)) throw new UserError('Esta cobrança não está disponível para pagamento.');
     if (PAID.has(p.status)) throw new UserError('Pagamento já registrado. Atualize a página.');
     const sub = await store.subscription(p.subscription_id);
-    if (!sub || sub.env !== env || remote.subscription !== sub.asaas_subscription_id) throw new Error('Vínculo da cobrança inconsistente.');
+    // Janeiro da rematrícula ("jan:<rematrícula>"): cobrança própria no Asaas, fora da assinatura (sobrevive à troca de forma de
+    // pagamento e ao pacote), mas ligada à mensalidade no banco para usar o mesmo cálculo de pontualidade, multa e juros.
+    const standalone = !remote.subscription && JANUARY_REF.test(String(remote.externalReference || ''));
+    if (!sub || sub.env !== env || (!standalone && remote.subscription !== sub.asaas_subscription_id)) throw new Error('Vínculo da cobrança inconsistente.');
+    if (standalone && remote.externalReference !== `jan:${sub.reenrollment_id}`) throw new Error('Vínculo da cobrança inconsistente.');
     if(sub.automatic_mode==='PIX_AUTOMATIC') {
       const instruction=await store.automaticInstruction(p);
       const latest=instruction?await provider.instruction(instruction.asaas_instruction_id):null;
