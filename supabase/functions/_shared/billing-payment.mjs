@@ -1,4 +1,4 @@
-import { calculateQuote } from './billing-rules.mjs';
+import { calculateQuote, businessDue } from './billing-rules.mjs';
 import {UserError} from './billing-guard.mjs';
 
 export const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
@@ -6,9 +6,13 @@ const OPEN = new Set(['PENDING', 'OVERDUE']);
 export function brasiliaDate(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
 }
-export function daysOverdue(due, today) {
+export function daysOverdue(due, today, policy = null) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due || '') || !/^\d{4}-\d{2}-\d{2}$/.test(today || '')) throw new Error('Data de vencimento inválida.');
   for (const date of [due,today]) { const n=Date.parse(date+'T00:00:00Z'); if (!Number.isFinite(n) || new Date(n).toISOString().slice(0,10)!==date) throw new Error('Data de vencimento inválida.'); }
+  // Vencimento em fim de semana ou feriado: pagar no primeiro dia útil seguinte ainda é em dia (contrato, 4.2).
+  // Passado esse dia útil, o atraso conta desde o vencimento original. Só para políticas com o desconto de pontualidade
+  // (contrato 2027); as anteriores continuam contando dias corridos, como foram contratadas.
+  if (policy?.punctuality && today <= businessDue(due)) return 0;
   return Math.max(0, Math.floor((Date.parse(today+'T00:00:00Z') - Date.parse(due+'T00:00:00Z'))/86400000));
 }
 function cents(value) {
@@ -62,7 +66,7 @@ export async function revalidatePayment({store,provider,paymentId,env,today=bras
       const chosen = method || (remote.billingType === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX');
       if (!['PIX','CREDIT_CARD'].includes(chosen)) throw new UserError('Forma de pagamento inválida.');
       if (method && !['PIX','CREDIT_CARD'].includes(remote.billingType)) throw new UserError('Atualize a modalidade desta cobrança pela administração.');
-      const q = calculateQuote(base,chosen,policy,daysOverdue(remote.dueDate,today));
+      const q = calculateQuote(base,chosen,policy,daysOverdue(remote.dueDate,today,policy));
       if (q.totalCents < 500 || q.totalCents > 2147483647) throw new Error('Total fora dos limites para cobrança.');
       // Disable native extras: this title uses our own progressive calculation.
       if (cents(remote.value) !== q.totalCents || Number(remote.fine?.value || 0) || Number(remote.interest?.value || 0) || Number(remote.discount?.value || 0) || (method && remote.billingType!==chosen)) {

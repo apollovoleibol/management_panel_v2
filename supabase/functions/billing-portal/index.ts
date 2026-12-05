@@ -22,7 +22,7 @@ Deno.serve(async(request:Request)=>{
    if(!policy || base==null)return response(200,{canChangeMethod:false,quotes:[]});
    if(!['PENDING','OVERDUE'].includes(p.status))return response(409,{error:'Cobrança não está aberta.'});
    if(s.automatic_mode==='PIX_AUTOMATIC')return response(200,{canChangeMethod:false,quotes:[]});
-   const days=daysOverdue(p.due_date,brasiliaDate());
+   const days=daysOverdue(p.due_date,brasiliaDate(),policy);
    return response(200,{canChangeMethod:['PIX','CREDIT_CARD'].includes(p.billing_type),quotes:['PIX','CREDIT_CARD'].map(method=>{
     const q=calculateQuote(base,method,policy,days);return {method,method_adjustment_percent:policy.methods[method],base_cents:q.baseCents,method_adjustment_cents:q.methodAdjustmentCents,principal_cents:q.principalCents,fine_cents:q.fineCents,interest_cents:q.interestCents,total_cents:q.totalCents};
    })});

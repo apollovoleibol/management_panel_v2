@@ -54,7 +54,7 @@
   ['billing_subscriptions', 'billing_payments', 'billing_customers', 'billing_packages'].forEach(t => DB[t].forEach(r => { r.env = 'production'; }));
   // Linha do sandbox: não pode aparecer na página (filtro por ambiente)
   DB.billing_payments.push({ id: uuid('pay'), env: 'sandbox', asaas_payment_id: 'pay_sandbox', athlete_id: ATHLETES[0].id, value_cents: 999900, status: 'OVERDUE', due_date: `${Y}-01-10`, kind: 'avulsa', description: 'TESTE SANDBOX' });
-  const policy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 3.5 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }] };
+  const policy = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 3.5 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }], punctuality: 5 };
   const offersFor = season => TEAMS.filter(t => t.active !== false).flatMap(t => plansOfTeam(t.id).map(p => {
     const s0 = (t.schedule || [])[0], days = (t.schedule || []).map(s => s.day).slice(0, p.days);
     return { key: `${t.id}-${p.days}x-${season}`, team_id: t.id, label: t.name, freq: `${p.days}x por semana`, days: MensCore.daysText(days), time_label: s0 ? `${s0.start}–${s0.end}` : '', fee_cents: p.value, is_active: true, location: nucleusOf(t.n)?.venue || '', athletes: athletesOnPlan(p.id).filter(a => a.teamId === t.id).length,

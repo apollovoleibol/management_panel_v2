@@ -1,5 +1,6 @@
 /* Mensalidades · abas Configurações e Planos.
-   Configurações: vencimento padrão, bonificação por pagamento em dia, mensagens de WhatsApp (billing_settings, migração 073)
+   Configurações: vencimento padrão e mensagens de WhatsApp (billing_settings, migração 073), o desconto de pontualidade do contrato
+   (só leitura; vive na política versionada como "punctuality")
    e o resumo de multa, juros e ajustes por forma (política versionada já existente: billing_policy_versions → billing-rules-ui.js).
    Planos: por equipe e ciclo, cada opção de frequência semanal com os dias, o horário e a mensalidade (reenroll_offers, a mesma
    tabela que a rematrícula e o contrato 2027 já leem; ao salvar, o servidor também atualiza teams.available_payment_plans). */
@@ -33,12 +34,22 @@ function mensPolicySummary() {
     <div><span>Versão</span><b>${esc(BILL_RULES?.record?.version ?? '—')}</b></div></div>
     <h4 class="ms-h4">Juros progressivos</h4><ul class="ms-tiers">${tiers}</ul>`;
 }
-function mensBonusExample(d) {
-  const base = 18990, b = d.bonus;
-  if (!b.enabled || !(b.value > 0)) return 'Sem bonificação: o valor é o mesmo até o vencimento.';
-  const off = b.type === 'FIXED' ? Math.round(b.value) : Math.round(base * b.value / 100);
-  const last = Number(d.due_day) - Number(b.days_before || 0);
-  return `Exemplo: mensalidade de ${money(base)} com vencimento no dia ${d.due_day} → paga <b>${money(base - off)}</b> se pagar até o dia ${last}${b.days_before ? ` (${b.days_before} dia(s) antes do vencimento)` : ''}. Depois disso, o valor cheio.`;
+// Desconto de pontualidade: regra do contrato 2027 (cláusulas 4.2 e 5.1), não editável. O valor do plano já é o valor com desconto.
+const MENS_PUNCTUALITY = 5;
+function mensPunctualityCard() {
+  const p = MENS_CFG.policy, live = !!p?.punctuality, pct = p?.punctuality || MENS_PUNCTUALITY;
+  const base = 15990, full = Math.round(base * (100 + pct) / 100);
+  let late = null;
+  try { if (p && BILL_RULES?.engine) late = BILL_RULES.engine.calculateQuote(base, 'PIX', { ...p, punctuality: pct }, 30); } catch { late = null; }
+  return `<article class="panel ms-card"><div class="ms-card-head"><span class="ms-ic is-good">${icon('star')}</span><div><h2>Desconto de pontualidade</h2><p>Regra do contrato 2027 (cláusula 4.2). Não pode ser reduzida durante a temporada.</p></div></div>
+    ${p && !live ? `<div class="banner note ms-pending">${icon('info')}<span><b>Ainda não está nas regras em vigor.</b> Passa a valer quando a migração 073 for aplicada (ela publica uma nova versão das regras com o desconto).</span></div>` : ''}
+    <div class="ms-rule-grid"><div><span>Desconto</span><b>${String(pct).replace('.', ',')}%</b></div><div><span>Vale até</span><b>o vencimento</b></div><div><span>Em atraso</span><b>valor do plano + ${String(pct).replace('.', ',')}%</b></div></div>
+    <ul class="ms-tiers ms-punct">
+      <li>O valor de cada plano (aba Planos) <b>já é o valor com desconto</b>: é o que paga quem paga até o vencimento.</li>
+      <li>Vencimento em sábado, domingo ou feriado: pagar no primeiro dia útil seguinte ainda conta como em dia.</li>
+      <li>Pago depois disso: vale o valor integral (plano + ${String(pct).replace('.', ',')}%), e multa e juros incidem sobre o integral (cláusula 5.1). A perda vale só para a mensalidade atrasada.</li>
+    </ul>
+    <p class="hint ms-bonus-ex">Exemplo: plano de ${money(base)} → integral ${money(full)}.${late ? ` Paga com 30 dias de atraso: ${money(full)} + multa ${money(late.fineCents)} + juros ${money(late.interestCents)} = <b>${money(late.totalCents)}</b>${p.enabled ? '' : ' (se os encargos estiverem ativos)'}.` : ''}</p></article>`;
 }
 function mensSettingsTab() {
   mensPolicyLoad();
@@ -52,13 +63,7 @@ function mensSettingsTab() {
       <article class="panel ms-card"><div class="ms-card-head"><span class="ms-ic">${icon('calendar')}</span><div><h2>Vencimento padrão</h2><p>Dia sugerido para as novas mensalidades. Cada mensalidade guarda o próprio dia.</p></div></div>
         <div class="field"><label for="msDue">Vence todo dia</label><div class="br-input-unit"><input class="input" id="msDue" type="number" min="1" max="28" value="${esc(d.due_day)}" data-ms-cfg="due_day" ${dis}><span>do mês</span></div><span class="hint">Entre 1 e 28, para existir em todos os meses.</span></div></article>
 
-      <article class="panel ms-card"><div class="ms-card-head"><span class="ms-ic is-good">${icon('star')}</span><div><h2>Bonificação por pagamento em dia</h2><p>Desconto para quem paga até o vencimento (ou alguns dias antes).</p></div></div>
-        <div class="banner note ms-pending">${icon('info')}<span><b>Ainda não entra nas cobranças.</b> A regra fica salva, mas só passa a valer depois de definirmos como ela convive com o ajuste do cartão e com a multa e os juros (o cálculo de hoje zera descontos no Asaas).</span></div>
-        <label class="br-toggle"><span><strong>Conceder bonificação</strong><small>Fica registrada para quando a regra for ativada.</small></span><input type="checkbox" data-ms-cfg="bonus.enabled" ${d.bonus.enabled ? 'checked' : ''} ${dis}></label>
-        <div class="row3 ${d.bonus.enabled ? '' : 'is-off'}"><div class="field"><label for="msBType">Tipo</label><select class="select" id="msBType" data-ms-cfg="bonus.type" ${dis}><option value="PERCENTAGE" ${d.bonus.type === 'PERCENTAGE' ? 'selected' : ''}>Percentual (%)</option><option value="FIXED" ${d.bonus.type === 'FIXED' ? 'selected' : ''}>Valor fixo (R$)</option></select></div>
-          <div class="field"><label for="msBValue">${d.bonus.type === 'FIXED' ? 'Desconto (R$)' : 'Desconto (%)'}</label><input class="input" id="msBValue" inputmode="decimal" value="${esc(d.bonus.type === 'FIXED' ? (d.bonus.value / 100).toFixed(2).replace('.', ',') : String(d.bonus.value).replace('.', ','))}" data-ms-cfg="bonus.value" ${dis}></div>
-          <div class="field"><label for="msBDays">Válida até</label><select class="select" id="msBDays" data-ms-cfg="bonus.days_before" ${dis}>${[0, 1, 2, 3, 5, 7, 10].map(n => `<option value="${n}" ${Number(d.bonus.days_before) === n ? 'selected' : ''}>${n ? `${n} dia(s) antes do vencimento` : 'o dia do vencimento'}</option>`).join('')}</select></div></div>
-        <p class="hint ms-bonus-ex" id="msBonusEx">${mensBonusExample(d)}</p></article>
+      ${mensPunctualityCard()}
 
       <article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic is-bad">${icon('alert')}</span><div><h2>Multa, juros e ajuste por forma de pagamento</h2><p>Regras versionadas: cada mensalidade guarda a versão de quando foi criada.</p></div>
           <button class="btn sm" data-billing-rules data-edit>${icon('edit')} Editar regras e simular</button></div>
@@ -82,11 +87,6 @@ function mensCfgRead() {
   const d = mensCfgDraft(), num = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
   const errors = [];
   if (!(Number.isInteger(Number(d.due_day)) && d.due_day >= 1 && d.due_day <= 28)) errors.push('O vencimento padrão deve ser um dia entre 1 e 28.');
-  if (d.bonus.enabled) {
-    if (d.bonus.type === 'PERCENTAGE' && !(d.bonus.value > 0 && d.bonus.value <= 50)) errors.push('A bonificação percentual deve ficar entre 0,01% e 50%.');
-    if (d.bonus.type === 'FIXED' && !(d.bonus.value >= 1 && d.bonus.value <= 100000)) errors.push('A bonificação em reais deve ficar entre R$ 0,01 e R$ 1.000,00.');
-    if (Number(d.bonus.days_before) >= Number(d.due_day)) errors.push('A bonificação não pode terminar antes do dia 1: reduza os dias de antecedência.');
-  }
   if (!d.wa_overdue.includes('{pix}')) errors.push('A mensagem de inadimplente precisa da variável {pix} (o código Pix Copia e Cola).');
   return { d, errors, num };
 }
@@ -95,13 +95,7 @@ document.addEventListener('input', e => {
   const d = mensCfgDraft(), t = e.target, val = t.type === 'checkbox' ? t.checked : t.value;
   const num = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
   if (k === 'due_day') d.due_day = Number(val);
-  else if (k === 'bonus.enabled') d.bonus.enabled = val;
-  else if (k === 'bonus.type') { d.bonus.type = val; d.bonus.value = 0; }
-  else if (k === 'bonus.value') d.bonus.value = d.bonus.type === 'FIXED' ? Math.round(num(val) * 100) || 0 : Math.round(num(val) * 100) / 100 || 0;
-  else if (k === 'bonus.days_before') d.bonus.days_before = Number(val);
   else d[k] = val;
-  if (k === 'bonus.enabled' || k === 'bonus.type') return render();
-  const ex = $('#msBonusEx'); if (ex) ex.innerHTML = mensBonusExample(d);
   if (k === 'wa_overdue' || k === 'wa_reminder') {
     const keep = MENS.settings; MENS.settings = { ...d };
     const row = { a: { name: 'Ana Exemplo' }, minor: true, payer: 'Marcos Exemplo' };
@@ -174,14 +168,14 @@ function mensPlansTab() {
       <button type="button" class="ms-plan-head" data-act="ms-plan-toggle" data-team="${esc(t.id)}" aria-expanded="${open}">
         <div><h3>${esc(t.name)}${dirty ? ' <span class="tag nodot st-warn">Não salvo</span>' : ''}</h3><small>${t.n ? nTag(t.n) : ''} ${esc(mensCoachIds(t).map(mensCoachName).filter(Boolean).join(', ') || 'Sem técnico')} · Grade: ${esc(grade)}</small></div>
         <span class="ms-plan-sum">${prices || '<span class="muted">Sem planos</span>'}</span>${icon('right')}</button>
-      ${open ? `<div class="ms-plan-body"><div class="table-wrap"><table class="ms-plan-table"><thead><tr><th>Frequência</th><th>Dias de treino</th><th>Horário</th><th class="num">Mensalidade</th><th>Ativo</th><th></th></tr></thead><tbody>
+      ${open ? `<div class="ms-plan-body"><div class="table-wrap"><table class="ms-plan-table"><thead><tr><th>Frequência</th><th>Dias de treino</th><th>Horário</th><th class="num" title="Valor com desconto de pontualidade (pago até o vencimento)">Mensalidade em dia</th><th>Ativo</th><th></th></tr></thead><tbody>
         ${list.map(({ p, i }) => { const v = mensPlanErrors(p, t), lk = p.locked ? 'disabled' : dis; return `<tr class="${v.errs.length ? 'has-err' : ''} ${p.locked ? 'is-locked' : ''}">
           <td><select class="select" data-ms-plan="${i}" data-k="freq" ${lk}>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${p.freq === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></td>
           <td><div class="ms-days" role="group" aria-label="Dias de treino">${MENS_WD.map(d => `<button type="button" class="${p.days.includes(d) ? 'on' : ''} ${(t.schedule || []).some(s => s.day === d) ? 'in-grade' : ''}" data-act="ms-plan-day" data-i="${i}" data-d="${d}" aria-pressed="${p.days.includes(d)}" ${lk}>${MENS_WD_SHORT[d]}</button>`).join('')}</div>
             ${p.locked ? '<small class="ms-warn">Escolhido na rematrícula: preço, dias e frequência travados.</small>' : ''}
             ${v.errs.length ? `<small class="ms-err">${esc(v.errs.join(' · '))}</small>` : v.warn ? `<small class="ms-warn">${esc(v.warn)}</small>` : `<small class="hint">${esc(MensCore.daysText(p.days))}${p.athletes != null ? ` · ${p.athletes} atleta(s)` : ''}</small>`}</td>
           <td><input class="input" data-ms-plan="${i}" data-k="time" value="${esc(p.time)}" placeholder="18h–19h30" ${dis}></td>
-          <td class="num"><div class="br-input-unit ms-money"><span>R$</span><input class="input" inputmode="decimal" data-ms-plan="${i}" data-k="cents" value="${esc(p.cents ? (p.cents / 100).toFixed(2).replace('.', ',') : '')}" ${lk}></div></td>
+          <td class="num"><div class="br-input-unit ms-money"><span>R$</span><input class="input" inputmode="decimal" data-ms-plan="${i}" data-k="cents" value="${esc(p.cents ? (p.cents / 100).toFixed(2).replace('.', ',') : '')}" ${lk}></div>${p.cents ? `<small class="hint ms-full" title="Valor integral, cobrado de quem paga depois do vencimento (contrato, cláusula 4.2)">em atraso: ${money(Math.round(p.cents * (100 + (MENS_CFG.policy?.punctuality || MENS_PUNCTUALITY)) / 100))}</small>` : ''}</td>
           <td><input type="checkbox" data-ms-plan="${i}" data-k="active" ${p.active ? 'checked' : ''} ${dis} aria-label="Plano ativo"></td>
           <td class="row-actions">${p.key && p.athletes ? '' : `<button class="btn sm ghost" data-act="ms-plan-del" data-i="${i}" title="Remover opção" ${dis}>${icon('trash')}</button>`}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nenhuma opção cadastrada para esta equipe.</td></tr>'}
         </tbody></table></div>

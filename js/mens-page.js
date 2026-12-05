@@ -1,11 +1,11 @@
 /* Mensalidades (v3) — o Huddle no lugar do Tecnofit.
    Abas: Visão geral (resumo + grade de 12 meses por atleta) · Cobranças (mês a mês, detalhe, WhatsApp com Pix) ·
-   Configurações (vencimento, bonificação, multa e juros, mensagens) · Planos (por equipe: frequência, dias e preço) ·
+   Configurações (vencimento, desconto de pontualidade, multa e juros, mensagens) · Planos (por equipe: frequência, dias e preço) ·
    Relatórios (mens-reports.js). Regras puras em mens-core.js; Asaas só pelo servidor (billing-asaas). */
 'use strict';
 
 const MENS = { loaded: false, loading: false, error: '', subs: [], pays: [], customers: new Map(), packages: [], debts: [], settings: null, offers: null, policy: null, warnings: [] };
-const MENS_SETTINGS_DEFAULT = { due_day: 10, bonus: { enabled: false, type: 'PERCENTAGE', value: 0, days_before: 0 },
+const MENS_SETTINGS_DEFAULT = { due_day: 10,
   wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER };
 const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', plan: '', team: '', coach: '', nucleus: '', method: '' }, group: '', limit: 120,
   c: { month: '', status: 'open', kind: '', q: '', sort: 'days' }, report: 'matrix' };
@@ -18,7 +18,7 @@ const mensDate = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') 
 // Data e hora do pagamento ("08/03/2027 às 14:32"); sem o instante registrado, só a data
 const mensPaid = ch => { const t = MensCore.paidTime(ch); return ch?.paid_at ? `${mensDate(ch.paid_at)}${t ? ` às ${t}` : ''}` : '—'; };
 const mensMonthLabel = key => { const n = MC.monthName(key); return n ? `${n[0].toUpperCase()}${n.slice(1)}/${String(key).slice(2, 4)}` : '—'; };
-const mensSettings = () => ({ ...MENS_SETTINGS_DEFAULT, ...Object.fromEntries(Object.entries(MENS.settings || {}).filter(([, v]) => v !== '' && v != null)), bonus: { ...MENS_SETTINGS_DEFAULT.bonus, ...(MENS.settings?.bonus || {}) } });
+const mensSettings = () => ({ ...MENS_SETTINGS_DEFAULT, ...Object.fromEntries(Object.entries(MENS.settings || {}).filter(([k, v]) => k !== 'bonus' && v !== '' && v != null)) });
 
 // Mesmos desenhos dos quadradinhos da Área do atleta (portal-billing.js → SVG)
 const MENS_GLYPH = { check: 'M5 12.5l4.5 4.5L19 7.5', alert: 'M12 7v6 M12 16.8h.01', clock: 'M12 7v5l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',

@@ -4,7 +4,7 @@
 const BILL_RULES = { engine: null, record: null, policy: null, available: false };
 async function billingRulesLoad() {
   BILL_RULES.available = false;
-  BILL_RULES.engine ||= await import('./billing-rules.mjs');
+  BILL_RULES.engine ||= await import('./billing-rules.mjs?v=2');
   const { data, error } = await financeDbClient().rpc('billing_get_policy');
   if (error) { BILL_RULES.available = false; throw new Error(`Regras indisponíveis: ${error.message}. Verifique a migração e sua permissão no servidor.`); }
   const record = Array.isArray(data) ? data[0] : data;
@@ -62,7 +62,9 @@ function billingRulesRead(form) {
       fromDay: billingRulesNumber(row.querySelector('[data-from]').value, 'o início da faixa'),
       rate: billingRulesNumber(row.querySelector('[data-rate]').value, 'a taxa da faixa'),
       period: row.querySelector('[data-period]').value
-    }))
+    })),
+    // Desconto de pontualidade: fixado no contrato (cláusula 4.2), não é editado aqui; só é preservado
+    ...(BILL_RULES.policy?.punctuality ? { punctuality: BILL_RULES.policy.punctuality } : {})
   };
 }
 

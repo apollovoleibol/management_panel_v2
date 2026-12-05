@@ -69,7 +69,40 @@ export function validatePolicy(policy) {
     return { fromDay, rate: percentage(tier.rate, `A taxa da faixa ${index + 1}`), period: tier.period };
   });
   if (tiers[0].fromDay !== 1) throw new Error('A primeira faixa de juros deve começar no dia 1 após a tolerância.');
-  return { enabled: policy.enabled, methods, graceDays: policy.graceDays, fine, tiers };
+  const normalized = { enabled: policy.enabled, methods, graceDays: policy.graceDays, fine, tiers };
+  // Desconto de pontualidade (contrato 2027, cláusula 4.2): a base já é o valor com desconto;
+  // paga em atraso, vale base + punctuality%. Políticas antigas (sem o campo) não mudam.
+  if (policy.punctuality !== undefined && policy.punctuality !== 0) normalized.punctuality = percentage(policy.punctuality, 'O desconto de pontualidade', 0, 20);
+  return normalized;
+}
+
+// Feriados nacionais (e os pontos bancários de Carnaval e Corpus Christi), para o vencimento
+// que cai em fim de semana ou feriado: o pagamento no primeiro dia útil seguinte ainda é em dia.
+function easter(year) {
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return Date.UTC(year, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+const holidayCache = new Map();
+export function isHoliday(iso) {
+  const year = Number(iso.slice(0, 4));
+  if (!holidayCache.has(year)) {
+    const e = easter(year), day = 86400000, d = n => new Date(e + n * day).toISOString().slice(0, 10);
+    holidayCache.set(year, new Set([...['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(md => `${year}-${md}`),
+      d(-48), d(-47), d(-2), d(60)]));
+  }
+  return holidayCache.get(year).has(iso);
+}
+/** Primeiro dia útil a partir do vencimento (o próprio, se já for útil). */
+export function businessDue(due) {
+  let t = Date.parse(`${due}T00:00:00Z`);
+  for (let i = 0; i < 10; i++) {
+    const iso = new Date(t).toISOString().slice(0, 10), wd = new Date(t).getUTCDay();
+    if (wd !== 0 && wd !== 6 && !isHoliday(iso)) return iso;
+    t += 86400000;
+  }
+  return new Date(t).toISOString().slice(0, 10);
 }
 
 function rateUnits(rate) {
@@ -101,7 +134,12 @@ export function calculateQuote(baseCents, method, policy, daysLate = 0) {
   integer(daysLate, 'Os dias de atraso');
   const normalized = validatePolicy(policy);
   if (!Object.hasOwn(normalized.methods, method)) throw new Error('A modalidade de pagamento não está configurada nesta política.');
-  const base = BigInt(baseCents);
+  // Em atraso, a base perde o desconto de pontualidade (vale a mensalidade integral) desde o 1º dia,
+  // independentemente da tolerância e da ativação dos encargos; multa e juros incidem sobre o integral.
+  const full = daysLate > 0 && normalized.punctuality
+    ? roundRatio(BigInt(baseCents) * (PERCENT_DENOMINATOR + rateUnits(normalized.punctuality)), PERCENT_DENOMINATOR) : BigInt(baseCents);
+  const punctualityLost = full - BigInt(baseCents);
+  const base = full;
   const adjustment = roundRatio(base * rateUnits(normalized.methods[method]), PERCENT_DENOMINATOR);
   const principal = base + adjustment;
   if (base > 0n && principal <= 0n) throw new Error('O principal após ajuste deve ser positivo.');
@@ -128,6 +166,7 @@ export function calculateQuote(baseCents, method, policy, daysLate = 0) {
   }
   return {
     baseCents,
+    ...(normalized.punctuality ? { punctualityLostCents: safeMoney(punctualityLost, 'A perda do desconto') } : {}),
     methodAdjustmentCents: safeMoney(adjustment, 'O ajuste comercial'),
     principalCents: safeMoney(principal, 'O principal'),
     fineCents: safeMoney(fine, 'A multa'),

@@ -2,8 +2,11 @@
 --
 -- 1) billing_payments ganha o TIPO da cobrança (mensalidade, pacote, avulsa, rematrícula, débito 2026, matrícula), a descrição
 --    (cobranças avulsas) e quem lançou. Preenche o tipo das linhas que já existem pelos vínculos de cada uma.
--- 2) billing_settings: vencimento padrão, bonificação por pagamento em dia e os modelos das mensagens de WhatsApp (uma linha só).
---    Multa, juros e ajuste por forma continuam na política versionada (billing_policy_versions, migração 031): nada muda lá.
+-- 2) billing_settings: vencimento padrão e os modelos das mensagens de WhatsApp (uma linha só).
+--    Multa, juros e ajuste por forma continuam na política versionada (billing_policy_versions, migração 031).
+-- 5) Desconto de pontualidade do contrato 2027 (cláusulas 4.2 e 5.1): o valor do plano já é o valor com desconto; pago em
+--    atraso, vale o integral (plano + 5%) e multa e juros incidem sobre ele. Entra na política versionada como "punctuality":
+--    nova versão publicada aqui; mensalidades de 2027 ainda em aberto recebem o campo no snapshot (as de 2026 não mudam).
 -- 3) billing_admin_debts(): a administração enxerga os débitos de 2026 (reenroll_debts) na grade e em Cobranças.
 -- 4) Planos por equipe e ciclo: reenroll_offers (a mesma tabela da rematrícula e do contrato 2027) ganha os dias da semana em
 --    número; billing_plans_list / billing_plans_save leem e gravam, e opcionalmente atualizam os planos da matrícula
@@ -69,26 +72,15 @@ begin
 end $$;
 
 create or replace function public.billing_settings_save(p_settings jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
-declare v_due int; v_bonus jsonb; v_type text; v_value numeric; v_days int; v_clean jsonb;
+declare v_due int; v_clean jsonb;
 begin
   if not private.v2_can('billing','edit') then raise exception 'Acesso negado' using errcode = '42501'; end if;
   if jsonb_typeof(p_settings) is distinct from 'object' then raise exception 'Configurações inválidas.' using errcode = '22023'; end if;
   v_due := (p_settings->>'due_day')::int;
   if v_due is null or v_due not between 1 and 28 then raise exception 'O vencimento padrão deve ser um dia entre 1 e 28.' using errcode = '22023'; end if;
-  v_bonus := coalesce(p_settings->'bonus', '{}'::jsonb);
-  v_type := coalesce(v_bonus->>'type', 'PERCENTAGE');
-  v_value := coalesce((v_bonus->>'value')::numeric, 0);
-  v_days := coalesce((v_bonus->>'days_before')::int, 0);
-  if v_type not in ('PERCENTAGE','FIXED') then raise exception 'Tipo de bonificação inválido.' using errcode = '22023'; end if;
-  if coalesce((v_bonus->>'enabled')::boolean, false) then
-    if v_type = 'PERCENTAGE' and (v_value <= 0 or v_value > 50) then raise exception 'A bonificação percentual deve ficar entre 0,01%% e 50%%.' using errcode = '22023'; end if;
-    if v_type = 'FIXED' and (v_value < 1 or v_value > 100000 or v_value <> trunc(v_value)) then raise exception 'A bonificação em reais deve ficar entre R$ 0,01 e R$ 1.000,00.' using errcode = '22023'; end if;
-    if v_days < 0 or v_days >= v_due then raise exception 'A bonificação não pode terminar antes do dia 1.' using errcode = '22023'; end if;
-  end if;
   if position('{pix}' in coalesce(p_settings->>'wa_overdue', '')) = 0 then raise exception 'A mensagem de inadimplente precisa da variável {pix}.' using errcode = '22023'; end if;
   if length(p_settings->>'wa_overdue') > 1200 or length(coalesce(p_settings->>'wa_reminder', '')) > 1200 or length(coalesce(p_settings->>'wa_overdue_link', '')) > 1200 then raise exception 'Mensagem longa demais (máximo de 1.200 caracteres).' using errcode = '22023'; end if;
   v_clean := jsonb_build_object('due_day', v_due,
-    'bonus', jsonb_build_object('enabled', coalesce((v_bonus->>'enabled')::boolean, false), 'type', v_type, 'value', v_value, 'days_before', v_days),
     'wa_overdue', p_settings->>'wa_overdue', 'wa_overdue_link', coalesce(p_settings->>'wa_overdue_link', ''), 'wa_reminder', coalesce(p_settings->>'wa_reminder', ''));
   insert into public.billing_settings(singleton, settings, updated_at, updated_by) values (true, v_clean, now(), auth.uid())
     on conflict (singleton) do update set settings = excluded.settings, updated_at = now(), updated_by = auth.uid();
@@ -180,5 +172,101 @@ revoke all on function public.billing_settings_get(), public.billing_settings_sa
   public.billing_plans_list(int), public.billing_plans_save(int, uuid, jsonb, boolean) from public, anon;
 grant execute on function public.billing_settings_get(), public.billing_settings_save(jsonb), public.billing_admin_debts(),
   public.billing_plans_list(int), public.billing_plans_save(int, uuid, jsonb, boolean) to authenticated;
+
+
+-- 5) Desconto de pontualidade (contrato 2027) ----------------------------------------------------------------------
+create or replace function private.billing_validate_policy(p jsonb) returns void language plpgsql immutable set search_path='' as $$
+declare v numeric; t jsonb; prev_day integer:=0; d integer; typ text; count_t integer:=0; monthly numeric;
+begin
+ if jsonb_typeof(p) is distinct from 'object' or jsonb_typeof(p->'enabled') is distinct from 'boolean'
+ or jsonb_typeof(p->'methods') is distinct from 'object' or jsonb_typeof(p->'fine') is distinct from 'object'
+ or jsonb_typeof(p->'tiers') is distinct from 'array' or jsonb_typeof(p->'graceDays') is distinct from 'number' then
+  raise exception 'Formato da regra de cobrança inválido'; end if;
+ if (select count(*) from jsonb_object_keys(p->'methods'))<>2 then raise exception 'Configure somente Pix e cartão'; end if;
+ if (p->>'graceDays')::numeric <> trunc((p->>'graceDays')::numeric) or (p->>'graceDays')::numeric not between 0 and 365 then
+  raise exception 'Tolerância deve estar entre 0 e 365 dias'; end if;
+ foreach typ in array array['PIX','CREDIT_CARD'] loop
+  if jsonb_typeof(p->'methods'->typ) is distinct from 'number' then raise exception 'Percentual da modalidade inválido'; end if;
+  v:=(p->'methods'->>typ)::numeric;
+  if v not between -20 and 10 or v<>round(v,4) then raise exception 'Percentual da modalidade deve estar entre -20 e 10, com até quatro casas'; end if;
+ end loop;
+ typ:=p->'fine'->>'type';
+ if typ not in ('PERCENTAGE','FIXED') or typ is null or jsonb_typeof(p->'fine'->'value') is distinct from 'number' then raise exception 'Multa inválida'; end if;
+ v:=(p->'fine'->>'value')::numeric;
+ if v<0 or v>2147483647 or v<>round(v,4) or (typ='PERCENTAGE' and v>2) or (typ='FIXED' and v<>trunc(v)) then raise exception 'Multa percentual máxima de 2%%; valor fixo em centavos'; end if;
+ for t in select value from jsonb_array_elements(p->'tiers') loop
+  count_t:=count_t+1;
+  if jsonb_typeof(t->'fromDay') is distinct from 'number' or jsonb_typeof(t->'rate') is distinct from 'number' then raise exception 'Faixa inválida'; end if;
+  v:=(t->>'fromDay')::numeric;
+  if v<>trunc(v) or v not between 1 and 36500 then raise exception 'Dia inicial da faixa inválido'; end if;
+  d:=v::integer;
+  if d<=prev_day or (count_t=1 and d<>1) then raise exception 'Faixas devem iniciar no dia 1 e ser crescentes'; end if;
+  prev_day:=d; v:=(t->>'rate')::numeric;
+  if v not between 0 and 100 or v<>round(v,4) or coalesce(t->>'period','') not in ('day','week','month') then raise exception 'Taxa ou período da faixa inválido'; end if;
+  monthly:=case t->>'period' when 'day' then v*30 when 'week' then v*30/7 else v end;
+  if monthly>1.000001 then raise exception 'Juros da faixa % acima de 1%% ao mês (equivale a % por mês)',count_t,round(monthly,2); end if;
+ end loop;
+ if count_t not between 1 and 20 then raise exception 'Configure de uma a vinte faixas'; end if;
+ -- Desconto de pontualidade (contrato 2027, cláusula 4.2): opcional; de 0 a 20%, com até quatro casas.
+ if p ? 'punctuality' then
+  if jsonb_typeof(p->'punctuality') is distinct from 'number' then raise exception 'Desconto de pontualidade inválido'; end if;
+  v:=(p->>'punctuality')::numeric;
+  if v not between 0 and 20 or v<>round(v,4) then raise exception 'Desconto de pontualidade deve ficar entre 0 e 20%%'; end if;
+ end if;
+end; $$;
+revoke all on function private.billing_validate_policy(jsonb) from public,anon,authenticated;
+
+-- Nova versão da política = a versão em vigor + punctuality 5 (só se ainda não tiver). Multa, juros e ajustes não mudam.
+do $$ declare v_policy jsonb; begin
+  perform pg_advisory_xact_lock(31031031);
+  select policy into v_policy from public.billing_policy_versions order by version desc limit 1;
+  if v_policy is not null and coalesce((v_policy->>'punctuality')::numeric, 0) = 0 then
+    v_policy := v_policy || jsonb_build_object('punctuality', 5);
+    perform private.billing_validate_policy(v_policy);
+    insert into public.billing_policy_versions(policy) values (v_policy);
+  end if;
+end $$;
+
+-- Mensalidades de 2027 já geradas e ainda em aberto: o snapshot ganha o desconto de pontualidade (o contrato vale para
+-- toda a temporada 2027). Cobranças de 2026, pagas ou canceladas não mudam.
+update public.billing_payments
+   set policy_snapshot = policy_snapshot || jsonb_build_object('punctuality', 5)
+ where policy_snapshot is not null and not (policy_snapshot ? 'punctuality')
+   and coalesce(kind, 'mensalidade') = 'mensalidade' and subscription_id is not null
+   and due_date >= date '2027-01-01' and status in ('PENDING', 'OVERDUE');
+
+
+-- Portal: a previsão "se pagar daqui a N dias" (forecast_terms) passa a levar o desconto de pontualidade.
+create or replace function public.billing_portal_data() returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb;
+begin
+ result:=public.billing_portal_base_data();
+ result:=jsonb_set(result,'{subscriptions}',coalesce((select jsonb_agg(j.value || jsonb_build_object(
+  'automatic_mode',s.automatic_mode,
+  'not_before',s.not_before,
+  'pix_authorization_available',s.automatic_mode='PIX_AUTOMATIC' and coalesce(c.enabled and c.sandbox_validated and c.eligibility='ELIGIBLE',false),
+  'pix_authorization_status',a.provider_status,'pix_automatic_ready',coalesce(a.state='ACTIVE' and a.recurrence_confirmed,false),
+  'automatic_status',a.state,
+  'card_automatic_ready',s.method='CREDIT_CARD' and s.status='active' and s.asaas_subscription_id is not null))
+  from jsonb_array_elements(result->'subscriptions') j
+  join public.billing_subscriptions s on s.id=(j.value->>'id')::uuid
+  left join public.billing_pix_authorizations a on a.subscription_id=s.id and a.env=s.env
+  left join public.billing_pix_automatic_config c on c.env=s.env),'[]'::jsonb));
+ result:=jsonb_set(result,'{payments}',coalesce((select jsonb_agg(j.value || jsonb_build_object(
+  'automatic_debit_status',i.status,
+  'automatic_debit_ready',coalesce(a.state='ACTIVE' and a.recurrence_confirmed and i.status='SCHEDULED',false))
+  -- 073: a previsão de valores do portal também considera a perda do desconto de pontualidade
+  || case when j.value->'forecast_terms' is not null and bp.policy_snapshot ? 'punctuality'
+      then jsonb_build_object('forecast_terms',(j.value->'forecast_terms') || jsonb_build_object('punctuality',bp.policy_snapshot->'punctuality'))
+      else '{}'::jsonb end)
+  from jsonb_array_elements(result->'payments') j
+  left join public.billing_payments bp on bp.id=(j.value->>'id')::uuid
+  left join lateral(select x.* from public.billing_pix_payment_instructions x
+   where x.env=j.value->>'env' and x.asaas_payment_id=j.value->>'asaas_payment_id' order by x.updated_at desc limit 1) i on true
+  left join public.billing_pix_authorizations a on a.id=i.authorization_id and a.subscription_id=(j.value->>'subscription_id')::uuid and a.env=j.value->>'env'),'[]'::jsonb));
+ return result;
+end; $$;
+revoke all on function public.billing_portal_data() from public,anon;
+grant execute on function public.billing_portal_data() to authenticated;
 
 commit;
