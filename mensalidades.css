@@ -207,6 +207,7 @@ tr.ms-group th small{color:var(--muted);font-weight:500}
 .ms-plan-table input.input{max-width:130px}
 .ms-plan-table tr.has-err td{background:color-mix(in srgb,var(--brand) 5%,transparent)}
 .ms-plan-table .ms-col-active{vertical-align:middle}
+.ms-plan-table .ms-col-active .toggle input:checked+span{background:#25d366}
 /* Plano desativado: a linha inteira fica acinzentada; só o toggle continua em destaque para religar */
 .ms-plan-table tr.is-inactive td{background:color-mix(in srgb,var(--line-2) 60%,transparent)}
 .ms-plan-table tr.is-inactive td:not(.ms-col-active){opacity:.45;filter:grayscale(1)}
