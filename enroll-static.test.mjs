@@ -50,7 +50,7 @@ test('Huddle: classificação só por administrador, enviada só quando muda, e 
 
 test('a assinatura da matrícula nunca cobra o mês já pago: data mínima respeitada em todos os caminhos', () => {
   const asaas = read('supabase/functions/billing-asaas/index.ts');
-  assert.match(asaas, /import \{ firstDue \} from '\.\.\/_shared\/billing-due\.mjs'/);
+  assert.match(asaas, /import \{ firstDue, seasonNotBefore, todayBrt \} from '\.\.\/_shared\/billing-due\.mjs'/);
   assert.match(asaas, /nextDue\(sub\.due_day, sub\.not_before\)/g);
   assert.equal((asaas.match(/nextDue\(sub\.due_day, sub\.not_before\)/g) || []).length, 2, 'Pix e cartão');
   assert.match(asaas, /nextDue\(old\.due_day, old\.not_before\)/);

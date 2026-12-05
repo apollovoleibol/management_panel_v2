@@ -54,7 +54,7 @@ function harness({ production = false, edit = true, athlete, rule = policy(), co
     : { from };
   vm.runInNewContext(source, { Response, Request, Date, AbortSignal, URL, console: { error() {}, log() {} },
     fetch: async url => { state.providerCalls.push(String(url)); return new Response('{}', { status: 500 }); }, createClient, LOGO_BASE64: '',
-    firstDue: due.firstDue, calculateQuote: rules.calculateQuote, validatePolicy: rules.validatePolicy, mergePayment: async () => {}, assertEnabled: () => {}, finishReplacement: async () => {},
+    firstDue: due.firstDue, seasonNotBefore: due.seasonNotBefore, todayBrt: due.todayBrt, calculateQuote: rules.calculateQuote, validatePolicy: rules.validatePolicy, mergePayment: async () => {}, assertEnabled: () => {}, finishReplacement: async () => {},
     UserError: guard.UserError, publicMessage: guard.publicMessage, assertValueWithinLimits: guard.assertValueWithinLimits, limitsFrom: guard.limitsFrom,
     assertPayer: guard.assertPayer, assertPolicyWithinLimits: guard.assertPolicyWithinLimits, hasSecondFactor: guard.hasSecondFactor,
     mfaRequired: guard.mfaRequired, rateFrom: guard.rateFrom, assertUnderRate: guard.assertUnderRate,

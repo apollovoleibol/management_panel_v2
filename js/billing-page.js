@@ -138,7 +138,7 @@ async function billingForm() {
   if (!canEdit('billing')) return toast('Seu perfil não pode criar mensalidades.', true);
   const busy = new Set(BILL.subs.filter(s => !['canceled', 'expired'].includes(s.status)).map(s => s.athlete_id));
   const pool = ATHLETES.filter(a => a.active && !busy.has(a.id)).sort((a, b) => a.name.localeCompare(b.name));
-  openDialog(dHead('Nova mensalidade', 'Cobrança mensal do atleta', 'Depois de criada, quem paga escolhe a forma de pagamento na Área do atleta.') + `<form id="blForm" class="d-body" novalidate>
+  openDialog(dHead('Nova mensalidade', 'Cobrança mensal do atleta', 'Nasce no Pix mensal: todo mês o Asaas gera a cobrança. Quem paga pode trocar para cartão na Área do atleta.') + `<form id="blForm" class="d-body" novalidate>
     <div class="field"><label for="blAth">Atleta *</label><select class="select" id="blAth"><option value="">Selecione…</option>${pool.map(a => `<option value="${a.id}">${esc(a.name)} · ${esc(teamOf(a.teamId)?.name || '')}</option>`).join('')}</select><span class="hint">Atletas que já têm mensalidade não aparecem na lista.</span></div>
     <fieldset class="bl-payer"><legend id="blPayerTitle">Quem paga</legend>
       <div class="row2"><div class="field"><label for="blName">Nome *</label><input class="input" id="blName"></div>
@@ -150,12 +150,12 @@ async function billingForm() {
       <div class="field"><label for="blDay">Vence todo dia *</label><input class="input" id="blDay" type="number" min="1" max="28" value="${typeof mensSettings === 'function' ? mensSettings().due_day : 10}"></div></div>
     <div class="field hide" id="blOverrideBox"><label for="blOverride">Por que o valor é diferente do pacote? *</label><input class="input" id="blOverride" maxlength="300" placeholder="Ex.: bolsa parcial, irmãos, valor antigo"></div>
     <p class="hint billing-price-preview" id="blPricePreview" role="status" aria-live="polite"></p>
-    <details class="bl-advanced"><summary>A família não usa a Área do atleta? Definir a forma agora</summary>
-      <div class="seg" role="group" style="margin-top:10px"><button type="button" class="on" data-m="FAMILY">A família escolhe</button><button type="button" data-m="PIX">Pix mensal</button><button type="button" data-m="CREDIT_CARD">Cartão</button><button type="button" data-m="PIX_AUTOMATIC">Pix Automático</button></div>
-      <p class="hint" id="blMethodHint">Recomendado: a família escolhe e ativa o pagamento automático sozinha.</p></details>
+    <details class="bl-advanced"><summary>Forma de pagamento: Pix mensal (trocar)</summary>
+      <div class="seg" role="group" style="margin-top:10px"><button type="button" class="on" data-m="PIX">Pix mensal</button><button type="button" data-m="FAMILY">A família escolhe</button><button type="button" data-m="CREDIT_CARD">Cartão</button><button type="button" data-m="PIX_AUTOMATIC">Pix Automático</button></div>
+      <p class="hint" id="blMethodHint">Padrão: todo mês o Asaas gera um Pix com vencimento, sem depender da família.</p></details>
     <div class="err" id="blErr" role="alert"></div>
   </form><div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="blSave">${icon('check')} Criar mensalidade</button></div>`, 'drawer');
-  const f = $('#blForm'); let method = 'FAMILY', packageBase = null;
+  const f = $('#blForm'); let method = 'PIX', packageBase = null;
   const valueCents = () => { try { return billingRulesCents($('#blValue').value, 'o valor'); } catch { return NaN; } };
   const refresh = () => {
     const v = valueCents();
@@ -163,7 +163,7 @@ async function billingForm() {
     if (typeof billingRulesPrincipalPreview === 'function') billingRulesPrincipalPreview(v, method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX', $('#blPricePreview'));
   };
   $('#blValue').addEventListener('input', refresh);
-  const hints = { FAMILY: 'Recomendado: a família escolhe e ativa o pagamento automático sozinha.', PIX: 'Todo mês o Asaas gera um Pix com vencimento.',
+  const hints = { FAMILY: 'Nenhuma cobrança é gerada até a família escolher a forma na Área do atleta.', PIX: 'Padrão: todo mês o Asaas gera um Pix com vencimento, sem depender da família.',
     CREDIT_CARD: 'Você envia um link seguro para cadastrar o cartão uma vez.', PIX_AUTOMATIC: 'O pagador autoriza uma vez no banco, pela Área do atleta.' };
   f.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { method = b.dataset.m; f.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); $('#blMethodHint').textContent = hints[method]; refresh(); });
   $('#blAth').onchange = async () => {

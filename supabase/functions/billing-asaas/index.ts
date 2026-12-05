@@ -4,7 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { LOGO_BASE64 } from './logo.ts';
 import {calculateQuote,validatePolicy} from '../_shared/billing-rules.mjs';
-import { firstDue } from '../_shared/billing-due.mjs';
+import { firstDue, seasonNotBefore, todayBrt } from '../_shared/billing-due.mjs';
 import {mergePayment} from '../_shared/billing-webhook-merge.mjs';
 import {assertEnabled} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
@@ -266,7 +266,11 @@ Deno.serve(async request => {
         customer = saved;
       }
 
-      const { data: sub, error: subErr } = await admin.from('billing_subscriptions').insert({ env: ENV, athlete_id: athlete.id,
+      // Criada na virada do ano (dezembro ou recesso), a mensalidade é do ciclo seguinte: primeira cobrança só a partir de 1º de janeiro
+      const year = Number(todayBrt().slice(0, 4));
+      const { data: season } = await admin.from('seasons').select('trainings_until').eq('year', year).maybeSingle().throwOnError();
+      const notBefore = seasonNotBefore({ trainingsUntil: season?.trainings_until || null });
+      const { data: sub, error: subErr } = await admin.from('billing_subscriptions').insert({ env: ENV, athlete_id: athlete.id, not_before: notBefore,
         customer_id: customer.id, method, value_cents: quote.principalCents,base_cents:value,base_override_reason:override||null,package_name:raw||'Valor individual',
         policy_version:rule.version,policy_snapshot:policy,automatic_mode:automatic?'PIX_AUTOMATIC':null,due_day: day, description, created_by: u.user.id,
         payer_check:payerResult,payer_override_reason:payerOverride||null,
@@ -274,7 +278,7 @@ Deno.serve(async request => {
       if (subErr) throw subErr;
       await audit(admin,{actor:u.user.id,action:'create',athlete_id:athlete.id,subscription_id:sub.id,value_cents:value,
         detail:{method:input.method||'FAMILY',payer_check:payerResult,value_override:!!override,payer_override:!!payerOverride}});
-      const due = nextDue(day);
+      const due = nextDue(day, notBefore);
       // Intent only: Journey 3 authorization is created later by the payer after
       // explicit first-payment/recurring-debit consent. Never create ordinary PIX.
       if(automatic)return json(200,{ok:true,id:sub.id,method:'PIX_AUTOMATIC',authorizationRequired:true});
