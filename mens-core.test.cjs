@@ -118,7 +118,21 @@ test('o modelo padrão da página usa as variáveis certas e exige o {pix}', () 
   assert.match(page, /wa_overdue: MensCore\.WA_OVERDUE/);
   assert.match(page, /MC\.whatsappText\(/, 'a página usa a mesma montagem testada aqui');
   assert.match(cfg, /includes\('\{pix\}'\)/, 'salvar recusa a mensagem de inadimplente sem o código Pix');
-  assert.match(page, /window\.open\('about:blank', '_blank'\)/, 'a janela do WhatsApp abre no clique, antes de esperar o Pix (bloqueio de pop-up)');
+  assert.match(page, /new ClipboardItem\(\{ 'text\/plain': textP\.then/, 'a cópia é pedida no próprio clique, com a mensagem ainda sendo montada (o navegador não bloqueia)');
+  assert.match(page, /navigator\.clipboard\.writeText\(text\)/, 'plano B quando o navegador não aceita ClipboardItem');
+  assert.match(page, /onTime: !MC\.isOverdue\(ch, mensToday\(\)\)/, 'em dia pela regra do dia útil: lembrete, não cobrança de atraso');
+  assert.match(page, /reminderPix: cfg\.wa_reminder_pix/);
+  assert.match(cfg, /data-ms-cfg="wa_reminder_pix"/, 'o modelo do lembrete com Pix é editável em Configurações');
+});
+
+test('lembrete em dia leva o Pix Copia e Cola da própria cobrança', () => {
+  const t = MC.whatsappText({ payer: 'Joana', minor: false, months: ['2027-03'], due: '2027-03-20', today: TODAY, cents: 18990, pix: '000201ABC' });
+  assert.equal(t, 'Olá, Joana. A sua mensalidade de março vence em 5 dias (20/03/2027). O valor é de R$ 189,90. Para pagar agora mesmo, utilize o código Pix Copia e Cola abaixo:\n000201ABC\nAdministração | Apollo Voleibol');
+  assert.match(MC.whatsappText({ payer: 'Joana', minor: false, months: ['2027-03'], due: '2027-03-20', today: TODAY, cents: 1, link: 'https://x' }), /Para pagar, acesse: https:\/\/x/, 'sem Pix (cartão): vai o link');
+  assert.equal(MC.whatsappText({ payer: 'Jo', months: ['2027-03'], due: '2027-03-20', today: TODAY, cents: 1, pix: 'P' }, { reminderPix: '{nome}|{pix}' }), 'Jo|P', 'modelo editado em Configurações');
+  // Vencimento num sábado, ainda em dia (paga até o 1º dia útil): a mensagem não fala em atraso
+  const sat = MC.whatsappText({ payer: 'Jo', minor: false, months: ['2027-03'], due: '2027-03-13', today: '2027-03-14', cents: 100, pix: 'P', onTime: true });
+  assert.match(sat, /vence hoje/); assert.doesNotMatch(sat, /venceu/);
 });
 
 test('CSV no padrão do Excel brasileiro e dias da semana', () => {

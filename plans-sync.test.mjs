@@ -1,0 +1,52 @@
+// Planos com uma fonte só: Mensalidades → Planos (reenroll_offers) grava teams.available_payment_plans, que o Manager App,
+// o chatbot, a matrícula (enroll, via gatilho da 018) e o cadastro de atletas leem. Texto da migração 073 (o comportamento foi
+// conferido num banco de ensaio antes de aplicar).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const sql = readFileSync('./supabase/migrations/073_mensalidades_huddle.sql', 'utf8');
+// Corpo da função: do nome até o "$$;" que fecha o corpo aberto pelo primeiro "$$"
+const fn = name => { const i = sql.indexOf(`function ${name}(`); assert.ok(i > 0, name); return sql.slice(i, sql.indexOf('$$;', sql.indexOf('$$', i) + 2) + 3); };
+
+test('ciclo da matrícula: dezembro e o recesso depois dos treinos já valem o ano seguinte', () => {
+  const f = fn('private.billing_enroll_season');
+  assert.match(f, /extract\(month from d\) = 12/);
+  assert.match(f, /s\.trainings_until < d\) then y \+ 1/);
+  assert.match(f, /America\/Sao_Paulo/, 'data de Brasília, não UTC');
+});
+
+test('sincronizar uma equipe: rótulo no formato que todos leem, mantém o que não mudou e leva os atletas junto', () => {
+  const f = fn('private.billing_sync_team_plans');
+  assert.match(f, /format\('%sx por semana - R\$ %s - sem taxa de matrícula'/);
+  assert.match(f, /translate\(to_char\(o\.fee_cents \/ 100\.0, 'FM999,990\.00'\), ',\.', '\.,'\)/, 'R$ 1.799,90');
+  assert.match(f, /and is_active/, 'só opções ativas viram plano');
+  assert.match(f, /v_label := coalesce\(v_keep,/, 'mesma frequência e mesmo preço: o rótulo antigo fica');
+  assert.match(f, /update public\.v2_athlete_payment_settings s set payment_plan = v_label/);
+  assert.match(f, /a\.team_id = p_team/, 'só atletas da própria equipe');
+  assert.match(f, /\[1\]::int = o\.days;/, 'e só da mesma frequência');
+  assert.match(f, /is null and trim\(l\) <> ''/, 'rótulo fora do formato é preservado');
+  assert.match(f, /return 0; end if;/, 'equipe sem oferta no ciclo não é alterada');
+  assert.match(sql, /revoke all on function private\.billing_enroll_season\(\), private\.billing_sync_team_plans\(uuid, int\) from public, anon, authenticated/);
+});
+
+test('salvar no ciclo da matrícula sincroniza na hora e recusa duas opções da mesma frequência', () => {
+  const f = fn('public.billing_plans_save');
+  assert.match(f, /if p_season = private\.billing_enroll_season\(\) then/);
+  assert.match(f, /Há duas opções ativas com a mesma frequência nesta equipe/);
+  assert.match(f, /perform private\.billing_sync_team_plans\(p_team, p_season\)/);
+});
+
+test('botão Sincronizar: exige permissão de edição, registra na auditoria e roda uma vez na migração', () => {
+  const f = fn('public.billing_plans_sync');
+  assert.match(f, /private\.v2_can\('billing','edit'\)/);
+  assert.match(f, /billing_audit_log/);
+  assert.match(sql, /grant execute on function public\.billing_plans_sync\(\) to authenticated/);
+  assert.match(sql, /for t in select id from public\.teams loop v_total := v_total \+ private\.billing_sync_team_plans\(t\.id, v_season\)/);
+});
+
+test('a tela de Planos chama o Sincronizar e sempre salva com a sincronização', () => {
+  const cfg = readFileSync('./js/mens-config.js', 'utf8');
+  assert.match(cfg, /rpc\('billing_plans_sync'/);
+  assert.match(cfg, /p_sync_enrollment: true/);
+});

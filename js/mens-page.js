@@ -6,7 +6,7 @@
 
 const MENS = { loaded: false, loading: false, error: '', subs: [], pays: [], customers: new Map(), packages: [], debts: [], settings: null, offers: null, policy: null, warnings: [] };
 const MENS_SETTINGS_DEFAULT = { due_day: 10,
-  wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER };
+  wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER, wa_reminder_pix: MensCore.WA_REMINDER_PIX };
 const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', plan: '', team: '', coach: '', nucleus: '', method: '' }, group: '', limit: 120,
   c: { month: '', status: 'open', kind: '', q: '', sort: 'days' }, report: 'matrix' };
 const MENS_TABS = [['overview', 'Visão geral', 'grid'], ['charges', 'Cobranças', 'money'], ['packages', 'Pacotes', 'archive'], ['settings', 'Configurações', 'settings'], ['plans', 'Planos', 'layers'], ['reports', 'Relatórios', 'chart']];
@@ -398,22 +398,36 @@ function mensMessage(ch, r, pix) {
   const list = debts.length > 1 ? debts : [ch];
   return MC.whatsappText({ payer: r.payer, athlete: r.a.name, minor: r.minor, kind: ch.kind, months: list.map(c => MC.monthKey(c)).filter(k => k !== 'unknown'), due: list[0].due_date,
     today: mensToday(), cents: pix?.valueCents ?? (debts.length > 1 ? debts.reduce((n, c) => n + (c.value_cents || 0), 0) : ch.value_cents) ?? 0,
-    pix: pix?.payload || null, link: pix?.invoiceUrl || ch.invoice_url || (ch.source === 'tecnofit' && typeof REENROLL_URL === 'string' ? REENROLL_URL : MENS_PORTAL), description: ch.description }, { overdue: cfg.wa_overdue, overdueLink: cfg.wa_overdue_link, reminder: cfg.wa_reminder });
+    pix: pix?.payload || null, link: pix?.invoiceUrl || ch.invoice_url || (ch.source === 'tecnofit' && typeof REENROLL_URL === 'string' ? REENROLL_URL : MENS_PORTAL), description: ch.description, onTime: !MC.isOverdue(ch, mensToday()) }, { overdue: cfg.wa_overdue, overdueLink: cfg.wa_overdue_link, reminder: cfg.wa_reminder, reminderPix: cfg.wa_reminder_pix });
 }
+// WhatsApp: monta a mensagem com o Pix Copia e Cola da própria cobrança e COPIA para a área de transferência; o admin abre a
+// conversa e cola. A cópia é pedida dentro do clique (ClipboardItem com promessa): o navegador não a bloqueia enquanto o Pix
+// é buscado no servidor. Em dia, o Pix é o mesmo que o Asaas gerou na criação; em atraso, é o da mesma cobrança com o valor do dia.
 async function mensWhatsapp(id, el) {
   const ch = mensFindCharge(id); if (!ch) return;
   const m = mensModel(), r = m.rows.find(x => x.a.id === ch.athlete_id) || mensGhostRow(ch.athlete_id);
-  if (!r.phone) toast('Sem WhatsApp cadastrado: escolha o contato no WhatsApp.', true);
-  const win = window.open('about:blank', '_blank'); // abre já no clique (o navegador bloqueia janelas abertas depois do await)
-  let pix = null;
-  if (MC.isOverdue(ch, m.today)) {
-    loadingBtn(el, true);
-    try { pix = await mensPix(ch); }
-    catch (e) { toast(`Pix indisponível (${e.message}). A mensagem segue com o link de pagamento.`, true); }
-    loadingBtn(el, false);
-  }
-  const url = MC.waUrl(r.phone, mensMessage(ch, r, pix));
-  if (win) { win.opener = null; win.location.href = url; } else window.open(url, '_blank', 'noopener');
+  const wantPix = MC.isOpen(ch) && ch.billing_type !== 'CREDIT_CARD';
+  let warn = '';
+  loadingBtn(el, true);
+  const textP = (async () => { let pix = null; if (wantPix) { try { pix = await mensPix(ch); } catch (e) { warn = e.message; } } return mensMessage(ch, r, pix); })();
+  let copied = false;
+  try { if (window.ClipboardItem && navigator.clipboard?.write) { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': textP.then(t => new Blob([t], { type: 'text/plain' })) })]); copied = true; } } catch { copied = false; }
+  const text = await textP;
+  if (!copied) { try { await navigator.clipboard.writeText(text); copied = true; } catch { copied = false; } }
+  loadingBtn(el, false);
+  mensWaDialog(r, text, copied, warn);
+}
+function mensWaDialog(r, text, copied, warn) {
+  const digits = String(r.phone || '').replace(/\D/g, ''), local = digits.length >= 12 && digits.startsWith('55') ? digits.slice(2) : digits;
+  const chat = local.length >= 10 ? `https://wa.me/55${local.slice(-11)}` : 'https://web.whatsapp.com/';
+  openDialog(dHead('WhatsApp', copied ? 'Mensagem copiada ✓' : 'Copie a mensagem', `${esc(r.payer)} · ${r.phone ? esc(fmtPhone(r.phone)) : 'sem WhatsApp cadastrado'}`) + `<div class="d-body">
+    ${warn ? `<div class="banner note">${icon('info')}<span>Pix indisponível agora (${esc(warn)}): a mensagem leva o link de pagamento.</span></div>` : ''}
+    <p class="hint">${copied ? 'Abra a conversa e cole (Ctrl+V) a mensagem abaixo.' : 'O navegador não deixou copiar sozinho: use “Copiar de novo” e depois cole na conversa.'}</p>
+    <div class="ms-bubble ms-wa-text">${esc(text).replace(/\n/g, '<br>')}</div></div>
+    <div class="d-foot"><button class="btn" id="msWaCopy">${icon('copy')} Copiar de novo</button><span class="spacer"></span><button class="btn" data-act="close-dialog">Fechar</button>
+    <a class="btn wa" href="${esc(chat)}" target="_blank" rel="noopener" id="msWaOpen">${icon('whatsapp')} Abrir conversa</a></div>`);
+  $('#msWaCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Mensagem copiada.'); } catch { toast('Selecione o texto e copie com Ctrl+C.', true); } };
+  $('#msWaOpen').addEventListener('click', () => setTimeout(closeDialog, 300));
 }
 async function mensCopyPix(id, el) {
   const ch = mensFindCharge(id); if (!ch) return;

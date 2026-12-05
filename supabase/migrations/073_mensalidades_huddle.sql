@@ -79,9 +79,10 @@ begin
   v_due := (p_settings->>'due_day')::int;
   if v_due is null or v_due not between 1 and 28 then raise exception 'O vencimento padrão deve ser um dia entre 1 e 28.' using errcode = '22023'; end if;
   if position('{pix}' in coalesce(p_settings->>'wa_overdue', '')) = 0 then raise exception 'A mensagem de inadimplente precisa da variável {pix}.' using errcode = '22023'; end if;
-  if length(p_settings->>'wa_overdue') > 1200 or length(coalesce(p_settings->>'wa_reminder', '')) > 1200 or length(coalesce(p_settings->>'wa_overdue_link', '')) > 1200 then raise exception 'Mensagem longa demais (máximo de 1.200 caracteres).' using errcode = '22023'; end if;
+  if length(p_settings->>'wa_overdue') > 1200 or length(coalesce(p_settings->>'wa_reminder', '')) > 1200 or length(coalesce(p_settings->>'wa_overdue_link', '')) > 1200 or length(coalesce(p_settings->>'wa_reminder_pix', '')) > 1200 then raise exception 'Mensagem longa demais (máximo de 1.200 caracteres).' using errcode = '22023'; end if;
   v_clean := jsonb_build_object('due_day', v_due,
-    'wa_overdue', p_settings->>'wa_overdue', 'wa_overdue_link', coalesce(p_settings->>'wa_overdue_link', ''), 'wa_reminder', coalesce(p_settings->>'wa_reminder', ''));
+    'wa_overdue', p_settings->>'wa_overdue', 'wa_overdue_link', coalesce(p_settings->>'wa_overdue_link', ''), 'wa_reminder', coalesce(p_settings->>'wa_reminder', ''),
+    'wa_reminder_pix', coalesce(p_settings->>'wa_reminder_pix', ''));
   insert into public.billing_settings(singleton, settings, updated_at, updated_by) values (true, v_clean, now(), auth.uid())
     on conflict (singleton) do update set settings = excluded.settings, updated_at = now(), updated_by = auth.uid();
   insert into public.billing_audit_log(env, actor, action, detail) values ('production', auth.uid(), 'settings', v_clean);
@@ -108,13 +109,65 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('key', o.key, 'team_id', o.team_id, 'label', o.label, 'location', o.location, 'days', o.days,
       'weekdays', o.weekdays, 'time_label', o.time_label, 'freq', o.freq, 'fee_cents', o.fee_cents, 'note', o.note, 'is_active', o.is_active,
       'athletes', (select count(*) from public.reenrollments r where r.offer_key = o.key and r.status = 'concluida'),
-      'locked', exists (select 1 from public.reenrollments r where r.offer_key = o.key), 'reenroll_season', o.season = private.reenroll_season()) order by o.sort, o.key)
+      'locked', exists (select 1 from public.reenrollments r where r.offer_key = o.key), 'reenroll_season', o.season = private.reenroll_season(), 'enroll_season', o.season = private.billing_enroll_season()) order by o.sort, o.key)
     from public.reenroll_offers o where o.season = p_season), '[]'::jsonb);
 end $$;
 
 -- p_plans: [{ key|null, freq, days, weekdays, time_label, fee_cents, is_active }]. Opções da equipe que não vierem na lista
 -- ficam como estão (nunca apaga: rematrículas apontam para a chave). p_sync_enrollment = true também reescreve os planos da
 -- matrícula de novos atletas (v2_team_payment_plans) com as opções ativas.
+-- Ciclo cujos preços valem para quem se matricula agora: o da próxima mensalidade recorrente. Em dezembro (a recorrência começa
+-- em janeiro) ou no recesso depois do fim dos treinos do ano (seasons.trainings_until), é o ciclo seguinte; senão, o do ano.
+create or replace function private.billing_enroll_season() returns int language sql stable set search_path = '' as $$
+  select case when extract(month from d) = 12 or exists (select 1 from public.seasons s where s.year = y and s.trainings_until < d) then y + 1 else y end
+    from (select (now() at time zone 'America/Sao_Paulo')::date as d, extract(year from now() at time zone 'America/Sao_Paulo')::int as y) t $$;
+
+-- teams.available_payment_plans (lido pelo Manager App, chatbot, cadastro de atletas e, pelo gatilho da migração 018, pela função enroll)
+-- a partir das ofertas ativas do ciclo. Rótulo de plano com a mesma frequência e o mesmo preço é mantido (atletas ficam ligados a ele);
+-- rótulos fora do formato "Nx por semana - R$ ..." são preservados. Equipe sem nenhuma oferta no ciclo não é alterada.
+create or replace function private.billing_sync_team_plans(p_team uuid, p_season int) returns int language plpgsql security definer set search_path = '' as $$
+declare v_old text[]; v_new text[] := '{}'; o record; v_label text; v_keep text; v_price text; v_moved int := 0; v_n int;
+begin
+  if not exists (select 1 from public.reenroll_offers where team_id = p_team and season = p_season) then return 0; end if;
+  select coalesce(available_payment_plans, '{}') into v_old from public.teams where id = p_team;
+  for o in select distinct on (split_part(freq, 'x', 1)::int) split_part(freq, 'x', 1)::int as days, fee_cents
+             from public.reenroll_offers where team_id = p_team and season = p_season and is_active order by split_part(freq, 'x', 1)::int, sort, key loop
+    -- "1,234.50" (lc_numeric C) → "1.234,50", o formato que enroll, Huddle, Manager App e chatbot leem
+    v_price := translate(to_char(o.fee_cents / 100.0, 'FM999,990.00'), ',.', '.,');
+    select l into v_keep from unnest(v_old) l
+     where (regexp_match(l, '^\s*(\d)\s*x\s*por\s*semana\s*[-–—]\s*R\$\s*([\d.]+,\d{2})', 'i')) is not null
+       and (regexp_match(l, '^\s*(\d)\s*x', 'i'))[1]::int = o.days
+       and replace(replace((regexp_match(l, 'R\$\s*([\d.]+,\d{2})'))[1], '.', ''), ',', '')::int = o.fee_cents limit 1;
+    v_label := coalesce(v_keep, format('%sx por semana - R$ %s - sem taxa de matrícula', o.days, v_price));
+    v_new := v_new || v_label;
+    -- Atletas da equipe no plano dessa frequência com o rótulo antigo passam ao novo (o valor da mensalidade recorrente vem desse
+    -- rótulo: billing-asaas → create). Só a mesma equipe e a mesma frequência; outro plano do atleta não é tocado.
+    update public.v2_athlete_payment_settings s set payment_plan = v_label, updated_at = now()
+      from public.athletes a
+     where a.id = s.athlete_id and a.team_id = p_team and s.payment_plan is distinct from v_label
+       and (regexp_match(s.payment_plan, '^\s*(\d)\s*x\s*por\s*semana', 'i'))[1]::int = o.days;
+    get diagnostics v_n = row_count; v_moved := v_moved + v_n;
+  end loop;
+  v_new := v_new || array(select l from unnest(v_old) l where (regexp_match(l, '^\s*\d\s*x\s*por\s*semana\s*[-–—]\s*R\$', 'i')) is null and trim(l) <> '');
+  update public.teams set available_payment_plans = v_new where id = p_team and available_payment_plans is distinct from v_new;
+  return v_moved;
+end $$;
+revoke all on function private.billing_enroll_season(), private.billing_sync_team_plans(uuid, int) from public, anon, authenticated;
+
+-- Sincroniza todas as equipes com os planos do ciclo da matrícula (usar na virada do ano, em 1º de dezembro, ou para conferir).
+create or replace function public.billing_plans_sync() returns jsonb language plpgsql security definer set search_path = '' as $$
+declare t record; v_moved int := 0; v_season int := private.billing_enroll_season(); v_teams int := 0;
+begin
+  if not private.v2_can('billing','edit') then raise exception 'Acesso negado' using errcode = '42501'; end if;
+  for t in select distinct team_id from public.reenroll_offers where season = v_season loop
+    v_moved := v_moved + private.billing_sync_team_plans(t.team_id, v_season); v_teams := v_teams + 1;
+  end loop;
+  insert into public.billing_audit_log(env, actor, action, detail) values ('production', auth.uid(), 'plans', jsonb_build_object('sync_all', v_season, 'teams', v_teams, 'athletes', v_moved));
+  return jsonb_build_object('season', v_season, 'teams', v_teams, 'athletes', v_moved);
+end $$;
+revoke all on function public.billing_plans_sync() from public, anon;
+grant execute on function public.billing_plans_sync() to authenticated;
+
 create or replace function public.billing_plans_save(p_season int, p_team uuid, p_plans jsonb, p_sync_enrollment boolean default false)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare t public.teams; p jsonb; v_key text; v_freq int; v_days smallint[]; v_fee int; v_slug text; v_n int := 0; v_sort int;
@@ -155,15 +208,15 @@ begin
         coalesce(nullif(p->>'days', ''), ''), v_days, coalesce(nullif(trim(p->>'time_label'), ''), 'A definir'), v_freq || 'x por semana', v_fee, v_sort, coalesce((p->>'is_active')::boolean, true));
     end if;
   end loop;
-  if p_sync_enrollment then
-    insert into public.v2_team_payment_plans(team_id, available_payment_plans, updated_at)
-    select p_team, coalesce(array_agg(format('%sx por semana - R$ %s - sem taxa de matrícula', split_part(o.freq, 'x', 1),
-        -- "1,234.50" (lc_numeric C) → "1.234,50", o formato que enroll, Huddle e chatbot leem
-        translate(to_char(o.fee_cents / 100.0, 'FM999,990.00'), ',.', '.,')) order by o.freq), '{}'), now()
-      from public.reenroll_offers o where o.season = p_season and o.team_id = p_team and o.is_active
-    on conflict (team_id) do update set available_payment_plans = excluded.available_payment_plans, updated_at = now();
+  -- Planos do ciclo da matrícula = os planos da equipe em todo o ecossistema (Manager App, chatbot, matrícula, cadastro de atletas):
+  -- sempre sincroniza (p_sync_enrollment ficou só por compatibilidade da assinatura).
+  if p_season = private.billing_enroll_season() then
+    -- A matrícula escolhe pelo número de treinos: duas opções ativas com a mesma frequência na equipe deixariam o preço ambíguo
+    if exists (select 1 from public.reenroll_offers where team_id = p_team and season = p_season and is_active group by split_part(freq, 'x', 1) having count(*) > 1) then
+      raise exception 'Há duas opções ativas com a mesma frequência nesta equipe. A matrícula escolhe pelo número de treinos: desative uma delas.' using errcode = '22023'; end if;
+    perform private.billing_sync_team_plans(p_team, p_season);
   end if;
-  insert into public.billing_audit_log(env, actor, action, detail) values ('production', auth.uid(), 'plans', jsonb_build_object('season', p_season, 'team', p_team, 'plans', p_plans, 'sync', p_sync_enrollment));
+  insert into public.billing_audit_log(env, actor, action, detail) values ('production', auth.uid(), 'plans', jsonb_build_object('season', p_season, 'team', p_team, 'plans', p_plans, 'sync', p_season = private.billing_enroll_season()));
   return (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(public.billing_plans_list(p_season)) x where x->>'team_id' = p_team::text);
 end $$;
 
@@ -234,6 +287,12 @@ update public.billing_payments
    and coalesce(kind, 'mensalidade') = 'mensalidade' and subscription_id is not null
    and due_date >= date '2027-01-01' and status in ('PENDING', 'OVERDUE');
 
+
+-- Sincronização inicial: os planos do ciclo da matrícula passam a valer em todo o ecossistema (Manager App, chatbot, matrícula)
+do $$ declare t record; v_total int := 0; v_season int := private.billing_enroll_season(); begin
+  for t in select id from public.teams loop v_total := v_total + private.billing_sync_team_plans(t.id, v_season); end loop;
+  raise notice 'Planos de % sincronizados com as equipes; % atleta(s) passaram ao rótulo do novo valor.', v_season, v_total;
+end $$;
 
 -- Portal: a previsão "se pagar daqui a N dias" (forecast_terms) passa a levar o desconto de pontualidade.
 create or replace function public.billing_portal_data() returns jsonb language plpgsql stable security definer set search_path='' as $$

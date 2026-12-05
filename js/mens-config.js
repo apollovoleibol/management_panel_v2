@@ -75,7 +75,9 @@ function mensSettingsTab() {
           <div class="ms-wa-preview"><span>Prévia</span><div class="ms-bubble" id="msWaLatePrev">${esc(preview(d.wa_overdue)).replace(/\n/g, '<br>')}</div></div>
           <div class="field"><label for="msWaLink">Inadimplente sem Pix disponível (vai o link de pagamento)</label><textarea class="input" id="msWaLink" rows="4" data-ms-cfg="wa_overdue_link" ${dis}>${esc(d.wa_overdue_link)}</textarea></div>
           <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Cartão recorrente que falhou (o Asaas não gera Pix para cobrança de cartão) e débito de 2026 cuja família ainda não gerou o Pix na rematrícula: a mensagem leva o link.</div></div>
-          <div class="field"><label for="msWaSoon">A vencer (lembrete)</label><textarea class="input" id="msWaSoon" rows="4" data-ms-cfg="wa_reminder" ${dis}>${esc(d.wa_reminder)}</textarea></div>
+          <div class="field"><label for="msWaSoonPix">A vencer, com o Pix Copia e Cola (mensalidade por Pix)</label><textarea class="input" id="msWaSoonPix" rows="5" data-ms-cfg="wa_reminder_pix" ${dis}>${esc(d.wa_reminder_pix)}</textarea></div>
+          <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Mensalidade ainda em dia paga por Pix: o código é o mesmo que o Asaas gerou na criação da cobrança.</div></div>
+          <div class="field"><label for="msWaSoon">A vencer, sem Pix (cartão ou Pix indisponível: vai o link)</label><textarea class="input" id="msWaSoon" rows="4" data-ms-cfg="wa_reminder" ${dis}>${esc(d.wa_reminder)}</textarea></div>
           <div class="ms-wa-preview"><span>Prévia</span><div class="ms-bubble" id="msWaSoonPrev">${esc(mensMessage({ ...demoLate, status: 'PENDING', due_date: new Date(Date.parse(`${mensToday()}T12:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10) }, demoRow, null)).replace(/\n/g, '<br>')}</div></div>
         </div></article>
     </div>
@@ -134,7 +136,7 @@ async function mensPlansLoad(season, force = false) {
 function mensPlanFromRow(o) {
   const freq = Number(String(o.freq || '').match(/\d/)?.[0]) || MensCore.parseDays(o.days).length || 1;
   return { key: o.key, team_id: o.team_id, label: o.label, freq, days: Array.isArray(o.weekdays) && o.weekdays.length ? o.weekdays.map(Number) : MensCore.parseDays(o.days), time: o.time_label || '', cents: o.fee_cents, active: o.is_active !== false, location: o.location || '', note: o.note || '', athletes: o.athletes ?? null,
-    locked: !!o.locked, reenrollSeason: !!o.reenroll_season, _orig: { freq, cents: o.fee_cents }, _dirty: false };
+    locked: !!o.locked, reenrollSeason: !!o.reenroll_season, enrollSeason: !!o.enroll_season, _orig: { freq, cents: o.fee_cents }, _dirty: false };
 }
 // Sem a tabela de planos (prévia, ou antes da migração): monta a partir dos planos e da grade de cada equipe
 function mensPlansFromTeams() {
@@ -190,11 +192,11 @@ function mensPlansTab() {
       <button class="btn primary" data-act="ms-plan-new" data-edit ${dis}>${icon('plus')} Novo plano</button></div></div>
     ${MENS_CFG.plansError ? `<div class="banner note">${icon('info')}<span>Planos montados a partir das equipes (${esc(MENS_CFG.plansError)}). Salvar fica disponível depois da migração 073.</span></div>` : ''}
     <div class="ms-plans-meta"><span>${teams.length} equipe(s) · ${total} opção(ões) ativa(s)</span>
-      <label class="check-row ms-sync"><input type="checkbox" data-ms-sync ${MENS_CFG.sync ? 'checked' : ''} ${dis}> Ao salvar, usar estes planos também na matrícula de novos atletas</label><button class="btn sm ghost" data-act="ms-plan-expand">${MENS_CFG.open.size ? 'Recolher todas' : 'Expandir todas'}</button></div>
+      <span class="hint ms-sync">${plans.some(p => p.enrollSeason) ? `Planos de ${season} = os da matrícula de novos atletas: salvar atualiza o Manager App, o chatbot, a matrícula e o plano dos atletas da equipe.` : `Planos de ${season}: valem para a matrícula a partir da virada do ciclo (use “Sincronizar” em 1º de dezembro).`}</span>
+      <button class="btn sm" data-act="ms-plan-sync" data-edit ${dis} title="Reaplica os planos do ciclo da matrícula em todas as equipes (Manager App, chatbot, matrícula e atletas)">${icon('refresh')} Sincronizar</button><button class="btn sm ghost" data-act="ms-plan-expand">${MENS_CFG.open.size ? 'Recolher todas' : 'Expandir todas'}</button></div>
     ${teams.map(card).join('')}
   </section>`;
 }
-document.addEventListener('change', e => { if (e.target.matches?.('[data-ms-sync]')) MENS_CFG.sync = e.target.checked; });
 document.addEventListener('input', e => {
   const i = e.target.dataset?.msPlan; if (i == null || S.page !== 'billing') return;
   const p = MENS_CFG.plans[mensPlanSeason()][Number(i)], k = e.target.dataset.k;
@@ -216,7 +218,7 @@ async function mensPlanSave(teamId, el) {
   loadingBtn(el, true);
   try {
     const payload = list.map(p => ({ key: p.key, freq: p.freq, days: MensCore.daysText(p.days), weekdays: p.days, time_label: p.time.trim(), fee_cents: p.cents, is_active: p.active }));
-    const { data, error } = await financeDbClient().rpc('billing_plans_save', { p_season: season, p_team: teamId, p_plans: payload, p_sync_enrollment: !!MENS_CFG.sync });
+    const { data, error } = await financeDbClient().rpc('billing_plans_save', { p_season: season, p_team: teamId, p_plans: payload, p_sync_enrollment: true });
     if (error) throw error;
     MENS_CFG.plans[season] = [...all.filter(p => p.team_id !== teamId), ...(data || []).map(mensPlanFromRow)];
     toast(`Planos de ${team?.name || 'equipe'} salvos.`); render();
@@ -232,6 +234,13 @@ function mensPlanAdd(teamId, freqWanted = 0) {
   plans.push({ key: null, team_id: t.id, label: t.name, freq, days: (t.schedule || []).map(s => s.day).slice(0, freq), time: '', cents: 0, active: !inSeason, isNew: true, reenrollSeason: inSeason, location: nucleusOf(t.n)?.venue || '', note: '', athletes: 0, _dirty: true });
   MENS_CFG.open.add(t.id); render();
   requestAnimationFrame(() => { const rows = document.querySelectorAll(`[data-act="ms-plan-toggle"][data-team="${t.id}"]`); rows[0]?.closest('.ms-plan')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+}
+async function mensPlanSync(el) {
+  loadingBtn(el, true);
+  try { const { data, error } = await financeDbClient().rpc('billing_plans_sync'); if (error) throw error;
+    toast(`Planos de ${data.season} aplicados em ${data.teams} equipe(s)${data.athletes ? `; ${data.athletes} atleta(s) passaram ao novo valor` : ''}.`); delete MENS_CFG.plans[mensPlanSeason()]; render(); }
+  catch (e) { toast(`Não foi possível sincronizar: ${e.message}`, true); }
+  loadingBtn(el, false);
 }
 function mensPlanNew() {
   const teams = TEAMS.filter(t => t.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -255,6 +264,7 @@ function mensConfigAction(a, el) {
     case 'ms-plan-expand': if (MENS_CFG.open.size) MENS_CFG.open.clear(); else TEAMS.forEach(t => MENS_CFG.open.add(t.id)); return render();
     case 'ms-plan-day': { const p = plans[Number(el.dataset.i)], d = Number(el.dataset.d); p.days = p.days.includes(d) ? p.days.filter(x => x !== d) : [...p.days, d]; p._dirty = true; return render(); }
     case 'ms-plan-new': return mensPlanNew();
+    case 'ms-plan-sync': return mensPlanSync(el);
     case 'ms-plan-add': return mensPlanAdd(el.dataset.team);
     case 'ms-plan-del': { const p = plans[Number(el.dataset.i)]; if (p.key) { p.active = false; p._dirty = true; toast('Opção desativada. Salve para confirmar.'); } else { plans.splice(Number(el.dataset.i), 1); const t = p.team_id; if (plans.some(x => x.team_id === t)) plans.find(x => x.team_id === t)._dirty = true; } return render(); }
     case 'ms-plan-undo': delete MENS_CFG.plans[season]; return render(); // recarrega do banco (ou das equipes)

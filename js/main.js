@@ -155,6 +155,7 @@ document.addEventListener('click', async e => {
       try { await liveDelete('teams', TE.id); $('#dlg').dataset.dirty = '0'; closeDialog(); await liveReload(); toast('Equipe excluída.'); }
       catch (error) { toast(error.message, true); } return;
     }
+    case 'goto-billing-plans': $('#dlg').dataset.dirty = '0'; closeDialog(); MV.tab = 'plans'; return go('billing');
     case 'goto-packages': $('#dlg').dataset.dirty = '0'; closeDialog(); S.pk.n = TE.n; return go('packages');
     case 'nucleus-new': return nucleusForm(null);
     case 'nucleus-edit': return nucleusForm(id);
@@ -168,9 +169,9 @@ document.addEventListener('click', async e => {
     case 'pkg-n': S.pk.n = el.dataset.n; return render();
     case 'pkg-open': return packageDrawer(Number(id));
     case 'pkg-links': return toast('Alterações de planos aguardam a operação transacional no Supabase.', true);
-    case 'pkg-new': return packageNew();
+    case 'pkg-new': return packageMoved();
     case 'pkg-create': return toast('Criação de planos ainda não está conectada ao Supabase.', true);
-    case 'pkg-reprice': return packageReprice(Number(id));
+    case 'pkg-reprice': return packageMoved();
     case 'pkg-review': return packageReview(Number(id));
     case 'pkg-commit': return toast('O reajuste ainda não está conectado ao Supabase. Nenhum valor foi alterado.', true);
     /* chatbot feeder */
@@ -260,7 +261,7 @@ document.addEventListener('change', e => {
 });
 
 /* ─── Topo ─── */
-const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-add','ms-plan-new','ms-shortfall-charge','ms-shortfall-waive','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
+const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-add','ms-plan-new','ms-plan-sync','ms-shortfall-charge','ms-shortfall-waive','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
 $('#viewAs').addEventListener('change', event => {
   if (APOLLO_AUTH.access?.role !== 'admin') return;
   S.previewRole = event.target.value in ROLE_PRESETS && event.target.value !== 'Administrador' ? event.target.value : '';

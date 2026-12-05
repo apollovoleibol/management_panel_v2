@@ -67,7 +67,7 @@
     const s0 = (t.schedule || [])[0], days = (t.schedule || []).map(s => s.day).slice(0, p.days);
     return { key: `${t.id}-${p.days}x-${season}`, team_id: t.id, label: t.name, freq: `${p.days}x por semana`, days: MensCore.daysText(days), time_label: s0 ? `${s0.start}–${s0.end}` : '', fee_cents: p.value, is_active: true, location: nucleusOf(t.n)?.venue || '', athletes: athletesOnPlan(p.id).filter(a => a.teamId === t.id).length,
       // 2027 = ciclo em rematrícula: opções já escolhidas por famílias ficam travadas (como o servidor faz)
-      reenroll_season: season === 2027, locked: season === 2027 && p.days > 1 };
+      reenroll_season: season === 2027, enroll_season: season === 2027, locked: season === 2027 && p.days > 1 };
   }));
 
   const result = data => Promise.resolve({ data, error: null });
@@ -95,6 +95,7 @@
         const saved = args.p_plans.map(p => ({ key: p.key || `${args.p_team}-${p.freq}x-${args.p_season}-${Math.random().toString(16).slice(2, 6)}`, team_id: args.p_team, label: t.name, freq: `${p.freq}x por semana`, days: p.days, time_label: p.time_label, fee_cents: p.fee_cents, is_active: p.is_active, location: nucleusOf(t.n)?.venue || '', athletes: 0 }));
         DB.plans[args.p_season] = [...keep, ...saved]; return result(saved);
       }
+      if (name === 'billing_plans_sync') return result({ season: 2027, teams: TEAMS.length, athletes: 0 });
       if (name === 'billing_shortfall_waive') { const p = DB.billing_payments.find(x => x.id === args.p_payment); Object.assign(p, { shortfall_resolved_at: new Date().toISOString(), shortfall_note: `Dispensada: ${args.p_reason}` }); return result(null); }
       if (name === 'billing_get_policy') return result({ version: 7, policy: structuredClone(policy), workerReady: true });
       if (name === 'billing_policy_history') return result([{ version: 7, created_at: `${today}T12:00:00-03:00`, policy: structuredClone(policy) }]);

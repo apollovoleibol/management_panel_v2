@@ -203,21 +203,24 @@ const WA_OVERDUE = 'Olá, {nome}. {assunto} {venceu} há {dias}. O valor pendent
 // Inadimplente sem código Pix disponível (cartão recorrente que falhou, débito de 2026 sem Pix gerado): vai o link de pagamento
 const WA_OVERDUE_LINK = 'Olá, {nome}. {assunto} {venceu} há {dias}. O valor pendente é de {valor}. Para pagar agora mesmo, acesse: {link}\nAdministração | Apollo Voleibol';
 const WA_REMINDER ='Olá, {nome}. {assunto} {quando}. O valor é de {valor}. Para pagar, acesse: {link}\nAdministração | Apollo Voleibol';
+// Lembrete com o Pix Copia e Cola da própria cobrança (em dia: o mesmo código que o Asaas gerou na criação)
+const WA_REMINDER_PIX = 'Olá, {nome}. {assunto} {quando}. O valor é de {valor}. Para pagar agora mesmo, utilize o código Pix Copia e Cola abaixo:\n{pix}\nAdministração | Apollo Voleibol';
 const fillTemplate = (template, vars) => String(template).replace(/\{(\w+)\}/g, (all, k) => vars[k] ?? all);
 const listJoin = n => n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}` : n[0] || '';
 // Variáveis da mensagem. payer = quem recebe (o atleta adulto ou o responsável); months = competências cobradas (o Pix do
 // débito de 2026 quita todos os meses de uma vez); due = vencimento mais antigo; cents = valor do código Pix (multa e juros do dia).
-function messageVars({ payer, athlete, minor, kind = 'mensalidade', months = [], due, today, cents, pix, link, description }) {
-  const many = months.length > 1, late = due && due < today ? daysBetween(due, today) : 0;
+// onTime: a cobrança ainda está em dia pela regra do primeiro dia útil (isOverdue) mesmo com o vencimento no passado.
+function messageVars({ payer, athlete, minor, kind = 'mensalidade', months = [], due, today, cents, pix, link, description, onTime = false }) {
+  const many = months.length > 1, late = !onTime && due && due < today ? daysBetween(due, today) : 0;
   const what = kind === 'mensalidade' || kind === 'debito' ? `${many ? 'mensalidades' : 'mensalidade'} de ${listJoin(months.map(monthName))}` : `cobrança “${String(description || KIND[kind] || 'avulsa').trim()}”`;
   const until = due ? daysBetween(today, due) : null;
   return { nome: firstName(payer), atleta: firstName(athlete), assunto: minor ? `${many ? 'As' : 'A'} ${what} de ${firstName(athlete)}` : `${many ? 'As suas' : 'A sua'} ${what}`,
     venceu: many ? 'venceram' : 'venceu', dias: `${late} ${late === 1 ? 'dia' : 'dias'}`, valor: brl(cents), mes: monthName(months[0] || due), pix: pix || '', link: link || '',
-    vencimento: due ? due.split('-').reverse().join('/') : '', quando: until === 0 ? 'vence hoje' : until > 0 ? `vence em ${until} ${until === 1 ? 'dia' : 'dias'} (${due.split('-').reverse().join('/')})` : 'está disponível', late };
+    vencimento: due ? due.split('-').reverse().join('/') : '', quando: until === 0 || (until < 0 && onTime) ? 'vence hoje' : until > 0 ? `vence em ${until} ${until === 1 ? 'dia' : 'dias'} (${due.split('-').reverse().join('/')})` : 'está disponível', late };
 }
 function whatsappText(opts, templates = {}) {
   const vars = messageVars(opts);
-  const tpl = !vars.late ? templates.reminder || WA_REMINDER : opts.pix ? templates.overdue || WA_OVERDUE : templates.overdueLink || WA_OVERDUE_LINK;
+  const tpl = !vars.late ? (opts.pix ? templates.reminderPix || WA_REMINDER_PIX : templates.reminder || WA_REMINDER) : opts.pix ? templates.overdue || WA_OVERDUE : templates.overdueLink || WA_OVERDUE_LINK;
   return fillTemplate(tpl, vars);
 }
 const waUrl = (phone, text) => { const d = String(phone || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d;
@@ -246,6 +249,6 @@ function parseDays(text) {
 
 return { PAID, PAYABLE, CANCELED, TILE, MONTHS, MONTHS_SHORT, KIND, AGING, WEEKDAYS, monthKey, isOverdue, businessDue, hasGrace, isPaid, isOpen, monthState, yearStates, packageMonths,
   daysLate, daysBetween, kindOf, debtAsCharge, unifyCharges, summary, aging, monthly, groupBy, brl, monthName, firstName, paidParts, paidTime, HOUR_BANDS, timing,
-  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, parseDays };
+  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, WA_REMINDER_PIX, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, parseDays };
 })();
 if (typeof module !== 'undefined') module.exports = MensCore;
