@@ -6,7 +6,7 @@
 
 const MENS = { loaded: false, loading: false, error: '', subs: [], pays: [], customers: new Map(), packages: [], debts: [], settings: null, offers: null, policy: null, warnings: [] };
 const MENS_SETTINGS_DEFAULT = { due_day: 10,
-  wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER, wa_reminder_pix: MensCore.WA_REMINDER_PIX };
+  wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER, wa_reminder_pix: MensCore.WA_REMINDER_PIX, auto_reenroll_billing: false };
 const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', plan: '', team: '', coach: '', nucleus: '', method: '' }, group: '', limit: 120,
   c: { month: '', status: 'open', kind: '', q: '', sort: 'days' }, report: 'matrix' };
 const MENS_TABS = [['overview', 'Visão geral', 'grid'], ['charges', 'Cobranças', 'money'], ['packages', 'Pacotes', 'archive'], ['settings', 'Configurações', 'settings'], ['plans', 'Planos', 'layers'], ['reports', 'Relatórios', 'chart']];

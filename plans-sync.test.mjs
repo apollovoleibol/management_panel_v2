@@ -62,3 +62,11 @@ test('074 agenda o recálculo diário sem guardar o token no arquivo', () => {
   assert.doesNotMatch(m.replace(/^--.*$/gm, ''), /Bearer [A-Za-z0-9_\-]{16,}/, 'nenhum token escrito no SQL');
   assert.match(readFileSync('./supabase/config.toml', 'utf8'), /\[functions\.billing-reprice\]\s*\nverify_jwt = false/, 'a função confere o próprio token');
 });
+
+test('Configurações: interruptor e lista da mensalidade gerada pela rematrícula', () => {
+  const cfg = readFileSync('./js/mens-config.js', 'utf8'), page = readFileSync('./js/mens-page.js', 'utf8');
+  assert.match(cfg, /data-ms-cfg="auto_reenroll_billing"/);
+  assert.match(cfg, /rpc\('billing_reenroll_billing_list'\)/); assert.match(cfg, /rpc\('billing_reenroll_billing_set'/);
+  assert.match(page, /auto_reenroll_billing: false \}/, 'nasce desligado');
+  assert.match(readFileSync('./js/main.js', 'utf8'), /'ms-rb-retry','ms-rb-resolve'/, 'a prévia não grava');
+});

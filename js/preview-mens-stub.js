@@ -96,6 +96,14 @@
         DB.plans[args.p_season] = [...keep, ...saved]; return result(saved);
       }
       if (name === 'billing_plans_sync') return result({ season: 2027, teams: TEAMS.length, athletes: 0 });
+      // Mensalidade gerada pela rematrícula (075): algumas geradas, aguardando, uma com erro, uma incerta e não confirmadas
+      if (name === 'billing_reenroll_billing_list') {
+        DB.reenroll ||= ATHLETES.filter(a => a.active).slice(0, 26).map((a, i) => ({ id: `re-${i}`, athlete_id: a.id, athlete: a.name, team: teamOf(a.teamId)?.name || '', freq: `${1 + (i % 3)}x por semana`,
+          fee_cents: [10990, 15990, 18990][i % 3], confirmed: i < 18, billing_status: i < 12 ? 'criada' : i === 12 ? 'erro' : i === 13 ? 'incerto' : null,
+          billing_error: i === 12 ? 'CPF de quem paga ausente ou inválido no cadastro.' : i === 13 ? 'Mensalidade criada no Asaas, mas Asaas: 500' : null }));
+        return result(DB.reenroll);
+      }
+      if (name === 'billing_reenroll_billing_set') { const r = DB.reenroll.find(x => x.id === args.p_reenrollment); Object.assign(r, args.p_action === 'retry' ? { billing_status: null, billing_error: null } : { billing_status: 'manual', billing_error: args.p_note }); return result({ ok: true }); }
       if (name === 'billing_shortfall_waive') { const p = DB.billing_payments.find(x => x.id === args.p_payment); Object.assign(p, { shortfall_resolved_at: new Date().toISOString(), shortfall_note: `Dispensada: ${args.p_reason}` }); return result(null); }
       if (name === 'billing_get_policy') return result({ version: 7, policy: structuredClone(policy), workerReady: true });
       if (name === 'billing_policy_history') return result([{ version: 7, created_at: `${today}T12:00:00-03:00`, policy: structuredClone(policy) }]);

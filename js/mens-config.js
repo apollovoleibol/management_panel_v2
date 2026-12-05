@@ -6,7 +6,7 @@
    tabela que a rematrícula e o contrato 2027 já leem; ao salvar, o servidor também atualiza teams.available_payment_plans). */
 'use strict';
 
-const MENS_CFG = { draft: null, saving: false, policy: null, policyLoading: false, policyError: '', season: null, plans: {}, plansLoading: false, plansError: '', open: new Set() };
+const MENS_CFG = { draft: null, saving: false, reenroll: null, reenrollLoading: false, reenrollError: '', policy: null, policyLoading: false, policyError: '', season: null, plans: {}, plansLoading: false, plansError: '', open: new Set() };
 const MENS_WD = [1, 2, 3, 4, 5, 6, 0]; // segunda → domingo
 const MENS_WD_SHORT = { 0: 'Dom', 1: 'Seg', 2: 'Ter', 3: 'Qua', 4: 'Qui', 5: 'Sex', 6: 'Sáb' };
 
@@ -51,6 +51,50 @@ function mensPunctualityCard() {
     </ul>
     <p class="hint ms-bonus-ex">Exemplo: plano de ${money(base)} → integral ${money(full)}.${late ? ` Paga com 30 dias de atraso: ${money(full)} + multa ${money(late.fineCents)} + juros ${money(late.interestCents)} = <b>${money(late.totalCents)}</b>${p.enabled ? '' : ' (se os encargos estiverem ativos)'}.` : ''}</p></article>`;
 }
+// Mensalidade gerada pela rematrícula confirmada (migração 075, função billing-reenroll): situação de cada rematrícula do ciclo
+async function mensReenrollLoad(force = false) {
+  if (MENS_CFG.reenrollLoading || (MENS_CFG.reenroll && !force)) return;
+  MENS_CFG.reenrollLoading = true;
+  try { const { data, error } = await financeDbClient().rpc('billing_reenroll_billing_list'); if (error) throw error; MENS_CFG.reenroll = data || []; MENS_CFG.reenrollError = ''; }
+  catch (e) { MENS_CFG.reenroll = MENS_CFG.reenroll || []; MENS_CFG.reenrollError = /billing_reenroll_billing_list|function/.test(e.message) ? 'Disponível depois que a migração 075 for aplicada.' : e.message; }
+  MENS_CFG.reenrollLoading = false;
+  if (S.page === 'billing' && MV.tab === 'settings') render();
+}
+const MENS_RB = { null: ['Aguardando', 'st-warn'], processando: ['Gerando…', 'st-warn'], criada: ['Gerada', 'st-ok'], erro: ['Erro', 'st-bad'], incerto: ['Conferir no Asaas', 'st-bad'], manual: ['Resolvida à mão', 'st-muted'] };
+function mensReenrollCard(d, dis) {
+  mensReenrollLoad();
+  const rows = MENS_CFG.reenroll || [], confirmed = rows.filter(r => r.confirmed), waiting = rows.filter(r => !r.confirmed);
+  const count = s => confirmed.filter(r => (r.billing_status ?? null) === s).length;
+  const issues = confirmed.filter(r => ['erro', 'incerto'].includes(r.billing_status));
+  const edit = canEdit('billing');
+  return `<article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic is-good">${icon('refresh')}</span><div><h2>Mensalidade gerada pela rematrícula</h2>
+      <p>Quando a rematrícula é confirmada (taxa paga e pendência de 2026 liberada), o sistema cria sozinho a mensalidade no <b>Pix mensal a partir de fevereiro</b>, pelo plano escolhido, e a cobrança de <b>janeiro = plano − R$ 40,00</b> da taxa de rematrícula (contrato, item 2.2).</p></div>
+      <label class="toggle ms-rb-toggle" title="Ligar a geração automática"><input type="checkbox" data-ms-cfg="auto_reenroll_billing" ${d.auto_reenroll_billing ? 'checked' : ''} ${dis} aria-label="Gerar a mensalidade automaticamente"><span></span></label></div>
+    ${d.auto_reenroll_billing ? '' : `<div class="banner note">${icon('info')}<span><b>Desligada.</b> Ligue e salve as configurações para o sistema começar a gerar (verifica a cada 5 minutos). As rematrículas já confirmadas entram na primeira passada.</span></div>`}
+    ${MENS_CFG.reenrollError ? `<p class="hint">${esc(MENS_CFG.reenrollError)}</p>` : ''}
+    <div class="ms-rule-grid"><div><span>Confirmadas</span><b>${confirmed.length}</b></div><div><span>Geradas</span><b>${count('criada') + count('manual')}</b></div><div><span>Aguardando</span><b>${count(null) + count('processando')}</b></div>
+      <div><span>Com problema</span><b>${issues.length}</b></div><div><span>Ainda não confirmadas</span><b>${waiting.length}</b></div></div>
+    ${issues.length ? `<table class="tbl ms-rb-table"><thead><tr><th>Atleta</th><th>Plano</th><th>Situação</th><th>Motivo</th><th></th></tr></thead><tbody>${issues.map(r => `<tr>
+      <td>${esc(r.athlete)}</td><td>${esc(r.team || '')} · ${esc(r.freq || '')}${r.fee_cents ? ` · ${money(r.fee_cents)}` : ''}</td>
+      <td><span class="tag ${MENS_RB[r.billing_status][1]}">${MENS_RB[r.billing_status][0]}</span></td><td class="hint">${esc(r.billing_error || '')}</td>
+      <td class="ms-rb-acts">${edit && r.billing_status === 'erro' ? `<button class="btn sm" data-act="ms-rb-retry" data-id="${esc(r.id)}" data-edit>Tentar de novo</button>` : ''}${edit ? `<button class="btn sm" data-act="ms-rb-resolve" data-id="${esc(r.id)}" data-edit>Marcar resolvida</button>` : ''}</td></tr>`).join('')}</tbody></table>
+      <p class="hint">Erro: corrija o cadastro (ex.: CPF de quem paga) e tente de novo. “Conferir no Asaas”: o Asaas pode ter criado algo; confira lá antes de marcar como resolvida, para não cobrar em dobro.</p>` : ''}
+  </article>`;
+}
+async function mensReenrollSet(id, action, note, el) {
+  loadingBtn(el, true);
+  try { const { error } = await financeDbClient().rpc('billing_reenroll_billing_set', { p_reenrollment: id, p_action: action, p_note: note || null }); if (error) throw error;
+    toast(action === 'retry' ? 'Na fila: o sistema tenta de novo em até 5 minutos.' : 'Marcada como resolvida.'); closeDialog(); await mensReenrollLoad(true); }
+  catch (e) { toast(e.message, true); }
+  loadingBtn(el, false);
+}
+function mensReenrollResolve(id) {
+  const r = (MENS_CFG.reenroll || []).find(x => x.id === id); if (!r) return;
+  openDialog(dHead('Mensalidade da rematrícula', 'Marcar como resolvida', esc(r.athlete)) + `<div class="d-body">
+    <div class="field"><label for="msRbNote">Como foi resolvida? *</label><textarea class="input" id="msRbNote" rows="3" maxlength="300" placeholder="Ex.: conferido no Asaas, mensalidade criada à mão em Nova mensalidade"></textarea></div></div>
+    <div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="msRbOk">${icon('check')} Marcar resolvida</button></div>`);
+  $('#msRbOk').onclick = e => mensReenrollSet(id, 'resolve', $('#msRbNote').value.trim(), e.currentTarget);
+}
 function mensSettingsTab() {
   mensPolicyLoad();
   const d = mensCfgDraft(), edit = canEdit('billing'), dis = edit ? '' : 'disabled';
@@ -64,6 +108,8 @@ function mensSettingsTab() {
         <div class="field"><label for="msDue">Vence todo dia</label><div class="br-input-unit"><input class="input" id="msDue" type="number" min="1" max="28" value="${esc(d.due_day)}" data-ms-cfg="due_day" ${dis}><span>do mês</span></div><span class="hint">Entre 1 e 28, para existir em todos os meses.</span></div></article>
 
       ${mensPunctualityCard()}
+
+      ${mensReenrollCard(d, dis)}
 
       <article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic is-bad">${icon('alert')}</span><div><h2>Multa, juros e ajuste por forma de pagamento</h2><p>Regras versionadas: cada mensalidade guarda a versão de quando foi criada.</p></div>
           <button class="btn sm" data-billing-rules data-edit>${icon('edit')} Editar regras e simular</button></div>
@@ -259,6 +305,8 @@ function mensConfigAction(a, el) {
   switch (a) {
     case 'ms-cfg-save': return mensCfgSave(el);
     case 'ms-cfg-reset': MENS_CFG.draft = null; return render();
+    case 'ms-rb-retry': return mensReenrollSet(el.dataset.id, 'retry', null, el);
+    case 'ms-rb-resolve': return mensReenrollResolve(el.dataset.id);
     case 'ms-plan-season': MENS_CFG.season = Number(el.dataset.y); return render();
     case 'ms-plan-toggle': { const id = el.dataset.team; MENS_CFG.open.has(id) ? MENS_CFG.open.delete(id) : MENS_CFG.open.add(id); return render(); }
     case 'ms-plan-expand': if (MENS_CFG.open.size) MENS_CFG.open.clear(); else TEAMS.forEach(t => MENS_CFG.open.add(t.id)); return render();

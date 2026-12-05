@@ -271,3 +271,9 @@ i.r{background:#22c55e}
 .ms-shortfall-note{font-weight:600;color:var(--ink-2,var(--ink))!important}
 .ms-shortfall-actions{display:flex;gap:6px;align-items:center}
 .ms-link{border:0;background:none;padding:0;font:inherit;color:var(--brand-ink);text-decoration:underline;cursor:pointer}
+
+/* Interruptor da mensalidade gerada pela rematrícula: mesmo verde dos planos ativos */
+.ms-rb-toggle{margin-left:auto;flex:none}
+.ms-rb-toggle input:checked+span{background:#25d366}
+.ms-rb-table td{vertical-align:top}
+.ms-rb-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
