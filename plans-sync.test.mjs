@@ -53,3 +53,12 @@ test('a tela de Planos chama o Sincronizar e sempre salva com a sincronização'
   assert.match(cfg, /rpc\('billing_plans_sync'/);
   assert.match(cfg, /p_sync_enrollment: true/);
 });
+
+test('074 agenda o recálculo diário sem guardar o token no arquivo', () => {
+  const m = readFileSync('./supabase/migrations/074_billing_reprice_cron.sql', 'utf8');
+  assert.match(m, /cron\.schedule\('billing-reprice', '\*\/5 \* \* \* \*'/);
+  assert.match(m, /functions\/v1\/billing-reprice/);
+  assert.match(m, /from vault\.decrypted_secrets where name = 'billing_job_token'/, 'o token vem do Vault');
+  assert.doesNotMatch(m.replace(/^--.*$/gm, ''), /Bearer [A-Za-z0-9_\-]{16,}/, 'nenhum token escrito no SQL');
+  assert.match(readFileSync('./supabase/config.toml', 'utf8'), /\[functions\.billing-reprice\]\s*\nverify_jwt = false/, 'a função confere o próprio token');
+});
