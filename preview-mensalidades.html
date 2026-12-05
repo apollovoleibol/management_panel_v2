@@ -132,7 +132,7 @@
       });
     }).observe(document.body,{ childList:true,subtree:true });
   </script>
-  <script src="js/portal-billing.js?v=22"></script>
+  <script src="js/portal-billing.js?v=24"></script>
 
   <script>
     demoReady.then(async () => { await window.PortalBilling.load(); portalRender(); }).catch(error => { $('#main').textContent='Não foi possível carregar a prévia local: '+error.message; });

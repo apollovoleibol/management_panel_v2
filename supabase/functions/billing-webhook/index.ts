@@ -2,6 +2,7 @@
 // Cada evento é gravado uma única vez (billing_events.id) e depois aplicado às tabelas de mensalidades.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
+import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, eventInstant } from '../_shared/billing-kind.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
@@ -123,7 +124,9 @@ Deno.serve(async request => {
       const {data:ownEnrollment}=await admin.from('enrollments').select('id,athlete_id').eq('asaas_payment_id',p.id).maybeSingle().throwOnError();
       // Cobranças avulsas da rematrícula (taxa "reenroll:<id>" e débito "reenroll-debt:<atleta>") não são Pix Automático: não consulta aquela API.
       // Em produção a chave não tem acesso a ela (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
-      const ownReenroll=/^reenroll(-debt)?:/.test(String(p.externalReference || ''));
+      // Cobranças avulsas lançadas pela administração ("avulsa:<uuid>", Mensalidades v3) também não.
+      // Janeiro da rematrícula ("jan:<rematrícula>", billing-reenroll) também é avulsa no Asaas.
+      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan):/.test(String(p.externalReference || ''));
       const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
@@ -133,9 +136,22 @@ Deno.serve(async request => {
         ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_checkout_id', p.checkoutSession).maybeSingle().throwOnError());
         if (sub && p.subscription) await admin.from('billing_subscriptions').update({ asaas_subscription_id: p.subscription, updated_at: now }).eq('id', sub.id).throwOnError();
       }
+      // Tipo da cobrança (Mensalidades v3) e atleta das cobranças da rematrícula, para a página da administração
+      const kind = paymentKind({ externalReference: p.externalReference, subscription: sub, ownPackage, ownEnrollment });
+      let refAthlete = debtAthlete(p.externalReference);
+      const reId = reenrollmentId(p.externalReference) || januaryReenrollmentId(p.externalReference);
+      if (!refAthlete && reId) {
+        const { data: re } = await admin.from('reenrollments').select('athlete_id').eq('id', reId).maybeSingle().throwOnError();
+        refAthlete = re?.athlete_id || null;
+      }
+      // Data e HORA do pagamento: a cobrança do Asaas só traz a data; o instante vem do próprio aviso (dateCreated, horário de
+      // Brasília) ou, sem ele, da chegada do aviso. Gravado uma vez só: o primeiro aviso de pago vence (mergePayment preserva).
+      const paidStatus = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(String(p.status));
       await mergePayment(admin, {
+        ...(kind ? { kind } : {}),
+        ...(paidStatus ? { paid_at_ts: eventInstant(evt?.dateCreated, now) } : {}),
         env: ENV, asaas_payment_id: p.id, asaas_subscription_id: p.subscription || null,
-        subscription_id: sub?.id || null, athlete_id: sub?.athlete_id || ownEnrollment?.athlete_id || null,
+        subscription_id: sub?.id || null, athlete_id: sub?.athlete_id || ownEnrollment?.athlete_id || refAthlete || null,
         value_cents: p.value == null ? null : cents(p.value), net_cents: p.netValue == null ? null : cents(p.netValue),
         billing_type: p.billingType || null, status: evt.event === 'PAYMENT_DELETED' || p.status === 'DELETED' ? 'DELETED' : p.status || null,
         due_date: p.dueDate || null, paid_at: p.clientPaymentDate || p.paymentDate || null,

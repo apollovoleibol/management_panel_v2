@@ -13,3 +13,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.billing-package]
 verify_jwt = false
+[functions.billing-reenroll]
+verify_jwt = false

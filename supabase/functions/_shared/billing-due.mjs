@@ -18,6 +18,14 @@ export function firstDue({ dueDay, notBefore = null, now = new Date() }) {
   throw new Error('Não foi possível calcular o vencimento.');
 }
 
+// Mensalidade criada na virada do ano (dezembro, ou o recesso depois do fim dos treinos do ano: seasons.trainings_until) é do
+// ciclo seguinte: a primeira cobrança só pode cair a partir de 1º de janeiro. Mesma regra de private.billing_enroll_season (073).
+// Fora disso, null (comportamento de sempre).
+export function seasonNotBefore({ now = new Date(), trainingsUntil = null } = {}) {
+  const today = todayBrt(now), y = Number(today.slice(0, 4));
+  return today.slice(5, 7) === '12' || (trainingsUntil && today > String(trainingsUntil).slice(0, 10)) ? `${y + 1}-01-01` : null;
+}
+
 // Primeiro dia do mês seguinte ao de uma data "AAAA-MM-DD".
 export function firstOfNextMonth(date) {
   const y = Number(String(date).slice(0, 4)), m = Number(String(date).slice(5, 7));

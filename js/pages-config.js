@@ -95,19 +95,11 @@ function drawTeamEditor() {
     <div class="days-pick" role="group" aria-label="Dias de treino">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${t.schedule.some(s => s.day === d) ? 'on' : ''}" data-act="te-day" data-day="${d}" aria-pressed="${t.schedule.some(s => s.day === d)}">${DOW[d]}</button>`).join('')}</div>
     <div class="mt">${[...t.schedule].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7)).map(s => `<div class="sched-row"><b>${DOW_FULL[s.day].replace('-feira', '')}</b><input class="input" type="time" step="900" value="${s.start}" data-sched="${s.day}" data-k="start" aria-label="Início ${DOW_FULL[s.day]}"><span class="muted small">às</span><input class="input" type="time" step="900" value="${s.end}" data-sched="${s.day}" data-k="end" aria-label="Fim ${DOW_FULL[s.day]}"><button type="button" class="btn ghost sq" data-act="te-day" data-day="${s.day}" aria-label="Remover ${DOW_FULL[s.day]}">${icon('trash')}</button></div>`).join('') || '<div class="preview muted small">Nenhum dia selecionado. Sem horários, o assistente mostra “A definir” e a equipe não aparece na agenda.</div>'}</div>
     <div class="hint">${t.schedule.length} treino(s) por semana · ${t.schedule.reduce((s, x) => s + Math.max(0, hoursBetween(x.start, x.end)), 0).toLocaleString('pt-BR')} h semanais</div>`;
-  if (t.tab === 'planos') {
-    const warnText = PlanComp.planWarning(t.planRows, t.schedule.length);
-    const days = Array.from({ length: PlanComp.PLAN_MAX_DAYS }, (_, i) => i + 1);
-    body = !seesFinance() ? `<p class="muted small" style="margin-top:0">A composição de planos (treinos por semana e mensalidade-base) é definida pelos perfis Administrador e Financeiro.</p>` : `<p class="muted small" style="margin-top:0">Defina quantas vezes por semana o atleta desta equipe pode treinar e a mensalidade-base de cada opção. Cada opção pode ter um preço diferente (ex.: 1x, 2x ou 3x por semana). Os planos aparecem no cadastro de atletas e na matrícula.</p>
-    ${t.planRows.map((r, i) => `<div class="fieldset" style="padding:12px 14px;margin-bottom:8px" data-prow="${i}"><div class="row2" style="align-items:end"><div class="field" style="margin:0"><label>Treinos por semana</label><select class="select" data-pr="days" ${r.athletes ? 'disabled' : ''} aria-label="Treinos por semana"><option value="">Escolha…</option>${days.map(n => `<option value="${n}" ${Number(r.days) === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></div>
-      <div class="field" style="margin:0"><label>Mensalidade-base (R$)</label><input class="input" data-pr="price" inputmode="decimal" placeholder="0,00" value="${esc(r.price)}" ${r.athletes ? 'disabled' : ''} aria-label="Mensalidade-base"></div></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="hint">${r.athletes ? `${r.athletes} atleta(s) ativo(s) neste plano: para mudar o valor use o reajuste na página Planos.` : ''}</span><button type="button" class="btn sm" data-act="te-plan-del" data-i="${i}" ${r.athletes ? 'disabled' : ''}>Remover</button></div></div>`).join('')}
-    ${t.planRows.length ? '' : '<p class="hint">Nenhum plano composto. Sem planos a equipe não recebe matrícula pelo chatbot.</p>'}
-    <button type="button" class="btn sm" data-act="te-plan-add">${icon('plus')} Adicionar plano</button>
-    ${warnText ? `<div class="banner warn mt">${icon('alert')}<span>${esc(warnText)}</span></div>` : ''}
-    <p class="hint mt">Mudar o valor de um plano cria um plano novo; atletas já ligados ao anterior precisam ser transferidos.</p>
-    ${canView('packages') ? `<button type="button" class="btn sm" data-act="goto-packages">${icon('layers')} Gerenciar planos e reajustes</button>` : ''}`;
-  }
+  // Planos: um lugar só para editar (Mensalidades → Planos). Ao salvar lá, a lista da equipe é atualizada em todo o ecossistema
+  // (Manager App, chatbot, matrícula e cadastro de atletas). Aqui fica só a leitura.
+  if (t.tab === 'planos') body = `<p class="muted small" style="margin-top:0">Os planos desta equipe (treinos por semana e mensalidade) são editados em <b>Mensalidades → Planos</b>. De lá, valem para o Manager App, o chatbot, a matrícula e o cadastro de atletas.</p>
+    ${t.planRows.length ? `<div class="fieldset" style="padding:10px 14px">${t.planRows.map(r => `<div class="stat-line"><span>${esc(r.days)}x por semana</span><b>R$ ${esc(r.price)}</b></div>`).join('')}</div>` : '<p class="hint">Nenhum plano cadastrado. Sem planos a equipe não recebe matrícula pelo chatbot.</p>'}
+    ${seesFinance() ? `<button type="button" class="btn sm mt" data-act="goto-billing-plans">${icon('edit')} Editar em Mensalidades → Planos</button>` : ''}`;
   if (t.tab === 'datas') body = `<p class="muted small" style="margin-top:0">Marque os dias em que o assistente não deve oferecer novos testes de ingresso. O treino continua acontecendo. Para indicar que não haverá treino, abra a data na agenda semanal.</p>
     <div id="teCal">${miniCal({ id: 'teMcal', month: t.month, isEnabled: d => t.schedule.some(s => s.day === d.getDay()) && d >= TODAY, cls: d => t.blocked.includes(ymd(d)) ? 'block' : t.schedule.some(s => s.day === d.getDay()) ? 'train' : '' })}</div>
     <div class="legend mt"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Treino previsto</span><span><i style="background:var(--brand-soft);border:1px solid var(--brand)"></i>Sem novos testes</span></div>
@@ -149,8 +141,6 @@ async function saveTeam() {
   const bad = TE.schedule.find(s => toMin(s.end) <= toMin(s.start));
   if (bad) return err(`${DOW_FULL[bad.day]}: o fim do treino deve ser depois do início.`, 'horarios');
   const { planRows, planOthers, isNew, ...data } = TE;
-  const planErr = seesFinance() ? PlanComp.validateRows(planRows) : '';
-  if (planErr) return err(planErr, 'planos');
   const before = isNew ? null : teamOf(data.id);
   const payload = { name: data.name, category: data.category, description: data.desc,
     age_min: data.ageMin === '' ? null : data.ageMin, age_max: data.ageMax === '' ? null : data.ageMax,
@@ -164,7 +154,7 @@ async function saveTeam() {
   if (perCycle && SEASON.year !== SEASON.currentYear) delete payload.training_schedule;
   // Só envia a classificação quando mudou (e só administrador): assim equipes continuam salvando mesmo antes da migração 060.
   if (isAdminUser() && !!before?.competitive !== !!data.competitive) payload.competitive = !!data.competitive;
-  if (seesFinance()) payload.available_payment_plans = PlanComp.labelsFromRows(planRows, planOthers);
+  // available_payment_plans não é gravado aqui: vem de Mensalidades → Planos (billing_plans_save)
   try {
     // A linha do ciclo vai primeiro: o gatilho de teams recusa uma grade que contrarie a linha do ciclo
     if (perCycle) {
@@ -267,6 +257,12 @@ function savePackageLinks(id) {
   const locked = p.teams.filter(t => !ids.includes(t) && ATHLETES.some(a => a.active && a.planId === id && a.teamId === t));
   if (!ids.length || locked.length) { $('#pkErr').textContent = 'Mantenha ao menos uma equipe e os vínculos com atletas ativos.'; return; }
   p.teams = ids; closeDialog(); render(); toast('Vínculos atualizados.');
+}
+// Criar plano e reajustar valor agora são feitos em Mensalidades → Planos (gravam no banco e valem para Manager App, chatbot e matrícula)
+function packageMoved() {
+  openDialog(dHead('Planos', 'Planos agora ficam em Mensalidades') + `<div class="d-body"><p>Criar planos e mudar valores agora é feito em <b>Mensalidades → Planos</b>, por equipe: quantas vezes por semana, em quais dias, horário e valor.</p>
+    <p class="muted">Ao salvar lá, a mudança vale para o Manager App, o chatbot, a matrícula de novos atletas e o cadastro de atletas, e os atletas do plano acompanham o novo valor.</p></div>
+    <div class="d-foot"><button class="btn" data-act="close-dialog">Fechar</button><button class="btn primary" data-act="goto-billing-plans">${icon('arrow')} Ir para Mensalidades → Planos</button></div>`);
 }
 function packageNew() {
   const n0 = S.pk.n !== 'all' ? S.pk.n : NUCLEI[0].id;

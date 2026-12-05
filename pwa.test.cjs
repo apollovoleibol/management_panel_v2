@@ -27,8 +27,8 @@ test('área do atleta e login declaram o app e a área não usa diálogos nativo
 
 test('arquivos alterados trazem ?v= novo e o resumo da Início espera a primeira carga', () => {
   const html = read('area-do-atleta.html');
-  assert.match(html, /portal-billing\.js\?v=22/); assert.match(html, /atleta\.css\?v=22/); assert.match(html, /athlete-live\.js\?v=2\.24\.0/);
-  assert.match(read('preview-mensalidades.html'), /portal-billing\.js\?v=22/);
+  assert.match(html, /portal-billing\.js\?v=24/); assert.match(html, /atleta\.css\?v=22/); assert.match(html, /athlete-live\.js\?v=2\.24\.0/);
+  assert.match(read('preview-mensalidades.html'), /portal-billing\.js\?v=24/);
   assert.match(read('js/portal-billing.js'), /ready: state\.loaded && !state\.loading/);
   assert.match(read('js/pwa.js'), /scope: '\.\/area-do-atleta\.html'/);
   assert.match(read('js/version.js'), /v2.25.0/); assert.match(read('CHANGELOG.md'), /## v2\.19\.0/); assert.match(read('CHANGELOG.md'), /## v2\.18\.0/);

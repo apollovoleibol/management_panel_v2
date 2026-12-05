@@ -36,13 +36,15 @@ test('o rótulo gerado é lido pelo Huddle (livePlan), pelo enroll e pelo chatbo
   assert.ok(enroll.includes(String.raw`por\s*semana\D+?R\$\s*([\d.]+,\d{2})`));
 });
 
-test('o editor da equipe usa a composição, grava pela PlanComp e sem "Pacotes oferecidos"', () => {
+test('o editor da equipe só mostra os planos: a única fonte é Mensalidades → Planos', () => {
   const cfg = fs.readFileSync(`${__dirname}/js/pages-config.js`, 'utf8'), html = fs.readFileSync(`${__dirname}/index.html`, 'utf8');
   assert.ok(cfg.includes("['planos', 'Composição de planos']"));
-  assert.ok(cfg.includes('PlanComp.labelsFromRows(planRows, planOthers)'));
-  assert.ok(cfg.includes("seesFinance() ? PlanComp.validateRows(planRows)"), 'só quem vê finanças altera os planos');
+  assert.equal(cfg.includes('PlanComp.labelsFromRows(planRows, planOthers)'), false, 'o editor da equipe não grava mais os rótulos');
+  assert.equal(/available_payment_plans\s*[:=]/.test(cfg), false, 'nenhum payload grava teams.available_payment_plans');
+  assert.ok(cfg.includes('data-act="goto-billing-plans"'), 'leva para a tela que edita');
   assert.equal(cfg.includes('Pacotes oferecidos'), false);
-  assert.ok(html.indexOf('js/plan-composition.js') < html.indexOf('js/pages-config.js'), 'carregado antes do editor');
+  assert.ok(html.indexOf('js/plan-composition.js') < html.indexOf('js/pages-config.js'), 'carregado antes do editor (leitura dos rótulos)');
   const main = fs.readFileSync(`${__dirname}/js/main.js`, 'utf8');
-  assert.ok(main.includes("case 'te-plan-add'") && main.includes("case 'te-plan-del'"));
+  assert.match(main, /case 'goto-billing-plans':.*MV\.tab = 'plans'; return go\('billing'\)/);
+  assert.match(main, /case 'pkg-new': return packageMoved\(\)/, 'a página antiga de pacotes manda para Mensalidades → Planos');
 });
