@@ -47,12 +47,15 @@ update public.billing_payments p set paid_at_ts = e.ts
          group by 1) e
  where p.paid_at_ts is null and e.pid = p.asaas_payment_id and p.status in ('RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH');
 
--- Registro de auditoria: novas ações (Pix gerado pela administração, cobrança avulsa e seu cancelamento, configurações, planos)
+-- Registro de auditoria: novas ações (Pix gerado pela administração, cobrança avulsa e seu cancelamento, configurações, planos,
+-- diferença a cobrar, mensalidade da rematrícula). Mantém TODAS as ações das migrações anteriores (056, 057 e 058: pacotes e matrícula).
 do $$ declare v_name text; begin
   select conname into v_name from pg_constraint where conrelid = 'public.billing_audit_log'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%action%';
   if v_name is not null then execute format('alter table public.billing_audit_log drop constraint %I', v_name); end if;
   alter table public.billing_audit_log add constraint billing_audit_log_action_check check (action in
-    ('create','cancel','sync','create_blocked','withdraw_refused','pix','charge','charge_cancel','settings','plans','shortfall','reenroll_billing'));
+    ('create','cancel','sync','create_blocked','withdraw_refused','package_purchase','package_activate','package_exit_request','package_exit_approve',
+     'package_exit_reject','package_blocked','enroll','enroll_subscription_failed','enroll_subscription_deferred',
+     'pix','charge','charge_cancel','settings','plans','shortfall','reenroll_billing'));
 end $$;
 
 -- 2) Configurações das cobranças ------------------------------------------------------------------------------------

@@ -70,3 +70,12 @@ test('Configurações: interruptor e lista da mensalidade gerada pela rematrícu
   assert.match(page, /auto_reenroll_billing: false \}/, 'nasce desligado');
   assert.match(readFileSync('./js/main.js', 'utf8'), /'ms-rb-retry','ms-rb-resolve'/, 'a prévia não grava');
 });
+
+test('073 não tira do registro de auditoria nenhuma ação das migrações anteriores nem das funções', () => {
+  const list = sql => new Set([...sql.matchAll(/'([a-z_]+)'/g)].map(m => m[1]));
+  const m058 = readFileSync('./supabase/migrations/058_matricula_v2.sql', 'utf8');
+  const before = list(m058.slice(m058.indexOf('add constraint billing_audit_log_action_check'), m058.indexOf(');', m058.indexOf('add constraint billing_audit_log_action_check'))));
+  const i = sql.indexOf('add constraint billing_audit_log_action_check'), now = list(sql.slice(i, sql.indexOf('));', i)));
+  for (const a of before) assert.ok(now.has(a), `073 removeria a ação ${a}`);
+  for (const a of ['pix', 'charge', 'charge_cancel', 'settings', 'plans', 'shortfall', 'reenroll_billing', 'enroll', 'package_purchase']) assert.ok(now.has(a), a);
+});
