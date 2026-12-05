@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Rematrícula 2027: ajustes para o celular (05/12/2026)
+
+- **Pix:** o botão "Copiar código Pix" fica no topo da caixa de pagamento, largo. Antes ele ficava escondido atrás da barra fixa de baixo, depois do QR Code. No celular, o QR Code fica recolhido em "Vai pagar por outro aparelho? Mostrar QR Code"; no computador, continua aberto.
+- **Identificação:** os campos de CPF ou WhatsApp e de data de nascimento aparecem na primeira tela. A lista "Tenha em mãos" foi para baixo do formulário.
+- **Dados cadastrais:** os blocos Atleta e Responsável ganham o botão "Confirmar todos os dados". Ele marca "Está correto" nos campos que não foram alterados, some quando não há mais nada a confirmar e volta se algum campo for desmarcado. CPF e telefone aparecem formatados, como 000.000.000-00 e (41) 999999999.
+
 ## Rematrícula 2027: ajustes de lançamento (05/12/2026)
 
 - **Conclusão automática depois da taxa:** com a taxa paga e todas as outras etapas feitas, a rematrícula é concluída sozinha. Isso vale quando o Pix é confirmado na tela, quando a família abre a etapa já paga e quando volta ao formulário depois. Antes, quem pagava no app do banco e não tocava em "Concluir" ficava com a rematrícula em andamento, sem atualizar o cadastro e sem gerar a mensalidade de 2027. É uma tentativa por atleta; se falhar, a família conclui na Revisão, como antes.
