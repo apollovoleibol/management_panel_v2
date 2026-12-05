@@ -1,0 +1,53 @@
+// Ajustes de lançamento do formulário de rematrícula (05/12/2026)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const js = readFileSync('js/rematricula.js', 'utf8');
+const html = readFileSync('rematricula.html', 'utf8');
+const fnBody = name => { const i = js.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\n}\n', i)); };
+
+test('taxa paga e nada faltando: a rematrícula é concluída sozinha, uma vez por atleta', () => {
+  const auto = fnBody('autoFinish');
+  assert.match(js, /const AUTO_FINISH = new Set\(\)/);
+  assert.match(auto, /AUTO_FINISH\.has\(a\.id\)/);
+  assert.match(auto, /AUTO_FINISH\.add\(a\.id\)/);                       // marca antes de chamar o servidor (consultas simultâneas)
+  assert.match(auto, /feeOf\(a\)\.status !== 'aprovado'/);
+  assert.match(auto, /missingOf\(a\)\.length/);
+  assert.match(auto, /\['concluida', 'declinada'\]\.includes\(r\.status\)/);
+  assert.match(auto, /a\.debt\?\.blocked/);
+  assert.match(auto, /rpc\('reenroll_finish'/);
+  assert.match(auto, /if \(e\.handled\) throw e; return false;/);          // falha comum: a pessoa conclui na Revisão
+});
+
+test('a conclusão automática roda ao confirmar o Pix, ao abrir a etapa já paga e ao voltar ao formulário', () => {
+  assert.match(fnBody('refreshPay'), /await autoFinish\(athlete\(\)\)/);
+  assert.match(fnBody('bindPagamento'), /autoFinish\(a\)\.then/);
+  const enter = fnBody('enter');
+  assert.match(enter, /for \(const x of ST\.data\.athletes\) await autoFinish\(x\)/);
+  assert.match(enter, /if \(e\.handled\) return;/);                       // sessão expirada não desenha o início por cima
+  assert.ok(enter.indexOf('debt?.blocked') < enter.indexOf('autoFinish'), 'débito de 2026 continua bloqueando antes');
+});
+
+test('identificação: CPF fora do cadastro aponta para o WhatsApp, e a lista pede o CPF do responsável', () => {
+  assert.match(js, /Se o CPF não for encontrado, tente pelo WhatsApp\./);
+  assert.match(fnBody('submitIdent'), /\/\^Não encontramos\/\.test/);
+  assert.match(js, /<b>CPF do\(a\) responsável<\/b>, se o\(a\) atleta for menor de idade/);
+});
+
+test('textos sem "a administração confere": a confirmação é automática', () => {
+  assert.doesNotMatch(js, /A administração confere/);
+  assert.doesNotMatch(js, /conferidas pela administração/);
+  assert.match(js, /<b>Confirmação automática\.<\/b>/);
+});
+
+test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
+  assert.doesNotMatch(js, /rematricula\.css\?v=3/);
+  assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
+  assert.ok(html.includes('js/rematricula.js?v=24'));
+});
+
+test('quadro de débitos: dezembro só é "mês atual" durante dezembro de 2026', () => {
+  assert.match(js, /const decNow = \(\) => \{ const d = new Date\(\); return d\.getFullYear\(\) === 2026 && d\.getMonth\(\) === 11; \}/);
+  assert.doesNotMatch(fnBody('debtGrid'), /aria-label="Dezembro: mês atual, fora desta cobrança"/);
+});
