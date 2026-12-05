@@ -140,12 +140,22 @@ begin
        and replace(replace((regexp_match(l, 'R\$\s*([\d.]+,\d{2})'))[1], '.', ''), ',', '')::int = o.fee_cents limit 1;
     v_label := coalesce(v_keep, format('%sx por semana - R$ %s - sem taxa de matrícula', o.days, v_price));
     v_new := v_new || v_label;
-    -- Atletas da equipe no plano dessa frequência com o rótulo antigo passam ao novo (o valor da mensalidade recorrente vem desse
-    -- rótulo: billing-asaas → create). Só a mesma equipe e a mesma frequência; outro plano do atleta não é tocado.
+    -- O plano do atleta dá o valor da mensalidade recorrente (billing-asaas → create confere o valor com este rótulo).
+    -- 1) Quem concluiu a rematrícula do ciclo escolheu equipe e frequência (reenrollments.offer_key): vale a escolha,
+    --    mesmo quando ela troca de equipe ou de frequência.
+    update public.v2_athlete_payment_settings s set payment_plan = v_label, updated_at = now()
+      from public.reenrollments r join public.reenroll_offers ro on ro.key = r.offer_key
+     where r.athlete_id = s.athlete_id and r.season = p_season and r.status = 'concluida'
+       and ro.team_id = p_team and ro.season = p_season and split_part(ro.freq, 'x', 1)::int = o.days
+       and s.payment_plan is distinct from v_label;
+    get diagnostics v_n = row_count; v_moved := v_moved + v_n;
+    -- 2) Sem essa escolha: atletas da equipe com plano da mesma frequência passam ao rótulo novo; outro plano não é tocado.
     update public.v2_athlete_payment_settings s set payment_plan = v_label, updated_at = now()
       from public.athletes a
      where a.id = s.athlete_id and a.team_id = p_team and s.payment_plan is distinct from v_label
-       and (regexp_match(s.payment_plan, '^\s*(\d)\s*x\s*por\s*semana', 'i'))[1]::int = o.days;
+       and (regexp_match(s.payment_plan, '^\s*(\d)\s*x\s*por\s*semana', 'i'))[1]::int = o.days
+       and not exists (select 1 from public.reenrollments r where r.athlete_id = s.athlete_id and r.season = p_season
+                          and r.status = 'concluida' and r.offer_key is not null);
     get diagnostics v_n = row_count; v_moved := v_moved + v_n;
   end loop;
   v_new := v_new || array(select l from unnest(v_old) l where (regexp_match(l, '^\s*\d\s*x\s*por\s*semana\s*[-–—]\s*R\$', 'i')) is null and trim(l) <> '');

@@ -23,8 +23,11 @@ test('sincronizar uma equipe: rótulo no formato que todos leem, mantém o que n
   assert.match(f, /and is_active/, 'só opções ativas viram plano');
   assert.match(f, /v_label := coalesce\(v_keep,/, 'mesma frequência e mesmo preço: o rótulo antigo fica');
   assert.match(f, /update public\.v2_athlete_payment_settings s set payment_plan = v_label/);
+  assert.match(f, /from public\.reenrollments r join public\.reenroll_offers ro on ro\.key = r\.offer_key/, 'a escolha da rematrícula (equipe e frequência) manda');
+  assert.match(f, /r\.status = 'concluida'\s+and ro\.team_id = p_team/);
+  assert.match(f, /and not exists \(select 1 from public\.reenrollments r where r\.athlete_id = s\.athlete_id and r\.season = p_season/, 'quem escolheu na rematrícula não volta para a regra da frequência atual');
   assert.match(f, /a\.team_id = p_team/, 'só atletas da própria equipe');
-  assert.match(f, /\[1\]::int = o\.days;/, 'e só da mesma frequência');
+  assert.match(f, /por\\s\*semana', 'i'\)\)\[1\]::int = o\.days\s+and not exists/, 'e só da mesma frequência');
   assert.match(f, /is null and trim\(l\) <> ''/, 'rótulo fora do formato é preservado');
   assert.match(f, /return 0; end if;/, 'equipe sem oferta no ciclo não é alterada');
   assert.match(sql, /revoke all on function private\.billing_enroll_season\(\), private\.billing_sync_team_plans\(uuid, int\) from public, anon, authenticated/);
