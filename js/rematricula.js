@@ -154,16 +154,6 @@ function renderIdent(message = '', push = true) {
   $('#app').innerHTML = `<section class="screen">
     <h1>Vamos renovar a matrícula?</h1>
     <div class="alert-slot" id="formAlert">${message ? `<div class="alert" role="alert">${icon('alert')}<div>${esc(message)}</div></div>` : ''}</div>
-    <div class="card">
-      <h3>Tenha em mãos</h3>
-      <ul class="checklist">
-        <li>${icon('pin')}<span><b>Endereço com CEP</b>: ele precisa ser preenchido de novo</span></li>
-        <li>${icon('heart')}<span><b>Informações de saúde</b>: a anamnese é respondida a cada ano</span></li>
-        <li>${icon('users')}<span><b>CPF do(a) responsável</b>, se o(a) atleta for menor de idade: é obrigatório</span></li>
-        <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula: o código é gerado na hora e o pagamento é confirmado automaticamente</span></li>
-        <li>${icon('alert')}<span><b>Sem pendências de 2026</b>: a rematrícula só é confirmada para quem não tem débito em aberto</span></li>
-      </ul>
-    </div>
     <form class="card" id="identForm" novalidate>
       <div class="card-head"><div><h2>Identificação</h2><p>Se o(a) atleta for menor de idade, use os dados do(a) responsável.</p></div></div>
       <div class="fld" data-f="ident">
@@ -180,6 +170,17 @@ function renderIdent(message = '', push = true) {
       <button type="submit" class="sr" tabindex="-1">Continuar</button>
     </form>
     <p class="lock-note">${icon('lock')} Conexão protegida. Usamos esses dados só para confirmar sua identidade.</p>
+    <!-- Depois do formulário: no celular, os campos aparecem sem precisar rolar a tela -->
+    <div class="card">
+      <h3>Para a rematrícula, tenha em mãos</h3>
+      <ul class="checklist">
+        <li>${icon('pin')}<span><b>Endereço com CEP</b>: ele precisa ser preenchido de novo</span></li>
+        <li>${icon('heart')}<span><b>Informações de saúde</b>: a anamnese é respondida a cada ano</span></li>
+        <li>${icon('users')}<span><b>CPF do(a) responsável</b>, se o(a) atleta for menor de idade: é obrigatório</span></li>
+        <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula: o código é gerado na hora e o pagamento é confirmado automaticamente</span></li>
+        <li>${icon('alert')}<span><b>Sem pendências de 2026</b>: a rematrícula só é confirmada para quem não tem débito em aberto</span></li>
+      </ul>
+    </div>
     <p class="foot">Dúvidas? Fale com a secretaria pelo <a href="https://wa.me/554199147597" target="_blank" rel="noopener">WhatsApp oficial da Apollo</a>.<br><a href="contrato-2027.html" target="_blank" rel="noopener">Contrato 2027</a> · <a href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta 2027</a></p>
   </section>`;
   setScreen('ident', { exit: false, push, actions: `<button class="btn primary block" type="button" id="identGo">Continuar ${icon('arrow')}</button>` });
@@ -456,6 +457,10 @@ function bindNames() {
     const t = titleName(el.value); if (t !== el.value) { el.value = t; el.dispatchEvent(new Event('input', { bubbles: true })); }
   }));
 }
+// CPF e telefone do cadastro aparecem já formatados (o banco grava formatado de qualquer jeito)
+const showFmt = (kind, v) => kind === 'cpf' && digits(v).length === 11 ? fmtCpf(v) : kind === 'phone' && phoneNorm(v) ? fmtPhone(phoneNorm(v)) : v;
+// "Confirmar todos os dados": marca de uma vez os campos do bloco que não foram alterados
+const okAllBtn = fields => fields.filter(f => f.v).length > 1 ? `<button class="btn block ok-all" type="button" data-okall>${icon('check')} Confirmar todos os dados</button>` : '';
 function fieldHtml(f, dr) {
   if (f.kind === 'select') {
     const val = dr?.[f.k] || '';
@@ -463,13 +468,14 @@ function fieldHtml(f, dr) {
       <select class="in" id="f_${f.k}" name="${f.k}"><option value="">Escolha</option>${f.opts.map(o => `<option ${o.toLowerCase() === String(val).toLowerCase() ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <span class="err">Escolha uma opção.</span></div>`;
   }
-  const val = dr && dr[f.k] !== undefined ? dr[f.k] : f.v || '';
+  const orig = showFmt(f.kind, f.v || '');
+  const val = dr && dr[f.k] !== undefined ? showFmt(f.kind, dr[f.k]) : orig;
   const attrs = `id="f_${f.k}" name="${f.k}" ${f.im ? `inputmode="${f.im}"` : ''} ${f.ac ? `autocomplete="${f.ac}"` : 'autocomplete="off"'} ${f.mask ? `data-mask="${f.mask}"` : ''} ${f.ph ? `placeholder="${f.ph}"` : ''} type="${f.type || 'text'}"`;
   const req = f.req ? '' : ' <span class="opt">(opcional)</span>';
   if (f.v) {
     const changed = !same(f.kind, val, f.v);
     const ok = !changed && dr && (dr.__ok || []).includes(f.k);
-    return `<div class="pf ${changed ? 'is-changed' : ok ? 'is-ok' : ''}" data-f="${f.k}" data-orig="${esc(f.v)}" data-kind="${f.kind || 'text'}">
+    return `<div class="pf ${changed ? 'is-changed' : ok ? 'is-ok' : ''}" data-f="${f.k}" data-orig="${esc(orig)}" data-kind="${f.kind || 'text'}">
       <label class="lbl" for="f_${f.k}">${esc(f.label)}${req}</label>
       <input class="in" ${attrs} value="${esc(val)}">
       ${f.hint ? `<span class="hint small muted">${esc(f.hint)}</span>` : ''}
@@ -493,11 +499,16 @@ function stepCadastro(a) {
   const dr = draft('cadastro') || (sv ? { ...sv, birth_date: isoToBr(sv.birth_date), __ok: reen(a).confirmed || [] } : null);
   const oldEm = a.data.emergency_contact && !sv ? `<p class="small muted" style="margin:-4px 0 12px">No cadastro anterior: <b>${esc(a.data.emergency_contact)}</b></p>` : '';
   return `<p class="lead">Confira cada dado. Se estiver certo, marque <b>Está correto</b>. Se algo mudou, é só corrigir no próprio campo.</p>
-    <div class="card"><div class="card-head"><div><h2>Atleta</h2></div></div>${atleta.map(f => fieldHtml(f, dr)).join('')}</div>
-    ${resp.length ? `<div class="card"><div class="card-head"><div><h2>Responsável legal</h2><p>Quem responde pelo(a) atleta menor de idade e assina o contrato.</p></div></div>${resp.map(f => fieldHtml(f, dr)).join('')}</div>` : ''}
+    <div class="card"><div class="card-head"><div><h2>Atleta</h2></div></div>${atleta.map(f => fieldHtml(f, dr)).join('')}${okAllBtn(atleta)}</div>
+    ${resp.length ? `<div class="card"><div class="card-head"><div><h2>Responsável legal</h2><p>Quem responde pelo(a) atleta menor de idade e assina o contrato.</p></div></div>${resp.map(f => fieldHtml(f, dr)).join('')}${okAllBtn(resp)}</div>` : ''}
     <div class="card"><div class="card-head"><div><h2>Contato de emergência</h2><p>Quem avisamos se algo acontecer durante o treino${a.minor ? '' : ' (outra pessoa, não você)'}.</p></div></div>${oldEm}${emerg.map(f => fieldHtml(f, dr)).join('')}</div>`;
 }
 function bindCadastro() {
+  // O botão "todos corretos" some quando não há mais nada para confirmar no bloco e volta se um dado for desmarcado
+  const okAllSync = card => {
+    const b = card && $('[data-okall]', card);
+    if (b) b.hidden = !$$('.pf', card).some(pf => !pf.classList.contains('is-changed') && !$('input[name="__ok"]', pf).checked);
+  };
   $$('.pf').forEach(pf => {
     const input = pf.querySelector('.in'), box = pf.querySelector('input[name="__ok"]'), undo = pf.querySelector('[data-undo]');
     const sync = () => {
@@ -506,10 +517,21 @@ function bindCadastro() {
       pf.classList.toggle('is-ok', !changed && box.checked);
       undo.hidden = !changed;
       if (changed) box.checked = false;
+      okAllSync(pf.closest('.card'));
     };
     input.addEventListener('input', sync);
     box.addEventListener('change', sync);
     undo.onclick = () => { input.value = pf.dataset.orig; sync(); input.focus(); };
+  });
+  $$('[data-okall]').forEach(b => {
+    const card = b.closest('.card');
+    b.onclick = () => $$('.pf', card).forEach(pf => {
+      const box = $('input[name="__ok"]', pf);
+      if (pf.classList.contains('is-changed') || box.checked) return;
+      box.checked = true;
+      box.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    okAllSync(card);
   });
   $$('#stepForm .fld .in').forEach(el => el.addEventListener('input', () => el.closest('.fld').classList.remove('has-err')));
   $$('#stepForm select.in').forEach(el => el.addEventListener('change', () => el.closest('.fld').classList.remove('has-err')));
@@ -1154,9 +1176,14 @@ function stepPagamento() {
 function payBoxHtml(p) {
   if (p.state === 'paid' || p.paid) return `<div class="state ok" style="margin-top:12px">${icon('check')}<div><b>Pagamento confirmado!</b><br>Pode continuar.</div></div>`;
   if (p.state === 'pending' && p.pix) {
+    // Quem paga no próprio celular não lê QR Code: o "copia e cola" vem primeiro e o QR fica recolhido.
+    // Na tela larga (computador), o QR aparece aberto para ser lido com o celular.
     const img = p.pix.encodedImage ? `<img alt="QR Code do Pix" src="data:image/png;base64,${esc(p.pix.encodedImage)}" style="width:220px;max-width:70%;display:block;margin:12px auto;background:#fff;padding:8px;border-radius:12px">` : '';
-    return `${img}<div class="pix-row"><span>Pix copia e cola</span><code class="pix-code">${esc(p.pix.payload || '')}</code><button class="btn sm primary" type="button" data-copy="${esc(p.pix.payload || '')}">Copiar código</button></div>
-      <p class="small muted" style="margin:8px 0 0">No app do banco, escolha <b>Pix copia e cola</b> (ou leia o QR Code). Favorecido: <b>Apollo Voleibol</b>. Esta tela confirma sozinha assim que o banco avisar.</p>
+    const qr = !img ? '' : matchMedia('(min-width: 720px)').matches ? img
+      : `<details class="pix-qr"><summary>Vai pagar por outro aparelho? Mostrar QR Code</summary>${img}</details>`;
+    return `<div class="pix-row"><span>Pix copia e cola</span><button class="btn primary block" type="button" data-copy="${esc(p.pix.payload || '')}">Copiar código Pix</button><code class="pix-code">${esc(p.pix.payload || '')}</code></div>
+      <p class="small muted" style="margin:8px 0 0">No app do banco, escolha <b>Pix copia e cola</b> e cole o código. Favorecido: <b>Apollo Voleibol</b>. Esta tela confirma sozinha assim que o banco avisar.</p>
+      ${qr}
       <div class="uploading" style="margin-top:12px"><i></i></div>
       <p style="margin:12px 0 0"><button class="btn block" type="button" id="payCheck">Já paguei: conferir agora</button></p>`;
   }

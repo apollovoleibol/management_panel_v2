@@ -44,7 +44,31 @@ test('textos sem "a administração confere": a confirmação é automática', (
 test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
   assert.doesNotMatch(js, /rematricula\.css\?v=3/);
   assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
-  assert.ok(html.includes('js/rematricula.js?v=24'));
+  assert.ok(html.includes('js/rematricula.js?v=25'));
+});
+
+test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido na tela estreita', () => {
+  const pay = fnBody('payBoxHtml');
+  assert.ok(pay.indexOf('data-copy=') < pay.indexOf('${qr}'), 'copiar antes do QR');
+  assert.match(pay, /matchMedia\('\(min-width: 720px\)'\)\.matches \? img/);
+  assert.match(pay, /<details class="pix-qr"><summary>Vai pagar por outro aparelho\? Mostrar QR Code<\/summary>/);
+  assert.match(html, /rematricula\.css\?v=18/);
+});
+
+test('identificação: o formulário vem antes da lista "Tenha em mãos"', () => {
+  const ident = fnBody('renderIdent');
+  assert.ok(ident.indexOf('id="identForm"') < ident.indexOf('tenha em mãos'));
+});
+
+test('cadastro: "todos corretos" por bloco e CPF/telefone formatados na tela', () => {
+  assert.match(js, /const okAllBtn = fields => fields\.filter\(f => f\.v\)\.length > 1/);
+  assert.match(fnBody('stepCadastro'), /okAllBtn\(atleta\)/);
+  assert.match(fnBody('stepCadastro'), /okAllBtn\(resp\)/);
+  const bind = fnBody('bindCadastro');
+  assert.match(bind, /if \(pf\.classList\.contains\('is-changed'\) \|\| box\.checked\) return;/);   // não confirma campo alterado
+  assert.match(bind, /dispatchEvent\(new Event\('change', \{ bubbles: true \}\)\)/);
+  assert.match(fnBody('fieldHtml'), /data-orig="\$\{esc\(orig\)\}"/);
+  assert.match(js, /kind === 'cpf' && digits\(v\)\.length === 11 \? fmtCpf\(v\)/);
 });
 
 test('quadro de débitos: dezembro só é "mês atual" durante dezembro de 2026', () => {
