@@ -155,7 +155,8 @@ window.PortalUniforms = (() => {
     else if (t.hasAttribute('data-uni-pay')) await act('pay', t.dataset.uniPay, t);
     else if (t.hasAttribute('data-uni-cancel')) await act('cancel', t.dataset.uniCancel, t);
     else {
-      ui().loading(t, true); await load(); dialogEl().close(); portalRender();
+      // Confere no Asaas (a ação pay dá a baixa se já foi pago), mesmo que o aviso do Asaas tenha falhado
+      ui().loading(t, true); if (state.watch) { try { await call({ action: 'pay', orderId: state.watch }); } catch { /* segue com o que o banco tem */ } } await load(); dialogEl().close(); portalRender();
       const o = state.orders.find(x => x.id === state.watch);
       portalToast(o && o.status !== 'pedido' ? 'Pagamento confirmado! Acompanhe o pedido aqui.' : 'Ainda não recebemos a confirmação do Asaas. Se já pagou, aguarde alguns instantes e atualize.');
     }

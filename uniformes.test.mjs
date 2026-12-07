@@ -179,6 +179,7 @@ test('Área do Atleta: cartão Uniformes na aba de pagamentos, com a frase de pe
   assert.ok(ui.includes('Aguarde a abertura das encomendas pela administração para fazer a compra do seu uniforme'));
   assert.match(ui, /rpc\('uniform_portal'\)/);
   assert.match(ui, /functions\.invoke\('uniform-order'/);
+  assert.match(ui, /action: 'pay', orderId: state\.watch/, '"Já paguei" confere no Asaas');
   assert.doesNotMatch(ui, /price_cents\s*:/, 'a tela não manda preço ao servidor');
 });
 test('Huddle: página Uniformes com a permissão de Mensalidades e exportações sem dados pessoais', () => {

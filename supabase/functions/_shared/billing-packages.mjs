@@ -61,6 +61,10 @@ export function eligibility({ subscription, payments, hasPackage, today }) {
   return { ok: true };
 }
 
+// Cobrança avulsa sem competência (uniforme, campeonato, viagem…) não é mensalidade: não conta para atraso, meses pagos
+// nem cobrança em dobro do pacote. Avulsa com competência (mensalidade fora da recorrência) continua contando.
+export const monthlyRow = p => !(p?.kind === 'avulsa' && !p?.reference_month);
+
 // ---- Acesso ao banco e ao Asaas ----------------------------------------------------
 async function audit(admin, env, row) {
   try { await admin.from('billing_audit_log').insert({ env, ...row }).throwOnError(); } catch (e) { console.error('billing-package audit failed', e?.message); }
@@ -68,10 +72,11 @@ async function audit(admin, env, row) {
 async function context(admin, env, athleteId, today) {
   const { data: subs } = await admin.from('billing_subscriptions').select('*').eq('env', env).eq('athlete_id', athleteId).in('status', ['active', 'pending', 'awaiting_choice', 'choosing']).order('created_at', { ascending: false }).throwOnError();
   const subscription = (subs || []).find(s => s.base_cents > 0) || null;
-  const { data: payments } = await admin.from('billing_payments').select('status,due_date,subscription_id').eq('env', env).eq('athlete_id', athleteId).is('package_id', null).throwOnError();
+  const { data: rows } = await admin.from('billing_payments').select('status,due_date,subscription_id,kind,reference_month').eq('env', env).eq('athlete_id', athleteId).is('package_id', null).throwOnError();
+  const payments = (rows || []).filter(monthlyRow);
   const { data: held } = await admin.from('billing_packages').select('id').eq('env', env).eq('athlete_id', athleteId).in('status', ['active', 'exit_requested']).throwOnError();
-  const paidMonths = new Set((payments || []).filter(p => PAID.has(p.status) && p.due_date).map(p => String(p.due_date).slice(0, 7)));
-  return { subscription, payments: payments || [], hasActive: (held || []).length > 0, paidMonths, today };
+  const paidMonths = new Set(payments.filter(p => PAID.has(p.status) && p.due_date).map(p => String(p.due_date).slice(0, 7)));
+  return { subscription, payments, hasActive: (held || []).length > 0, paidMonths, today };
 }
 async function policyOf(admin) {
   const { data } = await admin.from('billing_package_policies').select('version,policy').order('version', { ascending: false }).limit(1).maybeSingle().throwOnError();
@@ -109,8 +114,8 @@ export async function activatePackage({ admin, env, asaas, paymentId }) {
   }
   // Mensalidade avulsa paga dentro do período entre a compra e a confirmação: cobrança em dobro a devolver, registrada para a equipe.
   const covered = coveredMonths(pkg.start_month, pkg.months).map(m => m.slice(0, 7));
-  const { data: monthly } = await admin.from('billing_payments').select('status,due_date,asaas_payment_id').eq('env', env).eq('athlete_id', pkg.athlete_id).is('package_id', null).throwOnError();
-  const doublePaid = (monthly || []).filter(p => PAID.has(p.status) && p.asaas_payment_id !== paymentId && covered.includes(String(p.due_date || '').slice(0, 7)));
+  const { data: monthly } = await admin.from('billing_payments').select('status,due_date,asaas_payment_id,kind,reference_month').eq('env', env).eq('athlete_id', pkg.athlete_id).is('package_id', null).throwOnError();
+  const doublePaid = (monthly || []).filter(monthlyRow).filter(p => PAID.has(p.status) && p.asaas_payment_id !== paymentId && covered.includes(String(p.due_date || '').slice(0, 7)));
   if (doublePaid.length) await audit(admin, env, { action: 'package_blocked', athlete_id: pkg.athlete_id, package_id: pkg.id, detail: { reason: 'month_paid_twice', months: doublePaid.map(p => String(p.due_date).slice(0, 7)) } });
   const replaced = await stopRecurrence(admin, asaas, env, pkg.athlete_id);
   const now = new Date().toISOString();
