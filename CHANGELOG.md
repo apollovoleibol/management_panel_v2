@@ -10,6 +10,14 @@
 - O pagamento é uma cobrança avulsa no Asaas (`uniforme:<pedido>`), com o preço refeito no servidor. O aviso do Asaas marca o pedido como pago sem consultar o Pix Automático.
 - Banco: migração 079 (tabelas com RLS, funções da Área do Atleta e do servidor). Função nova: `uniform-order`.
 
+## Comunicados para a família (07/12/2026)
+
+- **Huddle → Comunicados** (menu Operação): aviso escrito para todos os atletas ativos, um núcleo ou uma equipe, com quantos já leram e a lista de quem ainda não leu.
+  - Administração e coordenação enviam para qualquer público; o técnico só para as próprias equipes e vê a leitura só dos atletas delas. Atendimento e financeiro acompanham.
+  - Depois de enviado o texto não muda; "Tirar do ar" esconde da família e mantém o registro.
+- **Área do Atleta → Início**: comunicados novos aparecem no topo, juntando todos os atletas da conta; abrir marca como lido para a família.
+- Regras no servidor (migração 080), texto simples sempre escapado. Aviso no celular para a família fica para a próxima etapa.
+
 ## Meus dados na Área do Atleta (07/12/2026)
 
 - **Aba "Meus dados"** (antes "Cadastro"): a família atualiza sozinha, com registro de quem mudou, o quê e quando:

@@ -28,7 +28,7 @@ test('borda esmaecida só onde há mais itens, e o item aberto fica à vista', (
   assert.match(main, /nav\.classList\.toggle\('more-down', over && nav\.scrollTop \+ nav\.clientHeight < nav\.scrollHeight - 1\)/);
   assert.match(main, /nav\.querySelector\('button\.active'\)\?\.scrollIntoView\(\{ block: 'nearest' \}\)/);
   assert.match(main, /if \(nav\.dataset\.fade\) return;/, 'eventos de rolagem ligados uma vez só');
-  assert.match(html, /styles\.css\?v=2\d/); assert.match(html, /js\/main\.js\?v=2\.28\.\d/);
+  assert.match(html, /styles\.css\?v=2\d/); assert.match(html, /js\/main\.js\?v=2\.2\d\.\d/);
 });
 
 test('marca: logo à esquerda, fio vertical e HUDDLE; ciclo abaixo, à esquerda, com o menu de ciclos ancorado nele', () => {

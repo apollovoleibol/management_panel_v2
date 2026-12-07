@@ -321,6 +321,8 @@ const PAGES = [
   { id: 'athletes', label: 'Atletas', icon: 'users', group: 'OPERAÇÃO' },
   // Rematrícula: mesma permissão de Atletas (derived), sem coluna própria na matriz de permissões
   { id: 'rematricula', label: 'Rematrículas 2027', icon: 'refresh', group: 'OPERAÇÃO', derived: 'athletes' },
+  // Comunicados (080): vê quem vê Atletas; quem envia é decidido no servidor pelo papel
+  { id: 'comunicados', label: 'Comunicados', icon: 'bell', group: 'OPERAÇÃO', derived: 'athletes' },
   { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'OPERAÇÃO' },
   { id: 'packages', label: 'Planos', icon: 'layers', group: 'OPERAÇÃO' },
   { id: 'feeder', label: 'Chatbot Feeder', icon: 'bot', group: 'OPERAÇÃO' },
