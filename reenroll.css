@@ -30,3 +30,13 @@
 .re-steps li span:nth-child(2){font-weight:600;color:var(--ink)}
 .re-steps li .hint{margin-left:auto}
 @media(max-width:640px){.re-steps{grid-template-columns:1fr}.re-legend{display:none}}
+/* Lembretes por WhatsApp (migração 077) */
+.re-remind{align-items:center}
+.re-remind>span{flex:1;min-width:0}
+.re-remind>svg{color:#1f9d55;width:20px;height:20px;flex-shrink:0}
+.re-remind .btn{flex-shrink:0}
+.re-remind .linkish{border:0;background:none;padding:0;font:inherit;color:var(--info);text-decoration:underline;cursor:pointer}
+.re-rem{display:flex;align-items:center;gap:4px;margin-top:4px;color:var(--muted)}
+.re-rem svg{width:12px;height:12px;color:#1f9d55}
+.person small.re-sibs{display:block;color:var(--info);font-weight:600}
+@media(max-width:640px){.re-remind{flex-wrap:wrap}.re-remind .btn{width:100%}}
