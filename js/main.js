@@ -41,7 +41,7 @@ function render() {
   if (archiveActive()) return archiveRender();
   if (!canView(S.page)) S.page = (PAGES.find(p => canView(p.id)) || PAGES[0]).id;
   renderNav();
-  $('#content').innerHTML = `${S.previewRole ? `<div class="preview-banner">${icon('eye')} Prévia do perfil <b>${esc(S.previewRole)}</b> · somente leitura. Dados e permissões reais continuam vinculados à sua conta.</div>` : ''}${RENDER[S.page]()}<footer class="foot"><span>Apollo · Painel de Gestão v2</span><span>Dados atualizados ao abrir o painel</span></footer>`;
+  $('#content').innerHTML = `${S.previewRole ? `<div class="preview-banner">${icon('eye')} Prévia do perfil <b>${esc(S.previewRole)}</b> · somente leitura. Dados e permissões reais continuam vinculados à sua conta.</div>` : ''}${RENDER[S.page]()}<footer class="foot"><span>Apollo · Huddle</span><span>Dados atualizados ao abrir o painel</span></footer>`;
   if (!canEdit(S.page)) $$('#content [data-edit]').forEach(b => { b.classList.add('locked'); b.setAttribute('aria-disabled', 'true'); b.title = 'Somente visualização para o seu perfil'; });
   guideSync();
 }

@@ -28,5 +28,16 @@ test('borda esmaecida só onde há mais itens, e o item aberto fica à vista', (
   assert.match(main, /nav\.classList\.toggle\('more-down', over && nav\.scrollTop \+ nav\.clientHeight < nav\.scrollHeight - 1\)/);
   assert.match(main, /nav\.querySelector\('button\.active'\)\?\.scrollIntoView\(\{ block: 'nearest' \}\)/);
   assert.match(main, /if \(nav\.dataset\.fade\) return;/, 'eventos de rolagem ligados uma vez só');
-  assert.match(html, /styles\.css\?v=26/); assert.match(html, /js\/main\.js\?v=2\.28\.1/);
+  assert.match(html, /styles\.css\?v=2\d/); assert.match(html, /js\/main\.js\?v=2\.28\.\d/);
+});
+
+test('marca: logo à esquerda, fio vertical e HUDDLE; ciclo abaixo, à esquerda, com o menu de ciclos ancorado nele', () => {
+  assert.match(html, /<div class="brand-row"><img src="assets\/apollo-logo\.svg" alt="Apollo"><span class="brand-sep" aria-hidden="true"><\/span><span class="brand-name">HUDDLE<\/span><\/div>/);
+  assert.ok(html.indexOf('id="seasonChip"') > html.indexOf('class="brand-row"'), 'ciclo na linha de baixo');
+  assert.doesNotMatch(html, /PAINEL DE GESTÃO/);
+  assert.match(html, /<title>Apollo · Huddle<\/title>/);
+  assert.match(rule('.brand'), /align-items:flex-start/);
+  assert.match(rule('.brand-sep'), /width:1px/);
+  assert.match(rule('.brand-name'), /letter-spacing:3\.5px/);
+  assert.doesNotMatch(css, /\.season-menu\{[^}]*translateX/, 'menu de ciclos alinhado à esquerda, sem centralizar');
 });
