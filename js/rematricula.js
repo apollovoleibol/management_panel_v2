@@ -177,7 +177,6 @@ function renderIdent(message = '', push = true) {
         <li>${icon('pin')}<span><b>Endereço com CEP</b>: ele precisa ser preenchido de novo</span></li>
         <li>${icon('heart')}<span><b>Informações de saúde</b>: a anamnese é respondida a cada ano</span></li>
         <li>${icon('users')}<span><b>CPF do(a) responsável</b>, se o(a) atleta for menor de idade: é obrigatório</span></li>
-        <li>${icon('file')}<span><b>Pix de R$ 40,00</b> da taxa de rematrícula: o código é gerado na hora e o pagamento é confirmado automaticamente</span></li>
         <li>${icon('alert')}<span><b>Sem pendências de 2026</b>: a rematrícula só é confirmada para quem não tem débito em aberto</span></li>
       </ul>
     </div>

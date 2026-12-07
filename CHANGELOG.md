@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## Rematrícula 2027: tela inicial sem o item do Pix (07/12/2026)
+
+- A lista "Para a rematrícula, tenha em mãos" não mostra mais o item "Pix de R$ 40,00 da taxa de rematrícula". A etapa de pagamento continua igual. `rematricula.js?v=26`.
+
 ## Rematrícula 2027: ajustes para o celular (05/12/2026)
 
 - **Pix:** o botão "Copiar código Pix" fica no topo da caixa de pagamento, largo. Antes ele ficava escondido atrás da barra fixa de baixo, depois do QR Code. No celular, o QR Code fica recolhido em "Vai pagar por outro aparelho? Mostrar QR Code"; no computador, continua aberto.
