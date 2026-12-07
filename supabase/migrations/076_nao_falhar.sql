@@ -18,6 +18,8 @@ declare r public.reenrollments; a public.athletes; c jsonb; h jsonb; v_missing t
 begin
   r := private.reenroll_row(p_athlete);
   if r.id is null then raise exception 'Rematrícula não encontrada.' using errcode = 'P0001'; end if;
+  -- Família e servidor podem concluir ao mesmo tempo: o segundo espera o primeiro e encontra a rematrícula já concluída
+  select * into r from public.reenrollments where id = r.id for update;
   if r.status = 'concluida' then return jsonb_build_object('ok', true, 'completed_at', r.completed_at); end if;
   if r.status = 'declinada' then raise exception 'Reabra a rematrícula para concluir.' using errcode = 'P0001'; end if;
   v_missing := private.reenroll_missing(r);

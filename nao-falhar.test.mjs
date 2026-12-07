@@ -11,6 +11,8 @@ const asaas = readFileSync('supabase/functions/billing-asaas/index.ts', 'utf8');
 
 test('076: a família e o servidor concluem pelo mesmo corpo, e o aviso do Asaas dá a baixa', () => {
   assert.match(sql, /create or replace function public\.reenroll_finish\(p_token text, p_athlete uuid\)[\s\S]*?perform private\.reenroll_require\(p_token, p_athlete\);\s*return private\.reenroll_finish_core\(p_athlete\);/);
+  // Família e servidor ao mesmo tempo: o segundo espera a trava e encontra a rematrícula concluída
+  assert.match(sql, /select \* into r from public\.reenrollments where id = r\.id for update;\s*if r\.status = 'concluida' then return/);
   assert.match(sql, /create trigger billing_payments_reenroll_fee after insert or update of status, value_cents on public\.billing_payments/);
   // Falha na conclusão não desfaz o pagamento
   assert.match(sql, /exception when others then\s*update public\.reenrollments set autofinish_error/);

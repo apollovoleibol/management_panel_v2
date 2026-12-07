@@ -104,10 +104,14 @@ await q(`update public.billing_payments set status = 'RECEIVED', paid_at_ts = no
 assert.deepEqual(await reen(ADULT), { status: 'concluida', fee_status: 'aprovado', autofinish_error: null }, 'pagou e não voltou: concluída mesmo assim');
 const ficha = (await q(`select address, height from public.athletes where id = $1`, [ADULT]))[0];
 assert.match(ficha.address, /Rua Nova/, 'o endereço da rematrícula foi para a ficha'); assert.equal(ficha.height, '171');
-// Aviso repetido e a tela da família depois: inofensivos
+// Aviso repetido e a tela da família depois: inofensivos, e a foto da ficha anterior não é sobrescrita
+const prevOf = async () => (await q(`select previous_data::text p from public.reenrollments where athlete_id = $1`, [ADULT]))[0].p;
+const prev = await prevOf();
+assert.doesNotMatch(prev, /Rua Nova/, 'previous_data guarda a ficha de antes');
 await q(`update public.billing_payments set status = 'CONFIRMED' where asaas_payment_id = 'pay_1'`);
 assert.equal((await call('reenroll_finish', token, ADULT)).ok, true, 'a família ainda pode tocar em Concluir');
 assert.equal((await call('reenroll_pay_paid', ADULT, 'pay_1', 4000)).finished, true);
+assert.equal(await prevOf(), prev, 'concluir de novo não troca a ficha anterior');
 
 // 3) Pago com etapa faltando: a taxa é baixada, a rematrícula fica aberta e vira exceção (sem desfazer o pagamento)
 const k = await call('reenroll_start', '11144477735', kidBirth);
