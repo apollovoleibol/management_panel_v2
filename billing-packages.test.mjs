@@ -258,3 +258,10 @@ assert.ok(['package_exit_request', 'package_exit_approve'].every(a => s.db.t.bil
   assert.match(text, new RegExp(`devolução de R\\$\\s${(ex.refundCents / 100).toFixed(2).replace('.', ',')}`));
 }
 console.log('Pacotes passed: scale, quote, exit math, eligibility, purchase guards, activation, exit approval and package end.');
+
+// Uniforme (avulsa sem competência) em atraso não bloqueia nem desloca o pacote
+{
+  const s = setup({ payments: [{ status: 'OVERDUE', due_date: '2027-02-01', kind: 'avulsa', reference_month: null }, { status: 'RECEIVED', due_date: '2027-02-02', kind: 'avulsa', reference_month: null }] });
+  const q = await handlePackage(s.ctx({ action: 'quote', athleteId: s.athlete, months: 6, method: 'PIX' }));
+  assert.equal(q.eligible, true); assert.equal(q.quote.startMonth, '2027-02-01');
+}

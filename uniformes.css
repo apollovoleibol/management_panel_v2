@@ -1,0 +1,13 @@
+/* Huddle · Uniformes (js/uniforms-page.js) */
+.uni-period-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.uni-period-head h2{margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.uni-actions{display:flex;gap:8px;flex-wrap:wrap}
+.uni-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px;margin:14px 0 0}
+.uni-facts div{min-width:0}.uni-facts dt{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.uni-facts dd{margin:2px 0 0;font-size:13px;color:var(--ink)}
+.uni-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:var(--line-2);color:var(--muted)}
+.uni-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 20px 12px}
+.uni-teams{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;max-height:260px;overflow:auto}
+.uni-teams legend{font-size:12px;font-weight:700;padding:0 4px}
+.uni-teams .check-row{display:flex;gap:8px;align-items:center;padding:3px 0}
+.chip.on{border-color:var(--brand);color:var(--brand-ink);background:var(--brand-soft)}

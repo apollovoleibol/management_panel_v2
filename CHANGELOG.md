@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## Pedido de uniformes (07/12/2026)
+
+- **Huddle → Uniformes** (Finanças; mesma permissão de Mensalidades, o técnico não vê):
+  - período de encomenda com peças (treino ou jogo, foto, tamanhos, preço e tabela de medidas), data de encerramento, equipes que podem comprar, fornecedor, prazo de produção e local de retirada;
+  - pedidos com situação: aguardando pagamento, pago, em produção, pronto para retirada e entregue, com mudança em lote;
+  - exportações para o fornecedor: grade de tamanhos por peça e lista de quem pagou (nome, equipe, peça, tamanho e quantidade, sem documento nem contato).
+- **Área do Atleta → aba de pagamentos**: cartão Uniformes. Fechado, mostra "Aguarde a abertura das encomendas pela administração para fazer a compra do seu uniforme". Aberto, o atleta ou responsável escolhe peça, tamanho e quantidade, vê a tabela de medidas e paga por Pix ou cartão; depois acompanha o pedido.
+- O pagamento é uma cobrança avulsa no Asaas (`uniforme:<pedido>`), com o preço refeito no servidor. O aviso do Asaas marca o pedido como pago sem consultar o Pix Automático.
+- Banco: migração 079 (tabelas com RLS, funções da Área do Atleta e do servidor). Função nova: `uniform-order`.
+
 ## Comunicados para a família (07/12/2026)
 
 - **Huddle → Comunicados** (menu Operação): aviso escrito para todos os atletas ativos, um núcleo ou uma equipe, com quantos já leram e a lista de quem ainda não leu.

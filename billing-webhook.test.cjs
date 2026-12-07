@@ -13,7 +13,9 @@ const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/funct
 
 function harness(failures = [], paymentExtra = {}) {
   const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], packagePayments:new Set(), policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
-  const admin = { from(table) {
+  state.rpcs = []; state.uniformOrders = new Map();
+  const admin = { rpc(name, args) { state.rpcs.push([name, args]); return { throwOnError: () => Promise.resolve({ data: 'paid', error: null }) }; },
+  from(table) {
     const query = { op: 'select', value: null, filters: {}, throwing: false,
       select() { return this; }, eq(k, v) { this.filters[k] = v; return this; },
       insert(v) { this.op = 'insert'; this.value = v; return this; },
@@ -61,6 +63,7 @@ function harness(failures = [], paymentExtra = {}) {
             if(this.op==='select')data=this.singleResult?rows[0]||null:rows;
             if(this.op==='update'){rows.forEach(row=>Object.assign(row,this.value));data=this.singleResult?rows[0]||null:rows;}
           }
+          if (table === 'uniform_orders') data = state.uniformOrders.get(this.filters.id) || null;
           if (table === 'billing_packages') data = state.packagePayments.has(this.filters.asaas_payment_id) ? { id: 'pkg' } : null;
           if (table === 'billing_policy_versions') data =state.policyVersions.filter(row => !this.upperBound || Date.parse(row[this.upperBound[0]]) <= Date.parse(this.upperBound[1])).sort((a, b) => b.version - a.version)[0] || null;
           if (table === 'billing_subscriptions') {
@@ -398,4 +401,20 @@ test('invoice notices do not trigger a payment lookup', async () => {
   const reply = await h.send('test-secret', invoiceEvent());
   assert.equal(reply.status, 200);
   assert.equal(h.state.lookups.filter(url => url.includes('/payments/')).length, 0);
+});
+test('a uniform order Pix (uniforme:<pedido>) never queries the Pix Automático API, is an avulsa linked to the athlete and marks the order paid',async()=>{
+ const order='ffffffff-0000-4000-8000-000000000001';
+ const h=harness([],{pixTransaction:'tx-uniform',billingType:'PIX',externalReference:`uniforme:${order}`});
+ h.state.uniformOrders.set(order,{athlete_id:'athlete_uniform'});
+ h.state.pixAuthorizations.set('auth_any',{id:'auth_any',env:'sandbox'});      // mesmo com Pix Automático no ambiente, não consulta
+ const reply=await h.send();assert.equal(reply.status,200,h.state.events.get('evt-test')?.error);
+ assert.ok(!h.state.lookups.some(url=>url.includes('/pix/')),'uniform payments must not hit the Pix Automático API (403 in production)');
+ const p=h.state.payments.get('pay-test');assert.equal(p.kind,'avulsa');assert.equal(p.athlete_id,'athlete_uniform');
+ assert.deepEqual(JSON.parse(JSON.stringify(h.state.rpcs)),[['uniform_order_sync',{p_payment:'pay-test',p_status:'RECEIVED',p_value_cents:10590}]]); // objetos do vm: compara por JSON
+ const deleted=harness([],{externalReference:`uniforme:${order}`,status:'DELETED'});deleted.state.uniformOrders.set(order,{athlete_id:'athlete_uniform'});
+ await deleted.send('test-secret',{id:'evt-del',event:'PAYMENT_DELETED',payment:{id:'pay-del',value:105.9,status:'DELETED',externalReference:`uniforme:${order}`}});
+ assert.equal(deleted.state.rpcs[0][1].p_status,'DELETED');
+ const pending=harness([],{externalReference:`uniforme:${order}`,status:'PENDING'});
+ await pending.send('test-secret',{id:'evt-new',event:'PAYMENT_CREATED',payment:{id:'pay-new',value:105.9,status:'PENDING',externalReference:`uniforme:${order}`}});
+ assert.deepEqual(pending.state.rpcs,[],'pending does nothing');
 });

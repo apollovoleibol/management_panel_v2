@@ -5,6 +5,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const DEBT = new RegExp(`^reenroll-debt:(${UUID})$`, 'i');
 const REENROLL = new RegExp(`^reenroll:(${UUID})$`, 'i');
 const JANUARY = new RegExp(`^jan:(${UUID})$`, 'i');
+const UNIFORM = new RegExp(`^uniforme:(${UUID})$`, 'i');
 
 export function paymentKind({ externalReference, subscription = null, ownPackage = null, ownEnrollment = null } = {}) {
   const ref = String(externalReference || '');
@@ -14,6 +15,7 @@ export function paymentKind({ externalReference, subscription = null, ownPackage
   if (REENROLL.test(ref)) return 'rematricula';
   if (JANUARY.test(ref)) return 'mensalidade'; // janeiro gerado pela rematrícula (plano − taxa), fora da assinatura do Asaas
   if (/^avulsa:/.test(ref)) return 'avulsa';
+  if (UNIFORM.test(ref)) return 'avulsa'; // pedido de uniforme pela Área do Atleta (migração 079): cobrança avulsa
   if (subscription) return 'mensalidade';
   return null; // desconhecida: não grava tipo (não sobrescreve o que já houver)
 }
@@ -30,3 +32,5 @@ export function eventInstant(dateCreated, fallback) {
 export const debtAthlete = ref => DEBT.exec(String(ref || ''))?.[1] || null;
 export const reenrollmentId = ref => REENROLL.exec(String(ref || ''))?.[1] || null;
 export const januaryReenrollmentId = ref => JANUARY.exec(String(ref || ''))?.[1] || null;
+// Pedido de uniforme ("uniforme:<pedido>", função uniform-order)
+export const uniformOrderId = ref => UNIFORM.exec(String(ref || ''))?.[1] || null;

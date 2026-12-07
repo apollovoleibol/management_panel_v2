@@ -1,0 +1,36 @@
+/* Uniformes na Área do atleta (js/portal-uniforms.js). Usa os cartões e diálogos de portal-billing.css. */
+.uni-card .pk-glyph{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.uni-card.is-off .pk-icon{color:var(--ink-2);background:var(--line-2)}
+.uni-body{flex:1;min-width:0}
+.uni-closed{margin:4px 0 0;color:var(--ink-2);font-size:13.5px}
+.uni-open p{margin:4px 0 10px}
+.uni-order{border-top:1px solid var(--line-2);margin-top:12px;padding-top:12px}
+.uni-order-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0 0 4px!important;font-weight:600;color:var(--ink)!important}
+.uni-lines{margin:0 0 8px!important;font-size:13px}
+.uni-chip{flex:none;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;color:var(--warn);background:var(--warn-soft)}
+.uni-chip.is-pago,.uni-chip.is-em_producao{color:var(--info);background:var(--info-soft)}
+.uni-chip.is-pronto,.uni-chip.is-entregue{color:var(--ok);background:var(--ok-soft)}
+.uni-steps{list-style:none;display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0}
+.uni-steps li{font-size:11.5px;padding:3px 8px;border-radius:999px;color:var(--ink-2);background:var(--line-2)}
+.uni-steps li.done{color:var(--ok);background:var(--ok-soft)}
+.uni-steps li.now{color:#fff;background:var(--brand);font-weight:700}
+.uni-note{margin:8px 0 0!important;font-size:13px}
+.uni-dialog .uni-items{display:grid;gap:10px;margin-bottom:12px}
+.uni-item{display:flex;gap:12px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface)}
+.uni-item img,.uni-ph{flex:none;width:96px;height:96px;border-radius:10px;object-fit:cover;background:var(--line-2)}
+.uni-ph{display:grid;place-items:center;color:var(--ink-2)}
+.uni-ph .pk-glyph{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.4}
+.uni-item-main{flex:1;min-width:0}
+.uni-item-top{display:flex;gap:8px;align-items:center;margin:0}
+.uni-tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:var(--brand-ink);background:var(--brand-soft)}
+.uni-price{margin:2px 0;font-weight:700;color:var(--ink)}
+.uni-desc{margin:2px 0;font-size:13px;color:var(--ink-2)}
+.uni-chart{margin:6px 0;font-size:13px}
+.uni-chart summary{cursor:pointer;color:var(--brand-ink);font-weight:600}
+.uni-chart-wrap{overflow-x:auto;margin-top:6px}
+.uni-chart table{border-collapse:collapse;font-size:12.5px}
+.uni-chart th,.uni-chart td{border:1px solid var(--line);padding:4px 8px;text-align:center}
+.uni-pick{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.uni-pick label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2)}
+.uni-pick .input{width:110px}
+@media (max-width:420px){.uni-item{flex-direction:column}.uni-item img{width:100%;height:180px}.uni-ph{width:56px;height:56px}}

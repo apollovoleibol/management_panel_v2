@@ -327,6 +327,8 @@ const PAGES = [
   { id: 'packages', label: 'Planos', icon: 'layers', group: 'OPERAÇÃO' },
   { id: 'feeder', label: 'Chatbot Feeder', icon: 'bot', group: 'OPERAÇÃO' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
+  // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
+  { id: 'uniformes', label: 'Uniformes', icon: 'layers', group: 'FINANÇAS', derived: 'billing' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },
   { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'marketing', label: 'Planejamento', icon: 'target', group: 'MARKETING' },
