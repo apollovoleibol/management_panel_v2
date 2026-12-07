@@ -55,7 +55,7 @@ function ovHealthDialog(key = '') {
   const when = iso => iso ? esc(new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : '—';
   const exc = healthExceptions(h).filter(e => !key || e.key === key);
   const list = e => `<section class="mt"><h3>${esc(e.title)} <span class="muted">(${e.count})</span></h3><p class="muted small">${esc(e.hint)} · ${esc(e.owner)}</p>
-    <ul class="health-list">${(e.items || []).map(i => `<li><b>${esc(i.name === 'payer_changed' ? 'Pagador trocado' : i.name || '')}</b>${i.detail ? ` · ${esc(i.detail)}` : ''}${i.since ? ` <span class="muted small">· ${when(i.since)}</span>` : ''}
+    <ul class="health-list">${(e.items || []).map(i => `<li><b>${esc({ payer_changed: 'Pagador trocado', customer_sync_failed: 'Cadastro do pagador não atualizou no Asaas' }[i.name] || i.name || '')}</b>${i.detail ? ` · ${esc(i.detail)}` : ''}${i.since ? ` <span class="muted small">· ${when(i.since)}</span>` : ''}
       ${e.key === 'ops_events' && i.id ? ` <button class="btn sm ghost" data-act="ops-resolve" data-id="${esc(String(i.id))}">Resolvido</button>` : ''}</li>`).join('')}</ul>
     ${e.count > (e.items || []).length ? `<p class="muted small">Mostrando ${(e.items || []).length} de ${e.count}.</p>` : ''}</section>`;
   const sys = key ? '' : `<section><h3>Processos automáticos</h3><ul class="health-list">${(h.cron || []).map(c => `<li><b>${esc(c.name)}</b> · ${c.last_status === 'failed' ? '<span class="tag st-bad nodot">falhou</span>' : c.last_status ? 'ok' : 'sem execução'} · última ${healthAgo(c.last_start)}${c.failures_24h ? ` · ${c.failures_24h} falha(s) em 24 h` : ''}</li>`).join('') || '<li class="muted">Nenhum processo agendado.</li>'}</ul>

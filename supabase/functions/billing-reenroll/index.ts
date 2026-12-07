@@ -28,7 +28,14 @@ function customerStore(admin: any) {
       return data || [];
     },
     async done(id: string) { await admin.from('billing_customers').update({ sync_pending: false, sync_error: null, synced_at: new Date().toISOString() }).eq('id', id).throwOnError(); },
-    async failed(id: string, error: string) { await admin.from('billing_customers').update({ sync_error: error, synced_at: new Date().toISOString() }).eq('id', id).throwOnError(); }
+    async failed(id: string, error: string) {
+      const { data: before } = await admin.from('billing_customers').select('name,sync_error').eq('id', id).maybeSingle().throwOnError();
+      await admin.from('billing_customers').update({ sync_error: error, synced_at: new Date().toISOString() }).eq('id', id).throwOnError();
+      // Primeira falha vira alerta em Saúde do sistema (e push da administração); as tentativas seguintes não repetem
+      if (before && before.sync_error == null) {
+        await admin.from('ops_events').insert({ kind: 'customer_sync_failed', ref: before.name || id, detail: String(error).slice(0, 300) }).then(() => null, () => null);
+      }
+    }
   };
 }
 

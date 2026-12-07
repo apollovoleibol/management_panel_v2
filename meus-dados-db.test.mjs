@@ -148,6 +148,17 @@ assert.equal(a.full_name, 'Lucas Lima Souza'); assert.equal(a.parent_name, 'Rosa
 assert.equal((await q(`select count(*)::int n from public.ops_events where kind = 'payer_changed'`))[0].n, 1);
 await fails(q(`select public.profile_change_review($1, true)`, [req.id]), /já foi tratado/);
 
+// Pedido antigo: a rematrícula gravou depois do pedido; aprovar desfaria a mudança mais nova
+await as(MAE);
+await save(KID, 'identificacao', { parent_name: 'Rosa Martins Lima' });
+await q(`update public.athletes set parent_name = 'Rosa Maria Martins' where id = $1`, [KID]);
+await as(ATEND);
+const old = (await q(`select public.profile_changes_panel() r`))[0].r.pending[0];
+assert.equal(old.stale, 'nome do(a) responsável'); assert.equal(old.current.parent_name, 'Rosa Maria Martins', '"Hoje" mostra o cadastro de agora');
+await fails(q(`select public.profile_change_review($1, true)`, [old.id]), /mudou desde o pedido \(nome do\(a\) responsável\)/);
+assert.equal((await kid()).parent_name, 'Rosa Maria Martins', 'nada sobrescrito');
+await q(`update public.v2_profile_changes set status = 'cancelado' where id = $1`, [old.id]);
+
 // Recusa com motivo: a família vê o motivo
 await as(MAE);
 await save(KID, 'identificacao', { birth_date: '2006-01-01' });

@@ -334,6 +334,23 @@ begin
   return jsonb_build_object('ok', true, 'changed', (select count(*) from jsonb_object_keys(v_changes))) || v_after;
 end $$;
 
+-- Pedido antigo: o cadastro mudou depois do pedido (ex.: a rematrícula gravou dados novos)?
+-- Devolve o nome do primeiro campo que não bate mais com o "de" do pedido, ou null.
+create or replace function private.profile_stale(p_changes jsonb, a public.athletes) returns text
+language sql immutable set search_path = '' as $$
+  select case x.key when 'full_name' then 'nome do(a) atleta' when 'birth_date' then 'data de nascimento' when 'cpf' then 'CPF do(a) atleta'
+           when 'parent_name' then 'nome do(a) responsável' when 'parent_cpf' then 'CPF do(a) responsável' else x.key end
+  from jsonb_each(p_changes) x
+  where case x.key
+    when 'full_name' then lower(btrim(coalesce(x.value ->> 'de', ''))) <> lower(btrim(coalesce(a.full_name, '')))
+    when 'parent_name' then lower(btrim(coalesce(x.value ->> 'de', ''))) <> lower(btrim(coalesce(a.parent_name, '')))
+    when 'cpf' then private.reenroll_digits(x.value ->> 'de') <> private.reenroll_digits(a.cpf)
+    when 'parent_cpf' then private.reenroll_digits(x.value ->> 'de') <> private.reenroll_digits(a.parent_cpf)
+    when 'birth_date' then (x.value ->> 'de')::date is distinct from a.birth_date
+    else false end
+  order by x.key limit 1
+$$;
+
 -- ─── Huddle: pedidos para aprovar e mudanças recentes ───
 create or replace function public.profile_changes_panel() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -342,6 +359,9 @@ begin
   return jsonb_build_object(
     'pending', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'athlete_id', a.id, 'name', a.full_name, 'team', t.name,
         'changes', c.changes, 'by', c.requested_name, 'at', c.created_at,
+        -- "Hoje" é o cadastro de agora, não o do momento do pedido; stale = campo que mudou desde então
+        'current', (select jsonb_object_agg(x.key, to_jsonb(a) -> x.key) from jsonb_object_keys(c.changes) as x(key)),
+        'stale', private.profile_stale(c.changes, a),
         -- Data nova que muda a maioridade: o acesso de quem pediu pode mudar (responsável ↔ próprio atleta)
         'flips_age', c.changes ? 'birth_date' and private.reenroll_is_minor(a.birth_date) is distinct from private.reenroll_is_minor((c.changes -> 'birth_date' ->> 'para')::date),
         'payer_doc', (c.changes ? 'parent_cpf' and btrim(coalesce(a.parent_name, '')) <> '') or (c.changes ? 'cpf' and btrim(coalesce(a.parent_name, '')) = ''),
@@ -358,7 +378,7 @@ end $$;
 
 create or replace function public.profile_change_review(p_id bigint, p_approve boolean, p_note text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare c public.v2_profile_changes; a public.athletes; v_name text; v_after jsonb := '{}'::jsonb; v_birth date;
+declare c public.v2_profile_changes; a public.athletes; v_name text; v_after jsonb := '{}'::jsonb; v_birth date; v_stale text;
 begin
   if not private.profile_staff() then raise exception 'Somente administração, coordenação e atendimento aprovam dados.' using errcode = '42501'; end if;
   select * into c from public.v2_profile_changes where id = p_id for update;
@@ -375,6 +395,11 @@ begin
     raise exception 'A rematrícula 2027 deste atleta está em andamento: ela gravaria por cima. Aprove depois que ela for concluída.' using errcode = 'P0001';
   end if;
   select * into a from public.athletes where id = c.athlete_id for update;
+  -- Pedido feito sobre dados que já mudaram (ex.: a rematrícula gravou depois): aprovar desfaria a mudança mais nova
+  v_stale := private.profile_stale(c.changes, a);
+  if v_stale is not null then
+    raise exception 'O cadastro mudou desde o pedido (%): recuse e peça para a família enviar de novo.', v_stale using errcode = 'P0001', hint = 'stale';
+  end if;
   -- Revalida contra o cadastro de agora: menor com responsável, CPFs válidos e diferentes
   v_birth := coalesce((c.changes -> 'birth_date' ->> 'para')::date, a.birth_date);
   if private.reenroll_is_minor(v_birth) and (btrim(coalesce(c.changes -> 'parent_name' ->> 'para', a.parent_name, '')) = ''
@@ -396,7 +421,8 @@ end $$;
 
 -- ─── Permissões ───
 revoke all on function private.profile_staff(), private.profile_busy(uuid), private.profile_payer(public.athletes), private.profile_payer_sync(jsonb),
-  private.profile_after(public.athletes, uuid), private.profile_mask_cpf(text), private.profile_requester(), private.profile_health_at(uuid)
+  private.profile_after(public.athletes, uuid), private.profile_mask_cpf(text), private.profile_requester(), private.profile_health_at(uuid),
+  private.profile_stale(jsonb, public.athletes)
   from public, anon, authenticated;
 revoke all on function public.my_profile(uuid), public.my_profile_save(uuid, text, jsonb), public.profile_changes_panel(),
   public.profile_change_review(bigint, boolean, text) from public, anon;

@@ -36,6 +36,7 @@ function profileReviewTasks() {
 
 function prWarnings(c) {
   const out = [];
+  if (c.changes?.parent_name || c.changes?.parent_cpf) out.push('O acesso à Área do Atleta não muda sozinho: quem já tinha acesso continua com ele, e o(a) novo(a) responsável precisa ser convidado(a).');
   if (c.flips_age) out.push('A data nova muda a maioridade: o acesso à Área do Atleta passa do responsável para o próprio atleta (ou o contrário). Confira o vínculo da conta depois de aprovar.');
   if (c.payer_doc && c.open_subscription) out.push('Troca o CPF de quem paga e há mensalidade ativa: depois de aprovar, troque o pagador em Mensalidades (fica registrado em Falhas do servidor).');
   else if (c.payer_doc) out.push('Troca o CPF de quem paga: as próximas cobranças saem no CPF novo.');
@@ -46,10 +47,10 @@ function prDialog() {
   if (!d || d.error) { toast(d?.error ? `Não foi possível consultar: ${d.error}` : 'Carregando…', !!d?.error); return; }
   const pend = d.pending || [], recent = (d.recent || []).filter(r => r.status !== 'pendente').slice(0, 15);
   const card = c => `<section class="pr-card"><div class="pr-top"><div><b>${esc(displayName(c.name))}</b><small class="muted">${esc(c.team || '')} · pedido por ${esc(c.by || 'família')} em ${esc(new Date(c.at).toLocaleDateString('pt-BR'))}</small></div></div>
-    <table class="pr-table"><thead><tr><th>Campo</th><th>Hoje</th><th>Pedido</th></tr></thead><tbody>${Object.entries(c.changes || {}).map(([k, v]) => `<tr><td>${esc(prLabel(k))}</td><td>${esc(prVal(k, v.de))}</td><td><b>${esc(prVal(k, v.para))}</b></td></tr>`).join('')}</tbody></table>
-    ${prWarnings(c).map(w => `<div class="banner warn">${esc(w)}</div>`).join('')}
+    <table class="pr-table"><thead><tr><th>Campo</th><th>Hoje</th><th>Pedido</th></tr></thead><tbody>${Object.entries(c.changes || {}).map(([k, v]) => `<tr><td>${esc(prLabel(k))}</td><td>${esc(prVal(k, c.current && k in c.current ? c.current[k] : v.de))}</td><td><b>${esc(prVal(k, v.para))}</b></td></tr>`).join('')}</tbody></table>
+    ${c.stale ? `<div class="banner bad">O cadastro mudou desde o pedido (${esc(c.stale)}), provavelmente pela rematrícula. Recuse e peça para a família enviar de novo.</div>` : prWarnings(c).map(w => `<div class="banner warn">${esc(w)}</div>`).join('')}
     <div class="field"><label for="prNote${c.id}">Resposta para a família (obrigatória para recusar)</label><textarea class="input" id="prNote${c.id}" rows="2" maxlength="300" placeholder="Ex.: envie a certidão de nascimento pelo WhatsApp da secretaria"></textarea></div>
-    <div class="pr-actions"><button class="btn" data-act="pr-reject" data-id="${c.id}">Recusar</button><button class="btn primary" data-act="pr-approve" data-id="${c.id}">Aprovar e atualizar o cadastro</button></div></section>`;
+    <div class="pr-actions"><button class="btn" data-act="pr-reject" data-id="${c.id}">Recusar</button>${c.stale ? '' : `<button class="btn primary" data-act="pr-approve" data-id="${c.id}">Aprovar e atualizar o cadastro</button>`}</div></section>`;
   const body = `${pend.length ? pend.map(card).join('') : '<p class="muted">Nenhuma correção aguardando.</p>'}
     ${recent.length ? `<h3 class="mt">Últimos 30 dias</h3><ul class="health-list">${recent.map(r => `<li><b>${esc(displayName(r.name))}</b> · ${esc(PR_SECTIONS[r.section] || r.section)}${r.status === 'aplicado' ? ' atualizado pela família' : r.status === 'aprovado' ? ' aprovado' : ' recusado'}
       <span class="muted small">· ${esc([...new Set((r.fields || []).map(prLabel))].join(', '))} · ${esc(r.by || '')} · ${esc(new Date(r.at).toLocaleDateString('pt-BR'))}</span></li>`).join('')}</ul>` : ''}`;
