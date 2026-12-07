@@ -27,6 +27,9 @@ create table public.billing_audit_log(id bigserial primary key, env text, actor 
   check (action in ('create','charge','charge_cancel')), athlete_id uuid, value_cents int, detail jsonb, at timestamptz default now());
 `);
 await db.exec(readFileSync('supabase/migrations/079_uniformes.sql', 'utf8'));
+const M082 = readFileSync('supabase/migrations/082_uniformes_previsao_entrega.sql', 'utf8');
+await db.exec(M082);
+await db.exec(M082); // pode rodar de novo
 await db.exec(`grant usage on schema private, auth to authenticated; grant select on public.app_user, public.v2_staff_stub, public.v2_athlete_access to authenticated;`);
 
 const ADMIN = 'bbbbbbbb-0000-4000-8000-000000000001', FIN = 'bbbbbbbb-0000-4000-8000-000000000002', COACH = 'bbbbbbbb-0000-4000-8000-000000000003';
@@ -50,8 +53,9 @@ const plus = (n) => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.g
 
 // ─── Administração cadastra o período (rascunho) e as peças ───
 await as(ADMIN);
-const [{ id: P }] = await q(`insert into public.uniform_periods(title, closes_on, team_ids, supplier, production_days, pickup_note)
-  values ('Uniformes 2027', $1, $2, 'Fornecedor X', 30, 'Retirada na secretaria do núcleo') returning id`, [plus(10), `{${T1}}`]);
+const [{ id: P }] = await q(`insert into public.uniform_periods(title, closes_on, team_ids, supplier, delivery_on, pickup_note)
+  values ('Uniformes Apollo | JAN 2027', $1, $2, 'Fornecedor X', $3, 'Retirada na secretaria do núcleo') returning id`, [plus(10), `{${T1}}`, plus(40)]);
+await fails(q(`update public.uniform_periods set delivery_on = $2 where id = $1`, [P, plus(9)]), /delivery_after_close/, 'entrega antes do encerramento é recusada');
 await fails(q(`update public.uniform_periods set status = 'aberto' where id = $1`, [P]), /pelo menos uma peça/, 'não abre sem peça');
 const [{ id: CAM }] = await q(`insert into public.uniform_items(period_id, kind, name, sizes, price_cents, size_chart, position)
   values ($1, 'treino', 'Camiseta de treino', '{PP,P,M,G,GG}', 8900, '{"columns":["Tamanho","Largura (cm)"],"rows":[["P","48"],["M","51"]]}', 1) returning id`, [P]);
@@ -75,7 +79,8 @@ assert.deepEqual(r.periods[0].athlete_ids, [K1], 'Escolinha B fora da lista de e
 assert.deepEqual(r.periods[0].items.map(i => i.name), ['Camiseta de treino', 'Camisa de jogo'], 'peça inativa não aparece');
 assert.equal(r.periods[0].items[0].size_chart.rows[1][0], 'M');
 assert.ok(!('supplier' in r.periods[0]), 'fornecedor não vai para a Área do Atleta');
-assert.equal(r.periods[0].production_days, 30);
+assert.equal(r.periods[0].delivery_on, plus(40), 'previsão de entrega é a data');
+assert.ok(!('production_days' in r.periods[0]), 'dias de produção não vão mais para a Área do Atleta');
 // O responsável não lê as tabelas diretamente nem cria pedido sozinha
 assert.equal((await q('select count(*)::int n from public.uniform_items'))[0].n, 0, 'RLS: responsável não lê peças direto');
 const priv = async (fn, role) => (await q(`select has_function_privilege($1, $2, 'execute') as ok`, [role, fn]))[0].ok;
@@ -116,6 +121,7 @@ r = await portal();
 assert.equal(r.orders.length, 1);
 assert.equal(r.orders[0].status, 'pedido');
 assert.equal(r.orders[0].items.length, 2);
+assert.equal(r.orders[0].delivery_on, plus(40), 'o pedido mostra a previsão de entrega do período');
 await as(OTHER);
 assert.equal((await portal()).orders.length, 0);
 

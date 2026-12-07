@@ -111,7 +111,7 @@ export async function handleUniform(ctx) {
       } catch (e) { console.error('uniform-order payment row failed', e?.message); }
       const pix = method === 'PIX' ? pixOf(await asaas(`/payments/${encodeURIComponent(pay.id)}/pixQrCode`).catch(() => null)) : null;
       await audit(admin, env, { actor: userId, action: 'uniform_order', athlete_id: input.athleteId, value_cents: prep.totalCents, detail: { order: prep.orderId, method } });
-      return { orderId: prep.orderId, totalCents: prep.totalCents, dueDate: prep.dueDate, productionDays: prep.productionDays ?? null, invoiceUrl: pay.invoiceUrl || null, pix, method };
+      return { orderId: prep.orderId, totalCents: prep.totalCents, dueDate: prep.dueDate, invoiceUrl: pay.invoiceUrl || null, pix, method };
     } catch (e) {
       // Cobrança criada mas não ligada ao pedido: remove no Asaas para não ficar uma cobrança solta
       if (created) { try { await asaas(`/payments/${encodeURIComponent(created)}`, 'DELETE'); } catch (x) { console.error('uniform-order orphan payment', created, x?.message); } }

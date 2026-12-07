@@ -221,6 +221,7 @@ test('Huddle: nome do período é automático ("Uniformes Apollo | JAN 2027") e 
   for (const f of ['js/uniforms-page.js', 'js/portal-uniforms.js']) {
     assert.doesNotMatch(read(f), /prazo de produ|produzido/i, f);
     assert.match(read(f), /Previsão de entrega/, f);
+    assert.doesNotMatch(read(f), /production_days/, f + ': previsão é data (delivery_on), não dias');
   }
   const css = read('uniformes.css');
   assert.doesNotMatch(css.match(/\.uni-teams\{[^}]*\}/)[0], /max-height|overflow/, 'lista de equipes sem rolagem própria');

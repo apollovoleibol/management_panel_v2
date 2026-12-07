@@ -12,7 +12,6 @@ window.PortalUniforms = (() => {
   const KIND = { treino: 'Treino', jogo: 'Jogo' };
   const SHIRT = '<svg class="pk-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3Z"/></svg>';
   const photo = path => { if (!path) return ''; try { return financeDbClient().storage.from('uniformes').getPublicUrl(path).data.publicUrl || ''; } catch { return ''; } };
-  const addDays = (iso, n) => { const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
   async function load() {
     if (state.loading) return;
@@ -45,7 +44,7 @@ window.PortalUniforms = (() => {
     const head = periods.length
       ? periods.map(p => {
         const pending = orders.find(o => o.period_id === p.id && o.status === 'pedido');
-        return `<div class="uni-open"><p><b>${esc(p.title)}</b> · encomendas até ${portalDate(p.closes_on)}${p.production_days ? `. Previsão de entrega: cerca de ${p.production_days} dias depois do pagamento` : ''}.</p>
+        return `<div class="uni-open"><p><b>${esc(p.title)}</b> · encomendas até ${portalDate(p.closes_on)}${p.delivery_on ? `. Previsão de entrega: ${portalDate(p.delivery_on)}` : ''}.</p>
           <div class="pb-auto-actions">${pending
             ? `<button class="btn primary" data-uni-pay="${esc(pending.id)}">Pagar pedido pendente</button><button class="btn ghost" data-uni-cancel="${esc(pending.id)}">Cancelar pedido</button>`
             : `<button class="btn primary" data-uni-open="${esc(p.id)}">Fazer pedido</button>`}</div></div>`; }).join('')
@@ -56,7 +55,7 @@ window.PortalUniforms = (() => {
   function orderHtml(o) {
     const idx = STEPS.findIndex(s => s[0] === o.status);
     const lines = (o.items || []).map(l => `${l.quantity}× ${esc(l.name)} (${esc(l.size)})`).join(' · ');
-    const eta = o.paid_at && o.production_days && ['pago', 'em_producao'].includes(o.status) ? `<p class="uni-note">Previsão de entrega: a partir de ${portalDate(addDays(o.paid_at, o.production_days))}.</p>` : '';
+    const eta = o.delivery_on && ['pago', 'em_producao'].includes(o.status) ? `<p class="uni-note">Previsão de entrega: ${portalDate(o.delivery_on)}.</p>` : '';
     const pickup = o.status === 'pronto' && o.pickup_note ? `<p class="uni-note"><b>Retirada:</b> ${esc(o.pickup_note)}</p>` : '';
     return `<div class="uni-order"><p class="uni-order-head"><span>${esc(o.period_title)} · ${portalMoney(o.total_cents)}</span><span class="uni-chip is-${esc(o.status)}">${esc(STEPS[idx]?.[1] || o.status)}</span></p>
       <p class="uni-lines">${lines}</p>
@@ -102,7 +101,7 @@ window.PortalUniforms = (() => {
       <div class="pk-methods" role="radiogroup" aria-label="Forma de pagamento">
         <label class="pk-method"><input type="radio" name="uniMethod" value="PIX" checked><span><strong>Pix</strong><small>Confirmação em instantes</small></span></label>
         <label class="pk-method"><input type="radio" name="uniMethod" value="CREDIT_CARD"><span><strong>Cartão de crédito</strong><small>Na página segura do Asaas</small></span></label></div>
-      <p class="pbd-hint">${period.production_days ? `Previsão de entrega: cerca de ${period.production_days} dias depois do pagamento. ` : ''}${period.pickup_note ? `Retirada: ${esc(period.pickup_note)}.` : 'Retirada no clube; avisamos aqui quando estiver pronto.'}</p>
+      <p class="pbd-hint">${period.delivery_on ? `Previsão de entrega: ${portalDate(period.delivery_on)}. ` : ''}${period.pickup_note ? `Retirada: ${esc(period.pickup_note)}.` : 'Retirada no clube; avisamos aqui quando estiver pronto.'}</p>
       <div id="billingDialogMessage" class="pbd-msg" role="status" aria-live="polite"></div>
       <button id="uniBuy" class="btn primary pb-cta" data-uni-buy disabled>Pagar</button>
       <p class="pbd-foot">O valor final é conferido no servidor antes da cobrança.</p></div>`;
