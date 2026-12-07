@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Marca Huddle no menu lateral (07/12/2026)
+
+- Topo do menu: logo da Apollo à esquerda, fio vertical e **HUDDLE** em letras espaçadas, no lugar de "PAINEL DE GESTÃO" centralizado.
+- O seletor de ciclo fica logo abaixo, alinhado à esquerda; a lista de ciclos abre a partir dele, dentro do menu.
+- Aba do navegador e rodapé passam a dizer "Apollo · Huddle". A tela de carregamento acompanha o novo formato.
+- A marca ficou mais baixa, então sobra mais altura para os itens do menu.
+
 ## Lembretes de rematrícula (07/12/2026)
 
 - **Fila "A lembrar"** em Rematrículas 2027:

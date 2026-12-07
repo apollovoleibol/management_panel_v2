@@ -11,8 +11,9 @@
 /* Painel: a estrutura é genérica até a confirmação do perfil. */
 #startup{min-height:100vh;min-height:100svh;display:grid;grid-template-columns:244px minmax(0,1fr);background:var(--bg);color:var(--ink)}
 .sk-panel-side{background:var(--nav);padding:32px 26px 22px;display:flex;flex-direction:column;gap:34px}
-.sk-panel-brand{display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:25px;border-bottom:1px solid var(--nav-line)}
-.sk-panel-brand img{width:86px;height:auto}
+.sk-panel-brand{display:flex;align-items:center;gap:12px;padding-bottom:25px;border-bottom:1px solid var(--nav-line)}
+.sk-panel-brand img{height:32px;width:auto}
+.sk-panel-brand .brand-sep{width:1px;height:22px;background:rgba(255,255,255,.18)}
 .sk-panel-nav{display:grid;gap:22px}
 .sk-panel-nav .sk-line{height:12px}
 .sk-panel-user{margin-top:auto;display:flex;align-items:center;gap:12px;padding-top:20px;border-top:1px solid var(--nav-line)}
