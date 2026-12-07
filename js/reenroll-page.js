@@ -31,6 +31,7 @@ const reStatusIs = (r, s) => s === 'todos' || (s === 'pendentes' ? reIsPending(r
   : s === 'validar' ? r.status === 'concluida' && r.fee_status === 'aprovado' && !r.confirmed_at
   : s === 'confirmada' ? r.status === 'concluida' && !!r.confirmed_at
   : s === 'pix_recusado' ? r.status === 'concluida' && r.fee_status === 'pendente'
+  : s === 'sem_whats' ? reIsPending(r) && !rePhone(r)
   : r.status === s);
 const RE_FIELD_LABEL = { full_name: 'nome', cpf: 'CPF', rg: 'RG', birth_date: 'nascimento', email: 'e-mail', phone: 'WhatsApp', emergency_contact: 'emergência', parent_name: 'nome do responsável', parent_cpf: 'CPF do responsável', parent_rg: 'RG do responsável', parent_phone: 'WhatsApp do responsável', parent_email: 'e-mail do responsável' };
 
@@ -49,6 +50,15 @@ async function reenrollLoad(force = false) {
         RE.rows.forEach(r => { const c = byId.get(r.id); if (c) Object.assign(r, { confirmed_at: c.confirmed_at, debt_status: c.debt_status, debt_note: c.debt_note, debt_by: c.debt_reviewed_by, debt_at: c.debt_reviewed_at, fee_paid_at: c.fee_paid_at, asaas_payment_id: c.asaas_payment_id }); });
       }
     }
+    // Lembretes já enviados (migração 077). Sem a migração, a página segue como antes, sem o registro.
+    try {
+      const rem = await financeDbClient().rpc('reenroll_reminder_panel', { p_season: 2027 });
+      RE.remindOk = !rem.error;
+      if (!rem.error) {
+        const byId = new Map((rem.data || []).map(x => [x.athlete_id, x]));
+        RE.rows.forEach(r => { const x = byId.get(r.id); Object.assign(r, { rem_at: x?.last_at || null, rem_by: x?.last_by || '', rem_n: x?.count || 0 }); });
+      }
+    } catch { RE.remindOk = false; }
   } catch (e) {
     RE.error = /reenroll_panel|function/i.test(e.message || '') ? 'A rematrícula ainda não foi ativada no banco de dados.' : (e.message || 'Não foi possível carregar as rematrículas.');
   } finally {
@@ -59,11 +69,38 @@ async function reenrollLoad(force = false) {
 
 const reTeamName = id => (typeof teamOf === 'function' && teamOf(id)?.name) || '—';
 const reIsPending = r => r.status === 'pendente' || r.status === 'em_andamento';
+
+/* Fila de lembretes: uma linha por família (irmãos com o mesmo WhatsApp recebem uma mensagem só).
+   Sai da fila quem foi lembrado nos últimos 3 dias e quem mexeu no formulário nos últimos 2 dias. */
+const RE_REMIND_DAYS = 3, RE_STALL_DAYS = 2;
+const rePhone = r => { const d = digits(r.contact_phone || ''); return d.length >= 11 ? d.slice(-11) : ''; };
+const reDays = ts => ts ? (Date.now() - new Date(ts)) / 864e5 : Infinity;
+const reByName = (a, b) => displayName(a.name).localeCompare(displayName(b.name), 'pt-BR');
+const reFamily = r => { const p = rePhone(r); return p ? (RE.rows || []).filter(x => reIsPending(x) && rePhone(x) === p).sort(reByName) : [r]; };
+const reDue = r => reIsPending(r) && !!rePhone(r) && !(r.status === 'em_andamento' && reDays(r.updated_at) < RE_STALL_DAYS);
+const reRecent = fam => fam.some(x => reDays(x.rem_at) < RE_REMIND_DAYS);
+function reQueue() {
+  const seen = new Set(), out = [];
+  (RE.rows || []).filter(reDue).forEach(r => {
+    const p = rePhone(r); if (seen.has(p)) return; seen.add(p);
+    const fam = reFamily(r);
+    if (reRecent(fam)) return;
+    // Quem começou vem antes (está mais perto de concluir), do parado há mais tempo para o mais recente
+    const lead = fam.filter(reDue).sort((a, b) => (a.status === 'em_andamento' ? 0 : 1) - (b.status === 'em_andamento' ? 0 : 1) || reByName(a, b))[0];
+    out.push(lead);
+  });
+  const going = x => x.status === 'em_andamento';
+  return out.sort((a, b) => (going(a) ? 0 : 1) - (going(b) ? 0 : 1)
+    || (going(a) ? new Date(a.updated_at || 0) - new Date(b.updated_at || 0) : 0) || reByName(a, b));
+}
+const reToday = ts => ts && new Date(ts).toDateString() === new Date().toDateString();
+const reIdle = ts => { const n = Math.floor(reDays(ts)); return n < 1 ? 'mexeu hoje' : `parada há ${n} dia${n > 1 ? 's' : ''}`; };
+
 function reFiltered() {
   const q = RE.q.toLowerCase().trim(), qd = digits(q);
-  return (RE.rows || []).filter(r =>
+  return (RE.status === 'lembrar' ? reQueue() : (RE.rows || [])).filter(r =>
     (!RE.team || r.team_id === RE.team || r.team_2027_id === RE.team)
-    && reStatusIs(r, RE.status)
+    && (RE.status === 'lembrar' || reStatusIs(r, RE.status))
     && (!RE.missing || (r.status === 'em_andamento' && r.missing.includes(RE.missing)))
     && (!q || displayName(r.name).toLowerCase().includes(q) || String(r.contact_name || '').toLowerCase().includes(q) || (qd.length >= 4 && digits(r.contact_phone).includes(qd))));
 }
@@ -108,11 +145,12 @@ function renderReenroll() {
       <span class="re-bar sm"><i class="re-ok" style="width:${t.done / t.total * 100}%"></i><i class="re-no" style="width:${t.declined / t.total * 100}%"></i></span></button>`).join('')}</div></details>` : ''}
     ${missCounts.some(([, n]) => n) ? `<div class="re-missing"><span class="muted small">Começaram e ainda falta:</span>${missCounts.filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<button class="re-chip ${RE.missing === k ? 'on' : ''}" data-act="re-missing" data-v="${k}" aria-pressed="${RE.missing === k}">${RE_MISSING[k]} <b>${n}</b></button>`).join('')}</div>` : ''}
   </section>
+  ${reRemindBanner(rows)}
   ${toValidate && reCanFee() && RE.status !== 'validar' ? `<div class="banner mb">${icon('alert')}<span><b>${toValidate} ${toValidate === 1 ? 'rematrícula com taxa paga aguarda' : 'rematrículas com taxa paga aguardam'} a conferência das pendências de 2026.</b> Só é confirmada quem não tem débito em aberto.</span><button class="btn sm" data-act="re-kpi" data-v="validar">Conferir agora</button></div>` : ''}
   <section class="panel">
     <div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="reQ" type="search" placeholder="Buscar atleta, responsável ou WhatsApp..." value="${esc(RE.q)}" aria-label="Buscar atleta"></div>
-      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'], ['concluida', 'Concluídas (todas)'], ['validar', 'Taxa paga · conferir pendência de 2026'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Falta pagar a taxa'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['lembrar', 'A lembrar (uma por família)'], ['sem_whats', 'Pendentes sem WhatsApp'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'],['concluida', 'Concluídas (todas)'], ['validar', 'Taxa paga · conferir pendência de 2026'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Falta pagar a taxa'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="select" id="reTeam" aria-label="Filtrar equipe"><option value="">Todas as equipes</option>${teams.map(t => `<option value="${t.id}" ${RE.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <button class="btn sm" data-act="re-reload" title="Atualizar" aria-label="Atualizar lista">${icon('refresh')}</button>
     </div>
@@ -120,34 +158,98 @@ function renderReenroll() {
   </section>`;
 }
 
+// Fila do dia: quantas famílias faltam lembrar, quantas foram lembradas hoje e quantas não têm WhatsApp
+function reRemindBanner(rows) {
+  const pending = rows.filter(reIsPending);
+  if (!pending.length) return '';
+  const queue = reQueue().length;
+  const today = new Set(pending.filter(r => reToday(r.rem_at)).map(r => rePhone(r) || r.id)).size;
+  const noWa = pending.filter(r => !rePhone(r)).length;
+  const on = RE.status === 'lembrar';
+  return `<div class="banner note mb re-remind">${icon('whatsapp')}<span><b>${queue} ${queue === 1 ? 'família para lembrar' : 'famílias para lembrar'}</b>${RE.remindOk ? ` · ${today} ${today === 1 ? 'lembrada' : 'lembradas'} hoje` : ''}${noWa ? ` · <button class="linkish" data-act="re-kpi" data-v="sem_whats">${noWa} sem WhatsApp</button>` : ''}
+    <br><span class="hint">Irmãos com o mesmo WhatsApp recebem uma mensagem só. Quem foi lembrado sai da fila por ${RE_REMIND_DAYS} dias, e quem mexeu no formulário há menos de ${RE_STALL_DAYS} dias também espera. Prefira lotes de até 30 por dia: muitas mensagens iguais de uma vez podem bloquear o número.</span></span>
+    <button class="btn sm ${on ? '' : 'primary'}" data-act="re-kpi" data-v="lembrar" aria-pressed="${on}">${on ? 'Ver todas' : 'Abrir fila'}</button></div>`;
+}
+const reRemHint = r => r.rem_at ? `<div class="hint re-rem">${icon('whatsapp')} Lembrete em ${new Date(r.rem_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} por ${esc(displayName(r.rem_by || 'Equipe'))}${r.rem_n > 1 ? ` · ${r.rem_n} lembretes` : ''}</div>` : '';
+
 function reTable() {
-  const list = reFiltered().sort((a, b) => displayName(a.name).localeCompare(displayName(b.name), 'pt-BR'));
+  const list = RE.status === 'lembrar' ? reFiltered() : reFiltered().sort(reByName);
   const filters = [RE.missing && `falta ${RE_MISSING[RE.missing].toLowerCase()}`, RE.team && reTeamName(RE.team)].filter(Boolean);
   const banner = filters.length ? `<div class="filter-banner">${icon('alert')}<span>Mostrando: <b>${esc(filters.join(' · '))}</b> (${list.length})</span><button class="btn sm" data-act="re-clear">Limpar filtros</button></div>` : '';
-  if (!list.length) return banner + emptyState('Nenhum atleta aqui', RE.status === 'pendentes' && !filters.length ? 'Todos já responderam. 🎉' : 'Tente outra busca ou filtro.');
+  if (!list.length) return banner + emptyState(RE.status === 'lembrar' ? 'Ninguém para lembrar agora' : 'Nenhum atleta aqui', RE.status === 'lembrar' && !filters.length ? 'Todas as famílias pendentes foram lembradas nos últimos dias ou estão preenchendo agora.' : RE.status === 'pendentes' && !filters.length ? 'Todos já responderam. 🎉' : 'Tente outra busca ou filtro.');
   const page = list.slice(0, RE.limit);
   return `${banner}<div class="table-wrap"><table class="cards"><thead><tr><th>Atleta / Responsável</th><th>Equipe atual → 2027</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>${page.map(r => {
     const name = displayName(r.name), [label, cls] = reState(r);
     const moved = r.team_2027_id && r.team_2027_id !== r.team_id;
     const detail = r.status === 'concluida' ? `Enviada em ${fmtTs(r.completed_at)}${r.fee_status === 'recusado' && r.fee_note ? ` · ${esc(r.fee_note)}` : r.fee_status === 'aprovado' && r.fee_reviewed_at ? ` · Pix validado em ${fmtTs(r.fee_reviewed_at)}` : ''}`
       : r.status === 'declinada' ? esc(r.decline_reason || 'Sem motivo informado')
-      : r.status === 'em_andamento' ? `Falta: ${r.missing.map(m => reMiss(m).toLowerCase()).join(', ')}` : 'Ainda não abriu o formulário';
+      : r.status === 'em_andamento' ? `Falta: ${r.missing.map(m => reMiss(m).toLowerCase()).join(', ')}${r.updated_at ? ` · ${reIdle(r.updated_at)}` : ''}` : 'Ainda não abriu o formulário';
+    const sibs = RE.status === 'lembrar' ? reFamily(r).filter(x => x.id !== r.id) : [];
     return `<tr class="rowlink" data-act="re-open" data-id="${r.id}" tabindex="0">
-      <td class="c-main"><div class="person"><span class="avatar ${r.minor ? 'kid' : ''}">${r.minor ? icon('child') : initials(name)}</span><div><strong>${esc(name)}</strong><small>${r.minor ? `Resp.: ${esc(displayName(r.contact_name))}` : esc(r.contact_phone || 'Sem WhatsApp')}</small></div></div></td>
+      <td class="c-main"><div class="person"><span class="avatar ${r.minor ? 'kid' : ''}">${r.minor ? icon('child') : initials(name)}</span><div><strong>${esc(name)}</strong><small>${r.minor ? `Resp.: ${esc(displayName(r.contact_name))}` : esc(r.contact_phone || 'Sem WhatsApp')}</small>${sibs.length ? `<small class="re-sibs">+ ${sibs.map(x => esc(displayName(x.name))).join(', ')} (mesma mensagem)</small>` : ''}</div></div></td>
       <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${esc(reTeamName(r.team_id))}</strong>${r.offer_label || r.team_2027_id ? `<div class="hint">${moved || (r.offer_label && !r.team_2027_id) ? `→ <b style="color:var(--info)">${esc(reOffer(r) || reTeamName(r.team_2027_id))}</b> <span class="tag st-info nodot">troca</span>` : `→ ${r.offer_label ? esc(reOffer(r)) : 'mesma equipe'}`}</div>` : ''}</td>
-      <td class="c-status"><span class="tag ${cls}">${label}</span>${r.delete_requested ? ' <span class="tag st-bad nodot" title="Pediu exclusão dos dados">LGPD</span>' : ''}<div class="hint" style="white-space:normal;max-width:260px;margin-top:4px">${detail}</div></td>
+      <td class="c-status"><span class="tag ${cls}">${label}</span>${r.delete_requested ? ' <span class="tag st-bad nodot" title="Pediu exclusão dos dados">LGPD</span>' : ''}<div class="hint" style="white-space:normal;max-width:260px;margin-top:4px">${detail}</div>${reIsPending(r) ? reRemHint(r) : ''}</td>
       <td class="c-act"><div class="cell-actions">${reIsPending(r) && r.contact_phone ? `<a class="btn sq wa-ghost" data-stop data-act="re-wa" data-id="${r.id}" href="#" title="Enviar lembrete por WhatsApp" aria-label="Enviar lembrete por WhatsApp para ${esc(displayName(r.contact_name))}">${icon('whatsapp')}</a>` : ''}${r.fee_path ? `<button class="btn sq" data-stop data-act="re-fee-file" data-id="${r.id}" title="Abrir comprovante Pix" aria-label="Abrir comprovante Pix de ${esc(name)}">${icon('file')}</button>` : ''}${r.fee_path && r.fee_status === 'enviado' && reCanFee() ? `<button class="btn sq" data-stop data-act="re-fee-ok" data-id="${r.id}" title="Validar comprovante" aria-label="Validar comprovante de ${esc(name)}">${icon('check')}</button>` : ''}</div></td></tr>`;
   }).join('')}</tbody></table></div>${listMore('re-more', page.length, list.length)}<div class="panel-foot"><span>${list.length} de ${RE.rows.length} atletas ativos</span><span>Clique em um atleta para ver o detalhe.</span></div>`;
 }
 const fmtTs = ts => ts ? new Date(ts).toLocaleDateString('pt-BR') : '—';
 
-function reWhatsApp(r) {
-  const who = displayName(r.contact_name).split(' ')[0];
-  const athlete = displayName(r.name).split(' ')[0];
-  const miss = r.status === 'em_andamento' && r.missing.length ? `Falta pouco: ${r.missing.map(m => reMiss(m).toLowerCase()).join(', ')}.` : 'Leva cerca de 10 minutos.';
-  const text = `Olá, ${who}! A rematrícula 2027 ${r.minor ? `de ${athlete} ` : ''}na Apollo está aberta. ${miss}\n\nAcesse: ${REENROLL_URL}\nUse o CPF ou o WhatsApp cadastrado e a data de nascimento ${r.minor ? 'do(a) atleta' : ''}.`.replace(/ \./g, '.');
-  const tel = digits(r.contact_phone);
-  window.open(`https://wa.me/55${tel.slice(-11)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+/* Texto do lembrete. Uma mensagem por família; o que falta vem em linguagem da família.
+   A entrada no formulário é por atleta (contato + data de nascimento de cada um), então irmãos entram uma vez para cada. */
+const RE_MISS_FAMILY = { cadastro: 'confirmar os dados', endereco: 'informar o endereço', saude: 'preencher a ficha de saúde', equipe: 'escolher a turma', termos: 'aceitar o contrato', pagamento: 'pagar a taxa' };
+const reJoin = l => l.length < 2 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`;
+const reFirst = n => displayName(n || '').split(' ')[0];
+function reMessage(fam) {
+  const lead = fam[0];
+  const contact = displayName(lead.contact_name || '');
+  // Menor sem responsável no cadastro: o painel devolve "Responsável" e o número pode ser do próprio atleta
+  const generic = !contact || /^respons[aá]vel$/i.test(contact) || (lead.minor && fam.every(x => displayName(x.name) === contact));
+  const hello = generic ? 'Olá!' : `Olá, ${reFirst(contact)}!`;
+  const self = fam.length === 1 && !lead.minor && !generic;
+  const missing = x => x.status === 'em_andamento' && x.missing.length ? reJoin(x.missing.map(m => RE_MISS_FAMILY[m] || reMiss(m).toLowerCase())) : '';
+  let body;
+  if (fam.length > 1) {
+    const lines = fam.map(x => `• ${reFirst(x.name)}: ${missing(x) ? `falta ${missing(x)}` : 'ainda não começou'}`).join('\n');
+    body = `A rematrícula 2027 de ${reJoin(fam.map(x => reFirst(x.name)))} na Apollo Voleibol já está aberta 🏐\n\n${lines}\n\nÉ tudo pelo celular. Faça uma rematrícula para cada atleta: entre com o seu CPF ou este WhatsApp e a data de nascimento de cada um. O que já foi preenchido fica salvo.`;
+  } else if (missing(lead)) {
+    body = `${self ? 'A sua rematrícula 2027' : `A rematrícula 2027 de ${reFirst(lead.name)}`} na Apollo Voleibol está quase pronta 🏐 Falta ${missing(lead)}. O que já foi preenchido ficou salvo.\n\nPara concluir, entre com ${self ? 'o seu CPF ou este WhatsApp e a sua data de nascimento' : `o seu CPF ou este WhatsApp e a data de nascimento de ${reFirst(lead.name)}`}.`;
+  } else {
+    body = `${self ? 'A sua rematrícula 2027' : `A rematrícula 2027 de ${reFirst(lead.name)}`} na Apollo Voleibol já está aberta 🏐 É tudo pelo celular e leva cerca de 10 minutos: dados, turma e contrato.\n\nPara entrar, use ${self ? 'o seu CPF ou este WhatsApp e a sua data de nascimento' : `o seu CPF ou este WhatsApp e a data de nascimento de ${reFirst(lead.name)}`}.`;
+  }
+  return `${hello} ${body}\n\n${REENROLL_URL}\n\nQualquer dúvida, é só responder esta mensagem.`;
+}
+
+// Registra o lembrete antes de abrir o WhatsApp (a janela é aberta já no clique, para o navegador não bloquear)
+async function reWhatsApp(r, force = false) {
+  const tel = rePhone(r);
+  if (!tel) return toast('Este atleta não tem WhatsApp válido no cadastro.', true);
+  const fam = reFamily(r);
+  const win = window.open('', '_blank');
+  try {
+    if (RE.remindOk) {
+      await liveRequireSession();
+      const { data, error } = await financeDbClient().rpc('reenroll_remind', { p_season: 2027, p_athletes: fam.map(x => x.id), p_force: force });
+      if (error) throw error;
+      if (data && data.ok === false) {
+        if (win) win.close();
+        const when = new Date(data.recent_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const again = await confirmBox({ title: 'Família lembrada há pouco', text: `${esc(reJoin(fam.map(x => displayName(x.name))))} ${fam.length > 1 ? 'foram lembrados' : 'foi lembrado(a)'} em <b>${when}</b> por <b>${esc(displayName(data.recent_by || 'Equipe'))}</b>. Mandar de novo?`, ok: 'Mandar mesmo assim' });
+        if (again) return reWhatsApp(r, true);
+        await reenrollLoad(true);
+        return;
+      }
+    }
+    const url = `https://wa.me/55${tel}?text=${encodeURIComponent(reMessage(fam))}`;
+    if (win) win.location = url; else window.location.href = url;
+    const now = new Date().toISOString(), by = (typeof me === 'function' && me()?.name) || 'Você';
+    if (RE.remindOk) fam.forEach(x => Object.assign(x, { rem_at: now, rem_by: by, rem_n: (x.rem_n || 0) + 1 }));
+    else toast('WhatsApp aberto. O registro de lembretes ainda não está ativo no banco.');
+    closeDialog();
+    render();
+  } catch (e) {
+    if (win) win.close();
+    toast(e.message || 'Não foi possível registrar o lembrete.', true);
+  }
 }
 
 async function reOpenFile(path, what = 'o arquivo') {
@@ -231,6 +333,7 @@ function reDetail(r) {
       <br><b>Situação:</b> ${r.confirmed_at ? `confirmada em ${fmtTs(r.confirmed_at)}` : 'ainda não confirmada (precisa de taxa paga e pendências liberadas)'}</div></div>`;
   openDialog(dHead('Rematrícula 2027', esc(name), `${esc(reTeamName(r.team_id))}${r.minor ? ` · responsável: ${esc(displayName(r.contact_name))}` : ''}`) + `<div class="d-body">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px"><span class="tag ${cls}">${label}</span>${r.updated_at ? `<span class="hint">atualizada em ${fmtTs(r.updated_at)}</span>` : ''}</div>
+    ${reIsPending(r) ? reRemHint(r) : ''}
     ${r.status === 'declinada' ? `<div class="banner">${icon('info')}<div><b>Motivo:</b> ${esc(r.decline_reason || '—')}${r.decline_note ? `<br><b>Mensagem:</b> ${esc(r.decline_note)}` : ''}<br><span class="hint">Registrado em ${fmtTs(r.declined_at)} por ${r.declined_by === 'familia' ? 'atleta ou responsável' : esc(r.declined_by || '—')}.</span>${r.delete_requested ? `<br><b style="color:var(--brand-ink)">Pediu a exclusão dos dados pessoais (LGPD).</b> Avalie o que precisa ser mantido por obrigação legal antes de excluir.` : ''}</div></div>` : ''}
     <ul class="re-steps">${steps.map(k => `<li class="${stepAt(k) ? 'ok' : ''}">${icon(stepAt(k) ? 'check' : 'clock')}<span>${RE_MISSING[k]}</span><span class="hint">${stepAt(k) ? fmtTs(stepAt(k)) : 'pendente'}</span></li>`).join('')}</ul>
     ${r.status === 'concluida' ? feeBox : ''}
@@ -284,12 +387,13 @@ async function reStaffSet(r, action) {
 const reOffer = r => r.offer_label ? r.offer_label + (r.train_days ? ` · ${r.train_days}` : "") : "";
 
 function reExport() {
-  const rows = [['Atleta', 'Menor', 'Responsável/Contato', 'WhatsApp', 'Equipe atual', 'Turma 2027', 'Situação', 'Falta', 'Enviada em', 'Pix', 'Pix analisado em', 'Motivo da recusa do Pix', 'Contrato aceito em', 'Uso de imagem', 'Motivo (não continua)', 'Mensagem', 'Pediu exclusão de dados', 'Observação da família']];
+  const rows = [['Atleta', 'Menor', 'Responsável/Contato', 'WhatsApp', 'Equipe atual', 'Turma 2027', 'Situação', 'Falta', 'Enviada em', 'Pix', 'Pix analisado em', 'Motivo da recusa do Pix', 'Contrato aceito em', 'Uso de imagem', 'Motivo (não continua)', 'Mensagem', 'Pediu exclusão de dados', 'Observação da família', 'Último lembrete', 'Lembrado por', 'Lembretes']];
   reFiltered().forEach(r => rows.push([displayName(r.name), r.minor ? 'Sim' : 'Não', displayName(r.contact_name), r.contact_phone || '', reTeamName(r.team_id), reOffer(r) || (r.team_2027_id ? reTeamName(r.team_2027_id) : ''),
     reState(r)[0], reIsPending(r) ? r.missing.map(m => reMiss(m)).join(', ') : '', r.completed_at ? fmtTs(r.completed_at) : '',
     r.fee_at || r.fee_status !== 'pendente' ? (RE_FEE[r.fee_status] || RE_FEE.pendente)[0] : '', r.fee_reviewed_at ? fmtTs(r.fee_reviewed_at) : '', r.fee_status === 'recusado' ? r.fee_note || '' : '',
     r.contract_at ? fmtTs(r.contract_at) : '', r.image_consent === true ? 'Autorizado' : r.image_consent === false ? 'Não autorizado' : '',
-    r.decline_reason || '', r.decline_note || '', r.delete_requested ? 'Sim' : '', r.team_note || '']));
+    r.decline_reason || '', r.decline_note || '', r.delete_requested ? 'Sim' : '', r.team_note || '',
+    r.rem_at ? fmtTs(r.rem_at) : '', r.rem_by ? displayName(r.rem_by) : '', r.rem_n || '']));
   download(`rematriculas-2027-${ymd(TODAY)}.csv`, '﻿' + csv(rows));
 }
 

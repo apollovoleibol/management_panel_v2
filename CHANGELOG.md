@@ -1,5 +1,26 @@
 # Histórico de versões
 
+## Lembretes de rematrícula (07/12/2026)
+
+- **Fila "A lembrar"** em Rematrículas 2027:
+  - uma linha por família, porque irmãos com o mesmo WhatsApp recebem uma mensagem só;
+  - quem começou e parou vem primeiro, do parado há mais tempo para o mais recente;
+  - não entra quem foi lembrado nos últimos 3 dias nem quem mexeu no formulário nos últimos 2 dias.
+- **Faixa no topo da página:** famílias para lembrar, lembradas hoje e pendentes sem WhatsApp (abre a lista para o atendimento corrigir o cadastro).
+- **Mensagem nova:**
+  - diz o que falta em linguagem da família ("aceitar o contrato", "pagar a taxa");
+  - para irmãos, mostra a situação de cada atleta e explica que a entrada é uma vez para cada um;
+  - menor sem responsável no cadastro recebe cumprimento neutro;
+  - não cita valores.
+- **Registro (migração 077):** cada lembrete é gravado antes de o WhatsApp abrir, com quem mandou e quando.
+  - Se outra pessoa lembrou a família nos últimos 3 dias, o Huddle avisa e pergunta antes de mandar de novo.
+  - O último lembrete aparece na linha do atleta, no detalhe e na exportação.
+  - O técnico só vê e registra lembretes da própria equipe.
+- Sem a migração aplicada, o botão continua abrindo o WhatsApp como antes.
+- Testes novos:
+  - `lembretes-db.test.mjs`: PostgreSQL descartável;
+  - `lembretes.test.mjs`: textos gerados pelo código real da página.
+
 ## v2.28.1 · Menu lateral cabe na tela (07/12/2026)
 
 - Com 12 páginas, a lista do menu passava por baixo da pessoa e dos botões Configurações e Sair (em 1366 × 768, 28 px a mais).
