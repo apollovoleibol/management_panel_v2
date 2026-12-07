@@ -4,7 +4,9 @@
 --     Atendimento e financeiro só leem. A regra fica aqui, pelo papel (v2_role), não pela permissão de página:
 --     o Manager App pode chamar as mesmas funções depois.
 --   * Quem recebe é gravado no envio (atleta e equipe daquele dia). Atleta que entra depois não recebe o antigo.
---   * Leitura por atleta: basta uma pessoa da família abrir. O técnico vê leitura só dos atletas das equipes dele.
+--   * Leitura por atleta: basta uma pessoa da família abrir. Atleta sem conta de família ligada aparece à parte
+--     ("sem acesso"), para não ser cobrado como "não leu".
+--     O técnico vê leitura só dos atletas das equipes dele.
 --   * Texto simples (sem HTML); a tela escapa tudo. Tirar do ar esconde da família e mantém o registro.
 --   * Aviso no celular fica para depois (push das famílias ainda não existe).
 begin;
@@ -48,6 +50,12 @@ language sql stable security definer set search_path = '' as $$
   select tc.team_id from public.team_coaches tc where tc.coach_id = (select auth.uid())
 $$;
 
+-- Atleta com alguma conta de família ligada (v2_athlete_access): só esses têm como ler
+create or replace function private.ann_has_access(p_athlete uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.v2_athlete_access x where x.athlete_id = p_athlete)
+$$;
+
 -- Comunicado visível para quem está no Huddle: técnico só os que chegaram a atletas das equipes dele
 create or replace function private.ann_staff_sees(p_id bigint) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -69,7 +77,7 @@ begin
   end if;
   if p_scope is null or p_scope not in ('all', 'location', 'team') then raise exception 'Escolha para quem enviar.' using errcode = 'P0001'; end if;
   if (p_scope = 'all') <> (p_target is null) then raise exception 'Escolha o núcleo ou a equipe.' using errcode = 'P0001'; end if;
-  if v_role = 'coach' and (p_scope <> 'team' or p_target not in (select private.ann_coach_teams())) then
+  if v_role = 'coach' and (p_scope <> 'team' or not exists (select 1 from public.team_coaches tc where tc.coach_id = (select auth.uid()) and tc.team_id = p_target)) then
     raise exception 'O técnico envia comunicados só para as próprias equipes.' using errcode = '42501';
   end if;
   if char_length(v_title) < 3 or char_length(v_title) > 120 then raise exception 'Título: de 3 a 120 caracteres.' using errcode = 'P0001', hint = 'validation'; end if;
@@ -82,7 +90,7 @@ begin
 
   select nullif(btrim(p.full_name), '') into v_name from public.profiles p where p.id = (select auth.uid());
   v_label := case v_role when 'admin' then 'Administração Apollo' when 'coordination' then 'Coordenação Apollo'
-    else 'Técnico(a) ' || coalesce(split_part(v_name, ' ', 1), 'da equipe') end;
+    else 'Técnico(a) ' || coalesce(initcap(lower(split_part(v_name, ' ', 1))), 'da equipe') end;
 
   insert into public.v2_announcements (title, body, scope, target_id, target_name, sender_label, sent_by, sent_name, sent_role)
     values (v_title, v_body, p_scope, p_target, v_target_name, v_label, (select auth.uid()), coalesce(v_name, 'Equipe'), v_role)
@@ -93,7 +101,8 @@ begin
       and (p_scope = 'all' or (p_scope = 'team' and a.team_id = p_target) or (p_scope = 'location' and t.location_id = p_target));
   get diagnostics v_n = row_count;
   if v_n = 0 then raise exception 'Nenhum atleta ativo neste público: o comunicado não foi enviado.' using errcode = 'P0001'; end if;
-  return jsonb_build_object('ok', true, 'id', v_id, 'recipients', v_n);
+  return jsonb_build_object('ok', true, 'id', v_id, 'recipients', v_n,
+    'reachable', (select count(*) from public.v2_announcement_recipients r where r.announcement_id = v_id and private.ann_has_access(r.athlete_id)));
 end $$;
 
 -- ─── Huddle: lista, com leitura e o que cada perfil pode fazer ───
@@ -116,7 +125,7 @@ begin
     'items', coalesce((select jsonb_agg(x order by x ->> 'created_at' desc) from (
       select jsonb_build_object('id', a.id, 'title', a.title, 'body', a.body, 'scope', a.scope, 'target_name', a.target_name,
         'sender_label', a.sender_label, 'sent_name', a.sent_name, 'created_at', a.created_at, 'archived', a.archived_at is not null,
-        'total', count(r.athlete_id), 'read', count(r.read_at),
+        'total', count(r.athlete_id), 'read', count(r.read_at), 'reachable', count(*) filter (where private.ann_has_access(r.athlete_id)),
         'can_archive', a.archived_at is null and (v_role in ('admin', 'coordination') or a.sent_by = (select auth.uid()))) x
       from public.v2_announcements a
       join public.v2_announcement_recipients r on r.announcement_id = a.id
@@ -131,7 +140,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare v_coach boolean := private.v2_role() = 'coach';
 begin
   if not coalesce(private.ann_staff_sees(p_id), false) then raise exception 'Comunicado não encontrado.' using errcode = '42501'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object('name', a.full_name, 'team', t.name, 'read_at', r.read_at)
+  return coalesce((select jsonb_agg(jsonb_build_object('name', a.full_name, 'team', t.name, 'read_at', r.read_at, 'access', private.ann_has_access(r.athlete_id))
       order by r.read_at is not null, t.name, a.full_name)
     from public.v2_announcement_recipients r join public.athletes a on a.id = r.athlete_id left join public.teams t on t.id = r.team_id
     where r.announcement_id = p_id and (not v_coach or r.team_id in (select private.ann_coach_teams()))), '[]'::jsonb);
@@ -176,7 +185,7 @@ begin
 end $$;
 
 -- ─── Permissões ───
-revoke all on function private.ann_coach_teams(), private.ann_staff_sees(bigint) from public, anon, authenticated;
+revoke all on function private.ann_coach_teams(), private.ann_staff_sees(bigint), private.ann_has_access(uuid) from public, anon, authenticated;
 revoke all on function public.announcement_send(text, text, text, uuid), public.announcements_panel(), public.announcement_detail(bigint),
   public.announcement_archive(bigint), public.my_announcements(), public.announcement_read(bigint) from public, anon;
 grant execute on function public.announcement_send(text, text, text, uuid), public.announcements_panel(), public.announcement_detail(bigint),

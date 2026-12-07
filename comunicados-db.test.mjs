@@ -18,6 +18,7 @@ create table public.athletes(id uuid primary key, team_id uuid, full_name text n
 create table public.v2_staff_stub(uid uuid primary key, role text);
 create function private.v2_role() returns text language sql stable as $$ select s.role from public.v2_staff_stub s where s.uid = auth.uid() $$;
 create table public.link_stub(uid uuid, athlete uuid);
+create table public.v2_athlete_access(user_id uuid, athlete_id uuid, relation text);
 create function private.v2_portal_link(p_athlete uuid) returns boolean language sql stable as $$
   select exists (select 1 from public.link_stub l where l.uid = auth.uid() and l.athlete = p_athlete) $$;
 `);
@@ -34,7 +35,7 @@ insert into public.training_locations values ('${FUNCEL}', 'Núcleo Funcel'), ('
 insert into public.teams values ('${SUB16}', 'Sub-16 Funcel', '${FUNCEL}', true), ('${ADULTO}', 'Adulto PUC', '${PUC}', true),
   ('${ESCOLINHA}', 'Escolinha Funcel', '${FUNCEL}', true), ('${PARADA}', 'Equipe parada', '${VAZIO}', true);
 insert into public.team_coaches values ('${SUB16}', '${TEC}'), ('${ADULTO}', '${TEC2}');
-insert into public.profiles values ('${TEC}', 'Marcos Souza'), ('${COORD}', 'Carla Dias');
+insert into public.profiles values ('${TEC}', 'MARCOS SOUZA'), ('${COORD}', 'Carla Dias');
 insert into public.v2_staff_stub values ('${ADMIN}', 'admin'), ('${COORD}', 'coordination'), ('${ATEND}', 'attendance'), ('${FIN}', 'finance'),
   ('${TEC}', 'coach'), ('${TEC2}', 'coach');
 insert into public.athletes values ('${ANA}', '${SUB16}', 'Ana Lima', true), ('${BIA}', '${SUB16}', 'Bia Lima', true),
@@ -42,6 +43,9 @@ insert into public.athletes values ('${ANA}', '${SUB16}', 'Ana Lima', true), ('$
   ('${SEM}', null, 'Sem Equipe', true), ('${SAIU}', '${SUB16}', 'Saiu Antes', false);
 -- Mãe e pai das irmãs Ana e Bia; Outra é de Caio
 insert into public.link_stub values ('${MAE}', '${ANA}'), ('${MAE}', '${BIA}'), ('${PAI}', '${ANA}'), ('${PAI}', '${BIA}'), ('${OUTRA}', '${CAIO}');
+insert into public.v2_athlete_access select uid, athlete, 'guardian' from public.link_stub;
+-- Linha de técnico sem equipe: "not in" com NULL deixaria passar qualquer equipe
+insert into public.team_coaches values (null, '${TEC}');
 `);
 
 const as = uid => db.query('update public.app_user set uid = $1', [uid]);
@@ -70,6 +74,7 @@ await fails(send('Aviso', 'Texto', 'location', VAZIO), /Nenhum atleta ativo/);
 assert.equal((await q('select count(*)::int n from public.v2_announcements'))[0].n, 1, 'envio recusado não deixa rastro');
 r = await send('Recesso de fim de ano', 'Sem treinos de 22/12 a 05/01.', 'all');
 assert.equal(r.recipients, 5, 'todos os ativos, inclusive sem equipe');
+assert.equal(r.reachable, 3, 'Duda e Sem Equipe não têm conta de família');
 const allAnn = r.id;
 r = await send('Quadra da Funcel', 'A quadra estará em reforma.', 'location', FUNCEL);
 assert.equal(r.recipients, 3, 'Sub-16 e Escolinha da Funcel');
@@ -115,9 +120,10 @@ await as(MAE); await one('select public.announcement_read($1)', [allAnn]);
 await as(ATEND);
 panel = await one('select public.announcements_panel()');
 assert.equal(panel.can_send, false);
-assert.deepEqual([panel.items.find(x => x.id === allAnn).total, panel.items.find(x => x.id === allAnn).read], [5, 2]);
+assert.deepEqual(['total', 'reachable', 'read'].map(k => panel.items.find(x => x.id === allAnn)[k]), [5, 3, 2]);
 detail = await one('select public.announcement_detail($1)', [allAnn]);
 assert.equal(detail[0].read_at, null); assert.ok(detail.at(-1).read_at, 'lidos no fim');
+assert.deepEqual(detail.filter(d => !d.access).map(d => d.name).sort(), ['Duda Alves', 'Sem Equipe'], 'sem acesso aparece à parte');
 await as(FIN); assert.equal((await one('select public.announcements_panel()')).items.length, 3);
 await as(OUTRA); await fails(q('select public.announcements_panel()'), /não vê comunicados/);
 

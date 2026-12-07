@@ -44,13 +44,15 @@ function anCompose() {
 }
 
 function anCard(x) {
-  const pct = x.total ? Math.round((x.read / x.total) * 100) : 0;
+  // Leitura conta só quem tem conta de família ligada; os outros não têm como abrir
+  const reach = x.reachable ?? x.total, off = x.total - reach;
+  const pct = reach ? Math.round((x.read / reach) * 100) : 0;
   return `<article class="an-card ${x.archived ? 'is-off' : ''}">
     <div class="an-top"><div><h3>${esc(x.title)}</h3><div class="muted small">${esc(anAudience(x))} · ${esc(x.sender_label)}${x.sent_name ? ` (${esc(displayName(x.sent_name))})` : ''} · ${esc(anWhen(x.created_at))}</div></div>
       ${x.archived ? '<span class="tag nodot">Fora do ar</span>' : ''}</div>
     <p class="an-body">${esc(x.body)}</p>
     <div class="an-read"><div class="bar" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <span class="small"><b>${x.read}</b> de ${x.total} ${x.total === 1 ? 'atleta' : 'atletas'} com leitura</span></div>
+      <span class="small"><b>${x.read}</b> de ${reach} leram${off ? ` <span class="muted">· ${off} sem acesso à Área do Atleta</span>` : ''}</span></div>
     <div class="an-actions"><button class="btn sm" data-act="an-detail" data-id="${x.id}">Quem leu</button>
       ${x.can_archive ? `<button class="btn sm" data-act="an-archive" data-id="${x.id}">Tirar do ar</button>` : ''}</div>
   </article>`;
@@ -80,7 +82,8 @@ async function anSend() {
   try {
     const { data, error } = await financeDbClient().rpc('announcement_send', { p_title: title, p_body: body, p_scope: scope, p_target: target });
     if (error) throw error;
-    toast(`Comunicado enviado para ${data.recipients} ${data.recipients === 1 ? 'atleta' : 'atletas'}.`);
+    const off = data.recipients - (data.reachable ?? data.recipients);
+    toast(`Comunicado enviado para ${data.recipients} ${data.recipients === 1 ? 'atleta' : 'atletas'}${off ? `; ${off} sem acesso à Área do Atleta (avise pelo WhatsApp)` : ''}.`);
     AN.sending = false; AN.data = null; anLoad(); render();
   } catch (e) {
     AN.sending = false; render();
@@ -96,11 +99,12 @@ async function anDetail(id) {
   try {
     const { data, error } = await financeDbClient().rpc('announcement_detail', { p_id: Number(id) });
     if (error) throw error;
-    const unread = data.filter(r => !r.read_at), read = data.filter(r => r.read_at);
+    const noAccess = data.filter(r => r.access === false && !r.read_at), unread = data.filter(r => !r.read_at && r.access !== false), read = data.filter(r => r.read_at);
     const li = r => `<li><b>${esc(displayName(r.name))}</b> <span class="muted small">· ${esc(r.team || 'sem equipe')}${r.read_at ? ` · ${esc(new Date(r.read_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}` : ''}</span></li>`;
-    openDialog(`${dHead('Comunicado', esc(x?.title || 'Leitura'), `${read.length} de ${data.length} com leitura`)}<div class="d-body">
-      <h3>Ainda não leram (${unread.length})</h3>${unread.length ? `<ul class="health-list">${unread.map(li).join('')}</ul>` : '<p class="muted">Todos leram.</p>'}
-      ${read.length ? `<h3 class="mt">Leram (${read.length})</h3><ul class="health-list">${read.map(li).join('')}</ul>` : ''}</div>`);
+    openDialog(`${dHead('Comunicado', esc(x?.title || 'Leitura'), `${read.length} de ${data.length - noAccess.length} leram`)}<div class="d-body">
+      <h3>Ainda não leram (${unread.length})</h3>${unread.length ? `<ul class="health-list">${unread.map(li).join('')}</ul>` : '<p class="muted">Todos com acesso já leram.</p>'}
+      ${read.length ? `<h3 class="mt">Leram (${read.length})</h3><ul class="health-list">${read.map(li).join('')}</ul>` : ''}
+      ${noAccess.length ? `<h3 class="mt">Sem acesso à Área do Atleta (${noAccess.length})</h3><p class="muted small">Sem conta de família ligada: não têm como abrir. Para estes, avise pelo WhatsApp.</p><ul class="health-list">${noAccess.map(li).join('')}</ul>` : ''}</div>`);
   } catch (e) { toast(`Não foi possível consultar: ${e.message || e}`, true); }
 }
 
