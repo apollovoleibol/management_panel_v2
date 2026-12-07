@@ -27,15 +27,21 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* ─── Sidebar ─── */
-/* Menu lateral: nunca rola por dentro. Espaços e alturas acompanham a altura da tela (vh). */
-.sidebar{position:fixed;inset:0 auto 0 0;width:244px;background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;z-index:30;padding:clamp(12px,3vh,26px) 14px clamp(10px,2vh,18px);overflow:hidden}
-.brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(6px,1.2vh,10px);padding:clamp(0px,.6vh,6px) 12px clamp(10px,2.6vh,26px);margin:0 -2px clamp(6px,1vh,8px);border-bottom:1px solid var(--nav-line);flex-shrink:0}
-.brand img{height:clamp(24px,4vh,34px);width:auto;display:block}
+/* Menu lateral: marca no topo e pessoa no rodapé ficam fixas; só a lista do meio rola, e só quando não cabe.
+   Espaços e alturas acompanham a altura da tela (vh), então o menu inteiro cabe nas telas de notebook (≥ 700 px). */
+.sidebar{position:fixed;inset:0 auto 0 0;width:244px;background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;z-index:30;padding:clamp(12px,2.6vh,24px) 14px clamp(10px,1.8vh,16px);overflow:hidden}
+.brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(5px,1vh,9px);padding:clamp(0px,.5vh,4px) 12px clamp(8px,1.8vh,18px);margin:0 -2px clamp(4px,.8vh,8px);border-bottom:1px solid var(--nav-line);flex-shrink:0}
+.brand img{height:clamp(24px,3.6vh,32px);width:auto;display:block}
 .brand small{font-size:10px;letter-spacing:3px;color:var(--nav-muted);font-weight:600;padding-left:3px}
-.nav{flex:1;min-height:0;display:flex;flex-direction:column;gap:2px}
-.nav-label{font-size:10px;letter-spacing:1.6px;color:var(--nav-muted);padding:clamp(6px,2vh,16px) 12px clamp(3px,.7vh,6px);font-weight:600}
+/* Rola por dentro só quando falta altura; a faixa lateral de 14px mantém visível a marca do item ativo */
+.nav{flex:1;min-height:0;display:flex;flex-direction:column;gap:2px;margin:0 -14px;padding:2px 14px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent}
+.nav:hover,.nav:focus-within{scrollbar-color:var(--nav-3) transparent}
+.nav.more-down{-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),transparent);mask-image:linear-gradient(#000 calc(100% - 28px),transparent)}
+.nav.more-up{-webkit-mask-image:linear-gradient(transparent,#000 28px);mask-image:linear-gradient(transparent,#000 28px)}
+.nav.more-up.more-down{-webkit-mask-image:linear-gradient(transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+.nav-label{font-size:10px;letter-spacing:1.6px;color:var(--nav-muted);padding:clamp(6px,1.6vh,14px) 12px clamp(3px,.6vh,5px);font-weight:600;flex-shrink:0}
 .nav-label:first-child{padding-top:0}
-.nav button{position:relative;border:0;background:none;color:var(--nav-ink);display:flex;gap:11px;align-items:center;text-align:left;padding:0 12px;border-radius:8px;font-size:13px;font-weight:550;min-height:0;height:clamp(28px,5vh,40px);flex-shrink:0}
+.nav button{position:relative;border:0;background:none;color:var(--nav-ink);display:flex;gap:11px;align-items:center;text-align:left;padding:0 12px;border-radius:8px;font-size:13px;font-weight:550;min-height:0;height:clamp(28px,4.3vh,38px);flex-shrink:0}
 .nav button:hover{background:var(--nav-2);color:#fff}
 .nav button.active{background:var(--nav-3);color:#fff}
 .nav button.active::before{content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--brand)}
@@ -51,7 +57,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .side-act:hover{background:var(--nav-2);color:#fff}
 .side-act.active{background:var(--nav-3);color:#ff7a70}
 .side-act svg{width:17px;height:17px}
-/* Telas muito baixas: a marca sai e o menu continua inteiro, sem rolagem */
+/* Telas baixas: a marca sai e os grupos encolhem antes de a lista precisar rolar */
 @media (max-height:560px){.brand{display:none}.nav-label{padding:5px 12px 2px}.nav button{height:27px}}
 @media (max-height:460px){.nav-label{font-size:0;padding:0;height:1px;background:var(--nav-line);margin:4px 12px;flex-shrink:0}.nav-label:first-child{display:none}.nav button{height:25px}}
 .side-user strong{display:block;color:#fff;font-size:12.5px}

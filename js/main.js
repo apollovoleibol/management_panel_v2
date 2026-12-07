@@ -13,11 +13,28 @@ function renderNav() {
     const badgeLabel = p.id === 'bookings' ? `${badge} teste(s) nas próximas 48 horas` : `${badge} atleta(s) com mensalidade vencida${urgent ? ', alguns há mais de 60 dias' : ''}`;
     html += `<button data-page="${p.id}" class="${S.page === p.id ? 'active' : ''}" ${S.page === p.id ? 'aria-current="page"' : ''}>${icon(p.icon)}${p.label}${!canEdit(p.id) ? `<span class="lock" title="Somente visualização">${icon('eye')}</span>` : badge ? `<span class="count ${urgent ? 'urgent' : ''}" title="${badgeLabel}" aria-label="${badgeLabel}">${badge}</span>` : ''}</button>`;
   });
-  $('#nav').innerHTML = html;
+  const nav = $('#nav');
+  nav.innerHTML = html;
+  navFadeBind(nav);
+  nav.querySelector('button.active')?.scrollIntoView({ block: 'nearest' });
+  navFade();
   const u = me();
   const onSettings = S.page === 'settings';
   $('#sideUser').innerHTML = `<span class="avatar">${initials(u.name)}</span><div class="side-who"><strong>${esc(displayName(u.name))}</strong><small>${esc(u.role)}</small></div><div class="side-actions">${!S.previewRole && apolloHasAthleteAccess() ? `<a class="side-act" href="area-do-atleta.html" title="Ir para a Área do atleta" aria-label="Ir para a Área do atleta">${icon('users')}</a>` : ''}${canView('settings') ? `<button class="side-act ${onSettings ? 'active' : ''}" data-page="settings" title="Configurações" aria-label="Configurações" ${onSettings ? 'aria-current="page"' : ''}>${icon('settings')}</button>` : ''}<button class="side-act" data-act="logout" title="Sair" aria-label="Sair">${icon('logout')}</button></div>`;
   $('#crumb').textContent = PAGES.find(p => p.id === S.page).label;
+}
+// Menu sem altura para todos os itens: a lista rola por dentro e esmaece a borda onde há mais itens
+function navFade() {
+  const nav = $('#nav'); if (!nav) return;
+  const over = nav.scrollHeight - nav.clientHeight > 1;
+  nav.classList.toggle('more-up', over && nav.scrollTop > 1);
+  nav.classList.toggle('more-down', over && nav.scrollTop + nav.clientHeight < nav.scrollHeight - 1);
+}
+function navFadeBind(nav) {
+  if (nav.dataset.fade) return;
+  nav.dataset.fade = '1';
+  nav.addEventListener('scroll', navFade, { passive: true });
+  addEventListener('resize', navFade);
 }
 function render() {
   document.body.classList.toggle('season-archive', archiveActive());

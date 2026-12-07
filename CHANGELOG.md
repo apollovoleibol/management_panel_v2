@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.28.1 · Menu lateral cabe na tela (07/12/2026)
+
+- Com 12 páginas, a lista do menu passava por baixo da pessoa e dos botões Configurações e Sair (em 1366 × 768, 28 px a mais).
+- Itens e espaços mais compactos: o menu inteiro cabe sem rolagem de 520 px a 900 px de altura de tela.
+- Se ainda faltar altura (tela baixa, zoom do navegador ou páginas novas), só a lista do meio rola. A marca e o rodapé com a pessoa ficam fixos, a borda esmaece onde há mais itens e a página aberta fica à vista.
+- Teste novo: `menu-lateral.test.mjs`.
+
 ## v2.28.0 · Fase 1 "não falhar" (07/12/2026)
 
 - **A taxa paga conclui a rematrícula no servidor (migração 076).**
