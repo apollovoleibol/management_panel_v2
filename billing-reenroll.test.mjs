@@ -116,7 +116,7 @@ test('webhook reconhece o janeiro: tipo mensalidade, atleta pela rematrícula, s
   assert.equal(paymentKind({ externalReference: `jan:${RID}` }), 'mensalidade');
   assert.equal(januaryReenrollmentId(`jan:${RID}`), RID); assert.equal(januaryReenrollmentId(`reenroll:${RID}`), null);
   const wh = readFileSync('./supabase/functions/billing-webhook/index.ts', 'utf8');
-  assert.match(wh, /\/\^\(reenroll\(-debt\)\?\|avulsa\|jan\):\//);
+  assert.match(wh, /\/\^\(reenroll\(-debt\)\?\|avulsa\|jan\|uniforme\):\//);
   assert.match(wh, /reenrollmentId\(p\.externalReference\) \|\| januaryReenrollmentId\(p\.externalReference\)/);
 });
 

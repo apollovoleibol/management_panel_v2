@@ -2,7 +2,7 @@
 // Cada evento é gravado uma única vez (billing_events.id) e depois aplicado às tabelas de mensalidades.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
-import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, eventInstant } from '../_shared/billing-kind.mjs';
+import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, uniformOrderId, eventInstant } from '../_shared/billing-kind.mjs';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
@@ -126,7 +126,8 @@ Deno.serve(async request => {
       // Em produção a chave não tem acesso a ela (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
       // Cobranças avulsas lançadas pela administração ("avulsa:<uuid>", Mensalidades v3) também não.
       // Janeiro da rematrícula ("jan:<rematrícula>", billing-reenroll) também é avulsa no Asaas.
-      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan):/.test(String(p.externalReference || ''));
+      // Pedido de uniforme ("uniforme:<pedido>", uniform-order, migração 078) também.
+      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan|uniforme):/.test(String(p.externalReference || ''));
       const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
@@ -143,6 +144,11 @@ Deno.serve(async request => {
       if (!refAthlete && reId) {
         const { data: re } = await admin.from('reenrollments').select('athlete_id').eq('id', reId).maybeSingle().throwOnError();
         refAthlete = re?.athlete_id || null;
+      }
+      const uniformId = uniformOrderId(p.externalReference);
+      if (!refAthlete && uniformId) {
+        const { data: uo } = await admin.from('uniform_orders').select('athlete_id').eq('id', uniformId).maybeSingle().throwOnError();
+        refAthlete = uo?.athlete_id || null;
       }
       // Data e HORA do pagamento: a cobrança do Asaas só traz a data; o instante vem do próprio aviso (dateCreated, horário de
       // Brasília) ou, sem ele, da chegada do aviso. Gravado uma vez só: o primeiro aviso de pago vence (mergePayment preserva).
@@ -168,6 +174,15 @@ Deno.serve(async request => {
         try {
           await admin.rpc('reenroll_debt_paid', { p_athlete: debtRef[1], p_payment_id: p.id, p_value_cents: Math.round(Number(p.value) * 100) }).throwOnError();
         } catch (e) { console.error('reenroll debt paid failed', (e as Error)?.message); }
+      }
+      // Pedido de uniforme: pago → "pago"; cobrança removida ou estornada → "cancelado" (idempotente). Só usa o status e o valor da
+      // consulta ao Asaas. Se falhar, não derruba o aviso: a família confere de novo pelo "Já paguei · atualizar" (uniform-order, pay).
+      if (uniformId && String(evt.event).startsWith('PAYMENT_')) {
+        const st = evt.event === 'PAYMENT_DELETED' || p.status === 'DELETED' ? 'DELETED' : ['PAYMENT_REFUNDED'].includes(evt.event) ? 'REFUNDED' : String(p.status || '');
+        if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DELETED', 'REFUNDED'].includes(st)) {
+          try { await admin.rpc('uniform_order_sync', { p_payment: p.id, p_status: st, p_value_cents: p.value == null ? null : cents(p.value) }).throwOnError(); }
+          catch (e) { console.error('uniform order sync failed', (e as Error)?.message); }
+        }
       }
       // Estorno confirmado pelo Asaas (o pagamento foi reconsultado acima): a devolução do pacote aprovada vira "devolvida"
       if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED'].includes(evt.event)) await settleExitRefund({ admin, env: ENV, paymentId: p.id });

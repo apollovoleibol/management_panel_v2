@@ -206,7 +206,7 @@ function portalEvolution(athlete) {
     <p class="hint">Avaliações técnicas e scout aparecerão aqui quando forem vinculados ao cadastro do atleta.</p></section>`;
 }
 function portalPayments(athlete) {
-  return window.PortalBilling.render(athlete) + portalPaymentHistory(athlete);
+  return window.PortalBilling.render(athlete) + (window.PortalUniforms?.render(athlete) || '') + portalPaymentHistory(athlete);
 }
 function portalPaymentHistory(athlete) {
   const rows = portalInvoices(athlete);

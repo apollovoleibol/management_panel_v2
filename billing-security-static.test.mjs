@@ -35,6 +35,7 @@ const proofs={
  'billing-reprice':[/safeEqual\(request\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/],
  'billing-reenroll':[/safeEqual\(request\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/,/!expected \|\|/],
  'billing-package':[/auth\.getUser\(token\)/,/billing_portal_can_use_athlete/,/v2_my_access/,/safeEqual\(request\.headers\.get\('x-job-token'\)/,/BILLING_JOB_TOKEN/],
+ 'uniform-order':[/auth\.getUser\(token\)/,/billing_portal_can_use_athlete/,/v2_my_access/,/Origin'\) !== origin/],
  'billing-withdraw-guard':[/safeEqual\(request\.headers\.get\('asaas-access-token'\)/,/ASAAS_WITHDRAW_TOKEN/,/status: 'REFUSED'/],
 };
 test('every function with platform JWT verification disabled authenticates inside its own code',()=>{
