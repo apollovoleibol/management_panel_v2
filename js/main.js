@@ -93,6 +93,8 @@ document.addEventListener('click', async e => {
     case 'pending-go': return pendingGo(el.dataset.k);
     case 'ov-tab': { S.ov.tab = el.dataset.v; render(); if ('scroll' in el.dataset) $('#ovInsights')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     case 'ov-risk': { S.ov.riskOpen = !S.ov.riskOpen; render(); if (S.ov.riskOpen) $('#ovRisk')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    case 'ov-health': return ovHealthDialog(el.dataset.k || '');
+    case 'ops-resolve': return opsResolve(el.dataset.id);
     case 'cmdk': return cmdkOpen();
     case 'ov-finance': S.fin.tab = el.dataset.tab; S.fin.alertFilter = ''; return go('finance');
     case 'booking-status': return bookingQuickStatus(id, el.dataset.status);
