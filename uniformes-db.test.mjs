@@ -1,4 +1,4 @@
-// Pedido de uniformes — migração 078 em PostgreSQL descartável (PGlite em .verification). Uso: node uniformes-db.test.mjs
+// Pedido de uniformes — migração 079 em PostgreSQL descartável (PGlite em .verification). Uso: node uniformes-db.test.mjs
 const { PGlite } = await import(process.env.PGLITE_MODULE || './.verification/node_modules/@electric-sql/pglite/dist/index.js');
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ create function private.v2_portal_link(p_athlete uuid) returns boolean language 
 create table public.billing_audit_log(id bigserial primary key, env text, actor uuid, action text not null
   check (action in ('create','charge','charge_cancel')), athlete_id uuid, value_cents int, detail jsonb, at timestamptz default now());
 `);
-await db.exec(readFileSync('supabase/migrations/078_uniformes.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/079_uniformes.sql', 'utf8'));
 await db.exec(`grant usage on schema private, auth to authenticated; grant select on public.app_user, public.v2_staff_stub, public.v2_athlete_access to authenticated;`);
 
 const ADMIN = 'bbbbbbbb-0000-4000-8000-000000000001', FIN = 'bbbbbbbb-0000-4000-8000-000000000002', COACH = 'bbbbbbbb-0000-4000-8000-000000000003';

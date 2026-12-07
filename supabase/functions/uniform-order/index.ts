@@ -1,4 +1,4 @@
-// Pedido de uniformes (migração 078): criar, pagar de novo e cancelar.
+// Pedido de uniformes (migração 079): criar, pagar de novo e cancelar.
 // Toda a regra fica em _shared/uniform-orders.mjs; aqui só entram autenticação, CORS e o Asaas.
 // Família: sessão válida + atleta vinculado (RPC billing_portal_can_use_athlete com o token dela).
 // Equipe (só cancelar pedido não pago): página Mensalidades com edição (v2_my_access).

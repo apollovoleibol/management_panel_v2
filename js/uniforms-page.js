@@ -1,4 +1,4 @@
-/* Huddle · Uniformes (migração 078)
+/* Huddle · Uniformes (migração 079)
    A administração abre um período de encomenda (peças, tamanhos, preços, foto, tabela de medidas, encerramento e equipes),
    acompanha os pedidos (pedido → pago → em produção → pronto para retirada → entregue) e exporta para o fornecedor a grade
    de tamanhos e a lista de quem pagou. Mesma permissão de Mensalidades (administração e financeiro): o técnico não vê.
@@ -32,7 +32,7 @@ async function uniLoad(keepSel = true) {
     if (!keepSel || !UNI.periods.some(p => p.id === UNI.sel)) UNI.sel = UNI.periods[0]?.id || null;
     await uniLoadPeriod();
   } catch (e) {
-    UNI.error = /uniform_periods|does not exist|schema cache/i.test(e?.message || '') ? 'A migração 078 (uniformes) ainda não foi aplicada no banco.' : (e?.message || 'Não foi possível carregar.');
+    UNI.error = /uniform_periods|does not exist|schema cache/i.test(e?.message || '') ? 'A migração 079 (uniformes) ainda não foi aplicada no banco.' : (e?.message || 'Não foi possível carregar.');
   } finally { UNI.loading = false; if (S.page === 'uniformes') render(); }
 }
 async function uniLoadPeriod() {

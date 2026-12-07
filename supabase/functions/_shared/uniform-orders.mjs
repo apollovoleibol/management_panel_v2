@@ -1,4 +1,4 @@
-// Pedido de uniformes (migração 078). A família escolhe peças e tamanhos na Área do Atleta; o preço vem do banco
+// Pedido de uniformes (migração 079). A família escolhe peças e tamanhos na Área do Atleta; o preço vem do banco
 // (public.uniform_order_prepare), nunca do navegador. A cobrança é avulsa no Asaas, com externalReference "uniforme:<pedido>":
 // o billing-webhook reconhece o prefixo, não consulta o Pix Automático e marca o pedido como pago (public.uniform_order_sync).
 import { UserError } from './billing-guard.mjs';
@@ -93,13 +93,16 @@ export async function handleUniform(ctx) {
     if ((count ?? 0) >= MAX_PER_DAY) throw new UserError('Muitos pedidos hoje. Fale com a administração.');
     const { data: prep, error } = await admin.rpc('uniform_order_prepare', { p_athlete: input.athleteId, p_period: input.periodId, p_items: items, p_method: method, p_user: userId, p_env: env });
     if (error) throw dbError(error);
+    let created = null;
     try {
       const customer = await customerFor(admin, asaas, env, input.athleteId, today);
       const description = `Uniformes Apollo · ${prep.title}`.slice(0, 200);
       const pay = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: prep.totalCents / 100, dueDate: prep.dueDate,
         description, externalReference: `uniforme:${prep.orderId}`, fine: { value: 0 }, interest: { value: 0 } });
       if (!pay?.id) throw new Error('O Asaas não devolveu a cobrança.');
+      created = pay.id;
       await admin.from('uniform_orders').update({ asaas_payment_id: pay.id, invoice_url: pay.invoiceUrl || null }).eq('id', prep.orderId).throwOnError();
+      created = null; // cobrança já ligada ao pedido: daqui em diante não é desfeita
       // Mensalidades (administração) mostra a cobrança como avulsa, já ligada ao atleta. Se falhar, o aviso do Asaas grava depois.
       try {
         await ctx.savePayment?.({ env, asaas_payment_id: pay.id, subscription_id: null, athlete_id: input.athleteId, value_cents: Math.round(Number(pay.value) * 100),
@@ -110,7 +113,9 @@ export async function handleUniform(ctx) {
       await audit(admin, env, { actor: userId, action: 'uniform_order', athlete_id: input.athleteId, value_cents: prep.totalCents, detail: { order: prep.orderId, method } });
       return { orderId: prep.orderId, totalCents: prep.totalCents, dueDate: prep.dueDate, productionDays: prep.productionDays ?? null, invoiceUrl: pay.invoiceUrl || null, pix, method };
     } catch (e) {
-      // Nada criado no Asaas: o pedido é descartado para a família poder tentar de novo
+      // Cobrança criada mas não ligada ao pedido: remove no Asaas para não ficar uma cobrança solta
+      if (created) { try { await asaas(`/payments/${encodeURIComponent(created)}`, 'DELETE'); } catch (x) { console.error('uniform-order orphan payment', created, x?.message); } }
+      // Nada ligado no Asaas: o pedido é descartado para a família poder tentar de novo
       await admin.from('uniform_orders').update({ status: 'cancelado', canceled_at: new Date().toISOString(), cancel_reason: 'Falha ao criar a cobrança' })
         .eq('id', prep.orderId).is('asaas_payment_id', null);
       throw e;

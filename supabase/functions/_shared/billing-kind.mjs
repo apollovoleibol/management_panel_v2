@@ -15,7 +15,7 @@ export function paymentKind({ externalReference, subscription = null, ownPackage
   if (REENROLL.test(ref)) return 'rematricula';
   if (JANUARY.test(ref)) return 'mensalidade'; // janeiro gerado pela rematrícula (plano − taxa), fora da assinatura do Asaas
   if (/^avulsa:/.test(ref)) return 'avulsa';
-  if (UNIFORM.test(ref)) return 'avulsa'; // pedido de uniforme pela Área do Atleta (migração 078): cobrança avulsa
+  if (UNIFORM.test(ref)) return 'avulsa'; // pedido de uniforme pela Área do Atleta (migração 079): cobrança avulsa
   if (subscription) return 'mensalidade';
   return null; // desconhecida: não grava tipo (não sobrescreve o que já houver)
 }

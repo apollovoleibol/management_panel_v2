@@ -1,5 +1,5 @@
 // Pedido de uniformes: regras do servidor (uniform-orders.mjs) com banco e Asaas falsos, e as ligações nas telas.
-// Uso: node --test uniformes.test.mjs   (a migração 078 é testada em PGlite por uniformes-db.test.mjs)
+// Uso: node --test uniformes.test.mjs   (a migração 079 é testada em PGlite por uniformes-db.test.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -190,4 +190,15 @@ test('Huddle: página Uniformes com a permissão de Mensalidades e exportações
   assert.match(page, /uniform_size_grid/);
   assert.match(page, /uniform_order_set_status/);
   assert.doesNotMatch(page, /cpf|parent_phone|\bphone\b/i, 'nada de CPF ou telefone na página nem na lista do fornecedor');
+});
+
+test('cobrança criada e não ligada ao pedido é removida no Asaas', async () => {
+  const db = makeDb({ billing_subscriptions: [{ env: 'sandbox', athlete_id: ATH, customer_id: 'c1' }], billing_customers: [{ id: 'c1', asaas_id: 'cus_1' }],
+    uniform_orders: [{ id: ORDER, athlete_id: ATH, status: 'pedido', env: 'sandbox' }] });
+  const from = db.from.bind(db);
+  db.from = t => { const q = from(t); if (t === 'uniform_orders') { const u = q.update.bind(q); q.update = v => { if (v.asaas_payment_id) throw new Error('falha ao gravar'); return u(v); }; } return q; };
+  const asaas = makeAsaas();
+  await assert.rejects(handleUniform(ctxOf(db, asaas, createInput)), /falha ao gravar/);
+  assert.ok(asaas.calls.some(c => c[0] === 'DELETE' && c[1] === '/payments/pay_u1'), 'cobrança solta removida');
+  assert.equal(db.tables.uniform_orders[0].status, 'cancelado');
 });

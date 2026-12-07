@@ -1,4 +1,4 @@
--- 078 · Pedido de uniformes
+-- 079 · Pedido de uniformes
 --
 -- A administração abre um período de encomenda no Huddle (página Uniformes): peças (treino ou jogo, foto, tamanhos, preço,
 -- tabela de medidas), data de encerramento, equipes que podem comprar, fornecedor, prazo de produção e onde retirar.

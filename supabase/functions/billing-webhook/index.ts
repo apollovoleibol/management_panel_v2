@@ -126,7 +126,7 @@ Deno.serve(async request => {
       // Em produção a chave não tem acesso a ela (403) e a consulta derrubava o webhook com 500, pausando a fila do Asaas.
       // Cobranças avulsas lançadas pela administração ("avulsa:<uuid>", Mensalidades v3) também não.
       // Janeiro da rematrícula ("jan:<rematrícula>", billing-reenroll) também é avulsa no Asaas.
-      // Pedido de uniforme ("uniforme:<pedido>", uniform-order, migração 078) também.
+      // Pedido de uniforme ("uniforme:<pedido>", uniform-order, migração 079) também.
       const ownReenroll=/^(reenroll(-debt)?|avulsa|jan|uniforme):/.test(String(p.externalReference || ''));
       const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;

@@ -1,4 +1,4 @@
-/* Uniformes na Área do atleta (migração 078). Lê public.uniform_portal() (só os atletas da conta) e compra pela função
+/* Uniformes na Área do atleta (migração 079). Lê public.uniform_portal() (só os atletas da conta) e compra pela função
    uniform-order, que refaz o preço no servidor: a tela manda só peça, tamanho, quantidade e forma de pagamento.
    Sem período aberto para a equipe do atleta, o cartão só pede para aguardar a abertura pela administração. */
 'use strict';

@@ -8,7 +8,7 @@
   - exportações para o fornecedor: grade de tamanhos por peça e lista de quem pagou (nome, equipe, peça, tamanho e quantidade, sem documento nem contato).
 - **Área do Atleta → aba de pagamentos**: cartão Uniformes. Fechado, mostra "Aguarde a abertura das encomendas pela administração para fazer a compra do seu uniforme". Aberto, a família escolhe peça, tamanho e quantidade, vê a tabela de medidas e paga por Pix ou cartão; depois acompanha o pedido.
 - O pagamento é uma cobrança avulsa no Asaas (`uniforme:<pedido>`), com o preço refeito no servidor. O aviso do Asaas marca o pedido como pago sem consultar o Pix Automático.
-- Banco: migração 078 (tabelas com RLS, funções da família e do servidor). Função nova: `uniform-order`.
+- Banco: migração 079 (tabelas com RLS, funções da família e do servidor). Função nova: `uniform-order`.
 
 ## Meus dados na Área do Atleta (07/12/2026)
 
