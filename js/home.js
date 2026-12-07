@@ -36,7 +36,7 @@ function healthProblems(h) {
     .forEach(c => out.push(`${c.name}: ${c.failures_24h || 1} falha${c.failures_24h === 1 ? '' : 's'} em 24 h`));
   const w = h.webhook || {};
   if (w.stuck > 0) out.push(`${w.stuck} aviso${w.stuck === 1 ? '' : 's'} do Asaas parado${w.stuck === 1 ? '' : 's'} há mais de 15 min`);
-  if (w.open_charges > 0 && (!w.last_received_at || Date.now() - new Date(w.last_received_at) > 864e5)) out.push('Nenhum aviso do Asaas em 24 h, com cobranças em aberto');
+  if (w.missed > 0) out.push(`${w.missed} cobrança${w.missed === 1 ? '' : 's'} vencida${w.missed === 1 ? '' : 's'} há mais de 2 dias ainda pendente${w.missed === 1 ? '' : 's'}: aviso do Asaas perdido`);
   return out;
 }
 const healthExceptions = h => (h && !h.error ? h.exceptions || [] : []).filter(e => e.count > 0);

@@ -6,10 +6,10 @@
   - Antes, o aviso de pagamento do Asaas era gravado, mas a taxa só virava "paga" com a tela da família aberta. Quem pagava no app do banco e não voltava ficava com a rematrícula em andamento, sem a ficha atualizada e sem a mensalidade de 2027.
   - Agora um gatilho no pagamento gravado dá a baixa da taxa e conclui a rematrícula quando nenhuma etapa falta.
   - Se falta etapa, o pagamento fica registrado e a rematrícula vira exceção na Visão geral.
-  - A família e o servidor usam o mesmo código de conclusão.
+  - A família e o servidor usam o mesmo código de conclusão, que trava a rematrícula: se os dois concluírem ao mesmo tempo, a ficha anterior guardada não é sobrescrita.
   - Ao aplicar, a migração também dá baixa em quem já pagou.
 - **Saúde do sistema na Visão geral (só administração e financeiro):**
-  - mostra os processos automáticos com falha e os avisos do Asaas parados ou ausentes há 24 horas;
+  - mostra os processos automáticos com falha, os avisos do Asaas parados e os avisos perdidos (cobrança de produção ainda pendente 2 dias depois de vencer; dia sem pagamento não é falha, e sandbox não conta);
   - lista as exceções com dono: rematrícula paga sem conclusão, taxa paga sem baixa, mensalidade de 2027 com erro, rematrícula concluída sem CPF de quem paga, e falhas registradas pelo servidor;
   - sem problemas, a saudação mostra "Sistema funcionando" e a hora do último aviso do Asaas.
 - **Alertas no celular:** a cada 15 minutos, um problema novo, ou que cresceu, gera aviso para os administradores, com no máximo uma repetição a cada 12 horas.

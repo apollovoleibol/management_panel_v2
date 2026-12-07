@@ -280,7 +280,9 @@ begin
       'stuck', (select count(*) from public.billing_events where processed_at is null and received_at < now() - interval '15 minutes'),
       'errors_24h', (select count(*) from public.billing_events where error is not null and received_at > now() - interval '24 hours'),
       'last_error', (select left(error, 200) from public.billing_events where error is not null order by received_at desc limit 1),
-      'open_charges', (select count(*) from public.billing_payments where status in ('PENDING', 'OVERDUE')))
+      'open_charges', (select count(*) from public.billing_payments where env = 'production' and status in ('PENDING', 'OVERDUE')),
+      -- O Asaas avisa "vencida" no dia seguinte ao vencimento: pendente aqui 2 dias depois = aviso perdido
+      'missed', (select count(*) from public.billing_payments where env = 'production' and status = 'PENDING' and due_date < current_date - 2))
     into v_hook;
   return jsonb_build_object('generated_at', now(), 'cron', v_cron, 'webhook', v_hook, 'exceptions', private.ops_exceptions());
 end $$;
@@ -326,10 +328,10 @@ begin
     v_problems := v_problems || jsonb_build_array(jsonb_build_object('key', 'webhook:stuck', 'count', (s -> 'webhook' ->> 'stuck')::int,
       'title', 'Avisos do Asaas parados', 'body', (s -> 'webhook' ->> 'stuck') || ' aviso(s) de pagamento sem processar há mais de 15 minutos'));
   end if;
-  -- Nenhum aviso do Asaas em 24 horas com cobranças em aberto
-  if (s -> 'webhook' ->> 'open_charges')::int > 0 and coalesce((s -> 'webhook' ->> 'last_received_at')::timestamptz, '-infinity') < now() - interval '24 hours' then
-    v_problems := v_problems || jsonb_build_array(jsonb_build_object('key', 'webhook:silent', 'count', 1,
-      'title', 'Asaas sem avisos há 24 horas', 'body', 'Há cobranças em aberto e nenhum aviso de pagamento chegou: confira o webhook no Asaas'));
+  -- Aviso perdido: cobrança de produção ainda "pendente" 2 dias depois de vencer (dia sem pagamento não é falha)
+  if (s -> 'webhook' ->> 'missed')::int > 0 then
+    v_problems := v_problems || jsonb_build_array(jsonb_build_object('key', 'webhook:missed', 'count', (s -> 'webhook' ->> 'missed')::int,
+      'title', 'Avisos do Asaas perdidos', 'body', (s -> 'webhook' ->> 'missed') || ' cobrança(s) vencida(s) há mais de 2 dias ainda constam como pendentes: confira o webhook no Asaas'));
   end if;
   for p in select x from jsonb_array_elements(s -> 'exceptions') x where (x ->> 'count')::int > 0 and x ->> 'severity' = 'bad' loop
     v_problems := v_problems || jsonb_build_array(jsonb_build_object('key', 'exc:' || (p ->> 'key'), 'count', (p ->> 'count')::int,

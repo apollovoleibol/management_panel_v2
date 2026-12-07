@@ -75,7 +75,7 @@ await db.exec(`
 create function private.reenroll_debt_blocked(p uuid) returns boolean language sql stable as $$ select false $$;
 alter table public.reenrollments add column billing_status text, add column billing_error text, add column billing_at timestamptz;
 create table public.billing_payments(id uuid primary key default gen_random_uuid(), env text default 'production', asaas_payment_id text unique not null,
-  athlete_id uuid, value_cents int, status text, kind text, paid_at_ts timestamptz, updated_at timestamptz not null default now());
+  athlete_id uuid, value_cents int, status text, kind text, due_date date, paid_at_ts timestamptz, updated_at timestamptz not null default now());
 create table public.billing_events(id text primary key, event text, payload jsonb default '{}', received_at timestamptz not null default now(), processed_at timestamptz, error text);
 create table public.notifications(id bigserial primary key, user_id uuid, type text, title text, body text, data jsonb);
 create schema cron;
@@ -164,6 +164,21 @@ assert.equal(await tick(), 0);
 assert.equal((await q(`select count(*)::int n from private.ops_alert_state`))[0].n, 0, 'resolvido: sai do registro');
 await q(`update public.billing_events set processed_at = null where id = 'evt_1'`);
 assert.equal(await tick(), 1, 'voltou: avisa de novo');
+await q(`update public.billing_events set processed_at = now() where id = 'evt_1'`);
+assert.equal(await tick(), 0);
+
+// Dia sem avisos não é falha; cobrança de produção pendente 2 dias depois de vencer é aviso perdido (sandbox não conta)
+await q(`update public.billing_events set received_at = now() - interval '5 days'`);
+await q(`insert into public.billing_payments(env, asaas_payment_id, value_cents, status, kind, due_date) values
+  ('production', 'pay_open', 12000, 'PENDING', 'mensalidade', current_date + 3),
+  ('sandbox', 'pay_sb', 12000, 'PENDING', 'avulsa', current_date - 30)`);
+assert.equal(await tick(), 0, '5 dias sem aviso, cobrança ainda no prazo: sem alarme');
+assert.equal((await q(`select (private.ops_snapshot() -> 'webhook' ->> 'open_charges')::int n`))[0].n, 1, 'sandbox fora da conta');
+await q(`update public.billing_payments set due_date = current_date - 3 where asaas_payment_id = 'pay_open'`);
+assert.equal(await tick(), 1, 'venceu há 3 dias e segue pendente: avisa');
+assert.match((await q(`select title from public.notifications order by id desc limit 1`))[0].title, /Avisos do Asaas perdidos/);
+await q(`update public.billing_payments set status = 'OVERDUE' where asaas_payment_id = 'pay_open'`);
+assert.equal(await tick(), 0, 'o aviso de vencida chegou: resolvido');
 
 // 6) A migração dá baixa em quem pagou antes dela (pagamento gravado sem o gatilho)
 await q(`drop trigger billing_payments_reenroll_fee on public.billing_payments`);
