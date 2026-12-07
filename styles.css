@@ -461,3 +461,9 @@ details.fd-team[open] .chev{transform:rotate(90deg)}
 /* Opções dos menus suspensos legíveis nos dois temas (o Windows desenha a lista com fundo próprio) */
 select option,select optgroup{background-color:var(--surface);color:var(--ink)}
 select option:disabled{color:var(--muted)}
+
+/* Saúde do sistema (Visão geral, migração 076) */
+.health-list{list-style:none;margin:6px 0 0;padding:0}
+.health-list li{padding:8px 0;border-bottom:1px solid var(--line-2);display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.health-list li:last-child{border-bottom:0}
+.health-list .btn{margin-left:auto}

@@ -10,15 +10,76 @@ function finImportAgeDays() {
   return stamps.length ? Math.floor((Date.now() - Math.max(...stamps)) / 864e5) : null;
 }
 
+// O Tecnofit sai na virada para 2027: as tarefas dele deixam de aparecer
+const TECNOFIT_ATE = '2027-01-01';
+const tecnofitAtivo = () => ymd(TODAY) < TECNOFIT_ATE;
+
+/* Saúde do sistema (migração 076): o que o sistema não resolve sozinho, só para administração e financeiro */
+const seesHealth = () => !S.previewRole && typeof APOLLO_AUTH !== 'undefined' && ['admin', 'finance'].includes(APOLLO_AUTH.access?.role);
+function ovHealthLoad(force = false) {
+  if (!seesHealth() || S.ov.healthLoading || typeof financeDbClient !== 'function') return;
+  if (!force && S.ov.healthAt && Date.now() - S.ov.healthAt < 60000) return;
+  S.ov.healthLoading = true;
+  Promise.resolve().then(() => financeDbClient().rpc('ops_health'))
+    .then(({ data, error }) => { S.ov.health = error ? { error: error.message || 'Falha ao consultar' } : data; },
+      e => { S.ov.health = { error: e?.message || 'Falha ao consultar' }; })
+    .finally(() => { S.ov.healthLoading = false; S.ov.healthAt = Date.now(); if (S.page === 'overview') render(); });
+}
+// Função ainda não publicada no banco: não é um problema do sistema, só não há o que mostrar
+const healthMissing = h => /Could not find the function|does not exist|PGRST202/i.test(h?.error || '');
+// Problemas de funcionamento: processo automático falhando, avisos do Asaas parados ou ausentes
+function healthProblems(h) {
+  if (!h || healthMissing(h)) return [];
+  if (h.error) return [`Não foi possível consultar a saúde do sistema: ${h.error}`];
+  const out = [];
+  (h.cron || []).filter(c => c.active !== false && (c.last_status === 'failed' || c.failures_24h > 0))
+    .forEach(c => out.push(`${c.name}: ${c.failures_24h || 1} falha${c.failures_24h === 1 ? '' : 's'} em 24 h`));
+  const w = h.webhook || {};
+  if (w.stuck > 0) out.push(`${w.stuck} aviso${w.stuck === 1 ? '' : 's'} do Asaas parado${w.stuck === 1 ? '' : 's'} há mais de 15 min`);
+  if (w.open_charges > 0 && (!w.last_received_at || Date.now() - new Date(w.last_received_at) > 864e5)) out.push('Nenhum aviso do Asaas em 24 h, com cobranças em aberto');
+  return out;
+}
+const healthExceptions = h => (h && !h.error ? h.exceptions || [] : []).filter(e => e.count > 0);
+function healthTasks() {
+  if (!seesHealth()) return [];
+  ovHealthLoad();
+  const h = S.ov.health, probs = healthProblems(h), tasks = [];
+  if (probs.length) tasks.push({ n: probs.length, title: 'Saúde do sistema', hint: probs.join(' · '), tone: 'bad', btn: 'Ver', attrs: 'data-act="ov-health"' });
+  healthExceptions(h).forEach(e => tasks.push({ n: e.count, title: e.title, hint: `${e.hint} · ${e.owner}`, tone: e.severity === 'bad' ? 'bad' : 'warn', btn: 'Ver lista', attrs: `data-act="ov-health" data-k="${esc(e.key)}"` }));
+  return tasks;
+}
+const healthAgo = iso => { if (!iso) return 'nunca'; const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4)); return m < 60 ? `há ${m} min` : m < 2880 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`; };
+function ovHealthDialog(key = '') {
+  const h = S.ov.health;
+  if (!h || h.error) return toast(h?.error ? `Não foi possível consultar: ${h.error}` : 'Carregando a saúde do sistema…', !!h?.error);
+  const when = iso => iso ? esc(new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })) : '—';
+  const exc = healthExceptions(h).filter(e => !key || e.key === key);
+  const list = e => `<section class="mt"><h3>${esc(e.title)} <span class="muted">(${e.count})</span></h3><p class="muted small">${esc(e.hint)} · ${esc(e.owner)}</p>
+    <ul class="health-list">${(e.items || []).map(i => `<li><b>${esc(i.name || '')}</b>${i.detail ? ` · ${esc(i.detail)}` : ''}${i.since ? ` <span class="muted small">· ${when(i.since)}</span>` : ''}
+      ${e.key === 'ops_events' && i.id ? ` <button class="btn sm ghost" data-act="ops-resolve" data-id="${esc(String(i.id))}">Resolvido</button>` : ''}</li>`).join('')}</ul>
+    ${e.count > (e.items || []).length ? `<p class="muted small">Mostrando ${(e.items || []).length} de ${e.count}.</p>` : ''}</section>`;
+  const sys = key ? '' : `<section><h3>Processos automáticos</h3><ul class="health-list">${(h.cron || []).map(c => `<li><b>${esc(c.name)}</b> · ${c.last_status === 'failed' ? '<span class="tag st-bad nodot">falhou</span>' : c.last_status ? 'ok' : 'sem execução'} · última ${healthAgo(c.last_start)}${c.failures_24h ? ` · ${c.failures_24h} falha(s) em 24 h` : ''}</li>`).join('') || '<li class="muted">Nenhum processo agendado.</li>'}</ul>
+    <h3 class="mt">Avisos do Asaas</h3><p>Último aviso ${healthAgo(h.webhook?.last_received_at)} · ${h.webhook?.stuck || 0} parado(s) · ${h.webhook?.errors_24h || 0} com erro em 24 h${h.webhook?.last_error ? `<br><span class="muted small">Último erro: ${esc(h.webhook.last_error)}</span>` : ''}</p></section>`;
+  openDialog(`${dHead('Visão geral', key ? 'Exceção para tratar' : 'Saúde do sistema', `Consultado ${healthAgo(h.generated_at)}`)}<div class="d-body">${sys}${exc.map(list).join('') || (key ? '<p class="muted">Nada pendente aqui.</p>' : '')}</div>`);
+}
+async function opsResolve(id) {
+  try {
+    const { error } = await financeDbClient().rpc('ops_event_resolve', { p_id: Number(id) });
+    if (error) throw error;
+    toast('Marcado como resolvido.'); closeDialog(); ovHealthLoad(true);
+  } catch (e) { toast(`Não foi possível marcar: ${e.message || e}`, true); }
+}
+
 // Todas as tarefas do dia num lugar só; cada uma leva direto à lista ou à página certa
 function ovTasks() {
   const tasks = [], mine = myTeamIds();
   const add = t => { if (t.n) tasks.push(t); };
+  healthTasks().forEach(add);
   if (showsLeadCards()) {
     [['stale', 'Registrar resultado de testes', 'Compareceu, faltou, aprovado ou reprovado', b => b.date, 'Registrar', d => d >= 3 ? 'bad' : 'warn'],
      ['guardian', 'Completar dados do responsável', 'Menores agendados sem o WhatsApp do responsável legal', b => b.createdAt || b.date, 'Completar', () => 'warn'],
      ['approved', 'Aprovados sem cadastro', 'Enviar o link do cadastro e acompanhar', b => b.approvedAt || b.date, 'Ver lista', d => d >= 14 ? 'warn' : ''],
-     ['registered', 'Inserir no Tecnofit', 'Cadastro concluído, falta a inserção manual', b => b.approvedAt || b.date, 'Ver lista', d => d >= 7 ? 'warn' : '']]
+     ...(tecnofitAtivo() ? [['registered', 'Inserir no Tecnofit', 'Cadastro concluído, falta a inserção manual', b => b.approvedAt || b.date, 'Ver lista', d => d >= 7 ? 'warn' : '']] : [])]
       .forEach(([k, title, hint, since, btn, tone]) => {
         const list = BOOKINGS.filter(b => mine.includes(b.teamId) && BOOKING_FILTERS[k][1](b));
         const oldest = list.reduce((m, b) => Math.max(m, ovDaysSince(since(b)) ?? 0), 0);
@@ -34,7 +95,7 @@ function ovTasks() {
     const toReview = open.reduce((n, r) => n + r.pending.length, 0);
     add({ n: open.length, title: `Fechar a folha de ${MONTHS[prev.getMonth()]}`, hint: `${toReview ? `${toReview} lançamento${toReview === 1 ? '' : 's'} para revisar · ` : ''}${money(open.reduce((n, r) => n + r.total, 0))} a pagar`, tone: TODAY.getDate() > 10 ? 'bad' : 'warn', btn: 'Abrir folha', attrs: 'data-page="payments"' });
   }
-  if (seesFinance()) {
+  if (seesFinance() && tecnofitAtivo()) {
     const age = finImportAgeDays();
     if (age === null || age > 10) add({ n: icon('upload'), title: 'Importar relatórios do Tecnofit', hint: age === null ? 'Nenhum relatório importado ainda' : `Última importação há ${age} dias: o Financeiro está desatualizado`, tone: age === null || age > 35 ? 'bad' : 'warn', btn: 'Importar', attrs: 'data-act="ov-finance" data-tab="imports"' });
   }
@@ -93,5 +154,8 @@ function ovUpcomingHTML() {
 function ovGreeting(tasks) {
   const h = new Date().getHours(), first = String(me()?.name || '').replace(/^Prévia · /, '').split(' ')[0];
   const tests48 = canView('bookings') ? BOOKINGS.filter(b => myTeamIds().includes(b.teamId) && !b.archived && b.status !== 'Cancelado' && parseLocal(b.date) >= NOW && parseLocal(b.date) - NOW <= 48 * 36e5).length : 0;
-  return `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${first ? ', ' + esc(first) : ''}. ${tasks.length ? payPlural(tasks.length, 'pendência', 'pendências') : 'Tudo em dia'}${tests48 ? ` · ${payPlural(tests48, 'teste', 'testes')} em 48 h` : ''}.`;
+  // Administração e financeiro: uma linha de confiança quando nada está quebrado
+  const hs = seesHealth() && S.ov.health && !S.ov.health.error && !healthProblems(S.ov.health).length
+    ? ` · Sistema funcionando, último aviso do Asaas ${healthAgo(S.ov.health.webhook?.last_received_at)}` : '';
+  return `${h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}${first ? ', ' + esc(first) : ''}. ${tasks.length ? payPlural(tasks.length, 'pendência', 'pendências') : 'Tudo em dia'}${tests48 ? ` · ${payPlural(tests48, 'teste', 'testes')} em 48 h` : ''}${hs}.`;
 }

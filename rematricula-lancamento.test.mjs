@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const js = readFileSync('js/rematricula.js', 'utf8');
+// Quebras de linha do Windows (checkout com autocrlf) não podem mudar onde uma função termina
+const js = readFileSync('js/rematricula.js', 'utf8').replace(/\r\n/g, '\n');
 const html = readFileSync('rematricula.html', 'utf8');
 const fnBody = name => { const i = js.indexOf(`function ${name}(`); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\n}\n', i)); };
 

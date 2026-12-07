@@ -1,5 +1,25 @@
 # Histórico de versões
 
+## v2.28.0 · Fase 1 "não falhar" (07/12/2026)
+
+- **A taxa paga conclui a rematrícula no servidor (migração 076).**
+  - Antes, o aviso de pagamento do Asaas era gravado, mas a taxa só virava "paga" com a tela da família aberta. Quem pagava no app do banco e não voltava ficava com a rematrícula em andamento, sem a ficha atualizada e sem a mensalidade de 2027.
+  - Agora um gatilho no pagamento gravado dá a baixa da taxa e conclui a rematrícula quando nenhuma etapa falta.
+  - Se falta etapa, o pagamento fica registrado e a rematrícula vira exceção na Visão geral.
+  - A família e o servidor usam o mesmo código de conclusão.
+  - Ao aplicar, a migração também dá baixa em quem já pagou.
+- **Saúde do sistema na Visão geral (só administração e financeiro):**
+  - mostra os processos automáticos com falha e os avisos do Asaas parados ou ausentes há 24 horas;
+  - lista as exceções com dono: rematrícula paga sem conclusão, taxa paga sem baixa, mensalidade de 2027 com erro, rematrícula concluída sem CPF de quem paga, e falhas registradas pelo servidor;
+  - sem problemas, a saudação mostra "Sistema funcionando" e a hora do último aviso do Asaas.
+- **Alertas no celular:** a cada 15 minutos, um problema novo, ou que cresceu, gera aviso para os administradores, com no máximo uma repetição a cada 12 horas.
+- **Pix sem QR Code:** a função `billing-asaas` registra a falha em vez de devolver o Pix vazio em silêncio.
+- **Tecnofit:** a partir de 01/01/2027, saem da Visão geral as tarefas "Inserir no Tecnofit" e "Importar relatórios do Tecnofit".
+- Testes novos:
+  - `nao-falhar-db.test.mjs`: PostgreSQL descartável;
+  - `nao-falhar.test.mjs`.
+- O teste da tela inicial da rematrícula passou a ignorar a diferença de quebras de linha do Windows.
+
 ## Rematrícula 2027: tela inicial sem o item do Pix (07/12/2026)
 
 - A lista "Para a rematrícula, tenha em mãos" não mostra mais o item "Pix de R$ 40,00 da taxa de rematrícula". A etapa de pagamento continua igual. `rematricula.js?v=26`.

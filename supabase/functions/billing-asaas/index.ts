@@ -358,6 +358,10 @@ Deno.serve(async request => {
       const remote = await asaas(`/payments/${encodeURIComponent(p.asaas_payment_id)}`);
       if (!['PENDING', 'OVERDUE'].includes(remote.status)) return json(409, { error: 'Esta cobrança não está mais em aberto no Asaas.' });
       const q = ['PIX', 'UNDEFINED', 'BOLETO'].includes(remote.billingType) ? await asaas(`/payments/${encodeURIComponent(p.asaas_payment_id)}/pixQrCode`).catch(() => null) : null;
+      // Pix sem QR Code: a mensagem de WhatsApp sairia sem o copia e cola. Fica registrado para a administração (saúde do sistema, 076).
+      if (['PIX', 'UNDEFINED', 'BOLETO'].includes(remote.billingType) && !q?.payload) {
+        await admin.from('ops_events').insert({ kind: 'pix_empty', ref: p.asaas_payment_id, detail: `Cobrança ${remote.billingType} sem Pix copia e cola` }).then(() => null, () => null);
+      }
       return json(200, { payload: q?.payload || null, valueCents: Math.round(Number(remote.value) * 100), invoiceUrl: remote.invoiceUrl || null });
     }
 
