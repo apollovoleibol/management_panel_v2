@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll,teams: renderTeams, packages: renderPackages, feeder: renderFeeder, billing: renderBilling, payments: renderPayments, finance: renderFinanceV3, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, packages: renderPackages, feeder: renderFeeder, billing: renderBilling, payments: renderPayments, finance: renderFinanceV3, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 function renderNav() {
   let html = '', group = '';
@@ -11,7 +11,7 @@ function renderNav() {
     const badge = p.id === 'bookings' ? BOOKINGS.filter(b => !b.archived && b.status === 'Agendado' && parseLocal(b.date) > NOW && parseLocal(b.date) - NOW <= 48 * 36e5).length : p.id === 'finance' ? (FIN_REPORTS.open ? new Set(finAlertRows().map(r => r.clientId)).size : 0) : 0;
     const urgent = p.id === 'finance' && FIN_REPORTS.open && finAlertRows().some(r => r.days > 60);
     const badgeLabel = p.id === 'bookings' ? `${badge} teste(s) nas próximas 48 horas` : `${badge} atleta(s) com mensalidade vencida${urgent ? ', alguns há mais de 60 dias' : ''}`;
-    html += `<button data-page="${p.id}" class="${S.page === p.id ? 'active' : ''}" ${S.page === p.id ? 'aria-current="page"' : ''}>${icon(p.icon)}${p.label}${!canEdit(p.id) ? `<span class="lock" title="Somente visualização">${icon('eye')}</span>` : badge ? `<span class="count ${urgent ? 'urgent' : ''}" title="${badgeLabel}" aria-label="${badgeLabel}">${badge}</span>` : ''}</button>`;
+    html += `<button data-page="${p.id}" class="${S.page === p.id ? 'active' : ''}" ${S.page === p.id ? 'aria-current="page"' : ''}>${icon(p.icon)}${p.label}${!canEdit(p.id) && p.id !== 'comunicados' ? `<span class="lock" title="Somente visualização">${icon('eye')}</span>` : badge ? `<span class="count ${urgent ? 'urgent' : ''}" title="${badgeLabel}" aria-label="${badgeLabel}">${badge}</span>` : ''}</button>`;
   });
   const nav = $('#nav');
   nav.innerHTML = html;

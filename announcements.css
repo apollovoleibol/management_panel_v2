@@ -1,0 +1,14 @@
+/* Huddle · Comunicados (migração 080) */
+.an-compose .an-actions{justify-content:flex-end}
+.an-compose .field[hidden]{display:none}
+.an-list{display:flex;flex-direction:column}
+.an-card{padding:16px 20px;border-bottom:1px solid var(--line-2)}
+.an-card:last-child{border-bottom:0}
+.an-card.is-off{opacity:.62}
+.an-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.an-top h3{font-size:15px;margin:0 0 2px}
+.an-body{white-space:pre-line;word-break:break-word;margin:10px 0 12px;color:var(--ink-2);font-size:13.5px;line-height:1.5;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.an-read{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.an-read .bar{flex:0 0 140px}
+.an-actions{display:flex;gap:8px;flex-wrap:wrap}
