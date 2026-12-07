@@ -67,7 +67,7 @@
       <b class="${h.status === 'recusado' ? 'pp-bad' : h.status === 'pendente' ? 'pp-wait' : ''}">${esc(STATUS[h.status] || h.status)}</b></div>`).join('')}</section>`;
   }
 
-  // Aba Cadastro: os dados do atleta e do responsável, com o que a família pode mudar
+  // Aba Cadastro: os dados do atleta e do responsável, com o que pode mudar na hora
   function section(athlete) {
     const id = athlete.id, p = PP.data[id];
     if (PP.error[id] === 'missing') return '';

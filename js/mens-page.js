@@ -62,7 +62,7 @@ function mensMinor(a) {
   if (a?.birth) { const b = parseYmd(a.birth); return b > new Date(TODAY.getFullYear() - 18, TODAY.getMonth(), TODAY.getDate()); }
   return isMinorTeam(teamOf(a?.teamId)) || !!a?.parentName;
 }
-const MENS_METHOD = { pix: 'Pix mensal', card: 'Cartão recorrente', pixauto: 'Pix Automático', pkg: 'Pacote', choice: 'A família escolhe', pending: 'Aguardando ativação', none: 'Sem mensalidade' };
+const MENS_METHOD = { pix: 'Pix mensal', card: 'Cartão recorrente', pixauto: 'Pix Automático', pkg: 'Pacote', choice: 'Escolha na Área do atleta', pending: 'Aguardando ativação', none: 'Sem mensalidade' };
 function mensSubOf(athleteId) { return MENS.subs.find(s => s.athlete_id === athleteId && !['canceled', 'expired'].includes(s.status)); }
 function mensMethodKey(sub, pkg) {
   if (pkg) return 'pkg';
@@ -258,7 +258,7 @@ function mensShortfallBlock(ch, edit) {
   const done = ch.shortfall_resolved_at, linked = ch.shortfall_payment_id && mensFindCharge(ch.shortfall_payment_id);
   const small = ch.shortfall_cents < 500;
   return `<div class="ms-shortfall ${done ? 'is-done' : ''}"><div><b>${done ? 'Diferença resolvida' : 'Diferença a cobrar'} · ${money(ch.shortfall_cents)}</b>
-    <small>Paga depois do vencimento por ${money(ch.value_cents || 0)}, mas o devido no dia era ${money(ch.shortfall_expected_cents || 0)} (valor integral + multa e juros). Provavelmente a família usou um Pix gerado antes do vencimento. O contrato (cláusula 4.3) permite cobrar a diferença à parte, informando o cálculo.</small>
+    <small>Paga depois do vencimento por ${money(ch.value_cents || 0)}, mas o devido no dia era ${money(ch.shortfall_expected_cents || 0)} (valor integral + multa e juros). Provavelmente quem pagou usou um Pix gerado antes do vencimento. O contrato (cláusula 4.3) permite cobrar a diferença à parte, informando o cálculo.</small>
     ${done ? `<small class="ms-shortfall-note">${esc(ch.shortfall_note || 'Resolvida')}${linked ? ` · <button type="button" class="ms-link" data-act="ms-charge" data-id="${esc(linked.id)}">ver a cobrança</button>` : ''}</small>`
       : small ? '<small class="ms-shortfall-note">Abaixo do mínimo de R$ 5,00 do Asaas: não dá para cobrar sozinha. Dispense ou inclua numa próxima cobrança avulsa.</small>' : ''}</div>
     ${!done && edit ? `<div class="ms-shortfall-actions">${small ? '' : `<button class="btn sm primary" data-act="ms-shortfall-charge" data-id="${esc(ch.id)}" data-edit>${icon('plus')} Cobrar diferença</button>`}<button class="btn sm ghost" data-act="ms-shortfall-waive" data-id="${esc(ch.id)}" data-edit>Dispensar</button></div>` : ''}</div>`;
@@ -266,7 +266,7 @@ function mensShortfallBlock(ch, edit) {
 function mensShortfallWaive(id) {
   const ch = mensFindCharge(id); if (!ch) return;
   openDialog(dHead('Mensalidades', 'Dispensar a diferença', `${money(ch.shortfall_cents)} da mensalidade de ${esc(mensMonthLabel(MC.monthKey(ch)))}. A dispensa fica registrada com o motivo.`) + `<div class="d-body">
-    <div class="field"><label for="msSwReason">Motivo *</label><input class="input" id="msSwReason" maxlength="300" placeholder="Ex.: família avisou do problema no banco; combinado com a direção"></div><div class="err" id="msSwErr" role="alert"></div></div>
+    <div class="field"><label for="msSwReason">Motivo *</label><input class="input" id="msSwReason" maxlength="300" placeholder="Ex.: responsável avisou do problema no banco; combinado com a direção"></div><div class="err" id="msSwErr" role="alert"></div></div>
     <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="msSwSave">${icon('check')} Dispensar diferença</button></div>`);
   $('#msSwSave').onclick = async () => {
     const reason = $('#msSwReason').value.trim(); if (reason.length < 3) return $('#msSwErr').textContent = 'Informe o motivo.';
@@ -346,7 +346,7 @@ function mensChargeDetail(id) {
       ${fact('Equipe', esc(teamOf(r.a.teamId)?.name || '—'))}${fact('Origem', ch.source === 'tecnofit' ? 'Tecnofit (2026)' : 'Asaas')}</dl>
     ${mensShortfallBlock(ch, edit)}
     ${comp.length ? `<div class="ms-comp"><h3>Composição</h3>${comp.map(([l, v]) => `<div class="stat-line"><span>${l}</span><b>${money(v)}</b></div>`).join('')}</div>` : ''}
-    ${ch.source === 'tecnofit' ? '<p class="hint">Débito importado do Tecnofit. O vencimento de referência é o dia 10 da competência. A família quita pelo formulário de rematrícula ou pela mensagem com Pix.</p>' : ''}
+    ${ch.source === 'tecnofit' ? '<p class="hint">Débito importado do Tecnofit. O vencimento de referência é o dia 10 da competência. A quitação é pelo formulário de rematrícula ou pela mensagem com Pix.</p>' : ''}
     ${MC.isOverdue(ch, m.today) && ch.source === 'asaas' ? '<p class="hint">Ao gerar o Pix, o servidor recalcula multa e juros do dia: o valor da mensagem é o mesmo do código.</p>' : ''}
     ${r.states.length ? `<div class="ms-detail-year"><h3>Mês a mês · ${m.year}</h3><div class="ms-detail-tiles">${r.states.map(s => `<div><small>${s.short}</small>${mensTile(r, s)}</div>`).join('')}</div></div>` : ''}
     <div class="ms-contact"><span>${icon('whatsapp')} ${esc(r.payer)}</span><b>${r.phone ? esc(fmtPhone(r.phone)) : 'Sem WhatsApp cadastrado'}</b></div>
@@ -364,7 +364,7 @@ function mensSubBlock(r) {
   const link = s.status === 'pending' ? s.checkout_url : null;
   return `<div class="ms-sub-box"><div><b>Mensalidade recorrente</b> ${billTag(billSubState(s))}<small>${billMethod(s)} · ${money(s.base_cents ?? s.value_cents ?? 0)} · vence todo dia ${esc(s.due_day)}</small></div>
     <div class="ms-sub-actions">${link ? `<button class="btn sm" data-act="bl-copy" data-url="${esc(link)}" title="Copiar o link de cadastro do cartão">${icon('copy')} Link do cartão</button>` : ''}
-      <button class="btn sm sq wa-ghost" data-act="bl-wa" data-id="${esc(s.id)}" title="${['awaiting_choice', 'choosing'].includes(s.status) ? 'Pedir à família que escolha a forma de pagamento' : 'Enviar o link da mensalidade'} por WhatsApp" aria-label="Enviar mensagem por WhatsApp">${icon('whatsapp')}</button>
+      <button class="btn sm sq wa-ghost" data-act="bl-wa" data-id="${esc(s.id)}" title="${['awaiting_choice', 'choosing'].includes(s.status) ? 'Pedir a escolha da forma de pagamento' : 'Enviar o link da mensalidade'} por WhatsApp" aria-label="Enviar mensagem por WhatsApp">${icon('whatsapp')}</button>
       ${s.status === 'active' ? `<button class="btn sm" data-act="bl-sync" data-id="${esc(s.id)}" title="Buscar cobranças no Asaas">${icon('refresh')}</button>` : ''}
       <button class="btn sm danger" data-act="bl-cancel" data-id="${esc(s.id)}" data-edit title="Cancelar mensalidade">${icon('x')}</button></div></div>`;
 }
@@ -443,7 +443,7 @@ async function mensNewCharge(athleteId = '', preset = null) {
   if (!canEdit('billing')) return toast('Seu perfil não pode lançar cobranças.', true);
   const pool = ATHLETES.filter(a => a.active).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const cfg = mensSettings(), due = new Date(Date.parse(`${mensToday()}T12:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10);
-  openDialog(dHead('Mensalidades', preset?.shortfallOf ? 'Cobrar diferença' : 'Nova cobrança', preset?.shortfallOf ? 'Diferença de mensalidade paga em atraso por menos que o devido (contrato, cláusula 4.3). O valor é calculado pelo servidor e a descrição informa o cálculo à família.' : 'Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência…). Para a mensalidade de todo mês, use “Nova mensalidade recorrente”.') + `<form id="msChargeForm" class="d-body" novalidate>
+  openDialog(dHead('Mensalidades', preset?.shortfallOf ? 'Cobrar diferença' : 'Nova cobrança', preset?.shortfallOf ? 'Diferença de mensalidade paga em atraso por menos que o devido (contrato, cláusula 4.3). O valor é calculado pelo servidor e a descrição mostra o cálculo para quem paga.' : 'Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência…). Para a mensalidade de todo mês, use “Nova mensalidade recorrente”.') + `<form id="msChargeForm" class="d-body" novalidate>
     <div class="field"><label for="msCAth">Atleta *</label><input class="input" id="msCAth" list="msCAthList" placeholder="Digite o nome…" autocomplete="off" value="${esc(ATHLETES.find(a => a.id === athleteId)?.name || '')}"><datalist id="msCAthList">${pool.map(a => `<option value="${esc(a.name)}">${esc(teamOf(a.teamId)?.name || '')}</option>`).join('')}</datalist></div>
     <fieldset class="bl-payer"><legend id="msCPayerT">Quem paga</legend>
       <div class="row2"><div class="field"><label for="msCName">Nome *</label><input class="input" id="msCName"></div><div class="field"><label for="msCDoc">CPF *</label><input class="input" id="msCDoc" inputmode="numeric" placeholder="000.000.000-00"></div></div>

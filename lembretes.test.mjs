@@ -67,5 +67,5 @@ test('carregar lembretes nunca derruba a página, e vale para todos os perfis', 
   assert.match(load, /try \{\s*const rem = await financeDbClient\(\)\.rpc\('reenroll_reminder_panel', \{ p_season: 2027 \}\);\s*RE\.remindOk = !rem\.error;/);
   assert.match(load, /\} catch \{ RE\.remindOk = false; \}/);
   assert.ok(load.indexOf('reenroll_reminder_panel') > load.indexOf('if (reCanFee()) {') && !/if \(reCanFee\(\)\) \{[^}]*reenroll_reminder_panel/.test(load), 'fora do bloco do financeiro');
-  assert.match(html, /js\/reenroll-page\.js\?v=5/); assert.match(html, /reenroll\.css\?v=2/);
+  assert.match(html, /js\/reenroll-page\.js\?v=[5-9]/); assert.match(html, /reenroll\.css\?v=2/);
 });

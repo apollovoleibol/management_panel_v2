@@ -84,7 +84,7 @@ function trainingCancelForm(tid, date) {
   const tests = BOOKINGS.filter(b => b.teamId === tid && b.date.slice(0, 10) === date && !b.archived && b.status !== 'Cancelado').length;
   openDialog(dHead('Sinalizar que não haverá treino', esc(t.name), `${fmtDate(parseYmd(date))}${s ? ` · ${s.start}–${s.end}` : ''}`) + `<div class="d-body">
     <div class="field"><label for="tcReason">Motivo</label><select class="input" id="tcReason">${Object.entries(TRAINING_REASONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-    <div class="field"><label for="tcNote">Observação <span class="muted">(as famílias veem só o motivo)</span></label><textarea class="input" id="tcNote" rows="2" maxlength="200"></textarea></div>
+    <div class="field"><label for="tcNote">Observação <span class="muted">(atletas e responsáveis veem só o motivo)</span></label><textarea class="input" id="tcNote" rows="2" maxlength="200"></textarea></div>
     ${late ? '<p class="hint">Cancelamento em cima da hora: a reposição fica pendente até o técnico remarcar o treino ou estender os próximos.</p>'
       : '<label class="check"><input type="checkbox" id="tcMakeup"> O treino será reposto (fica como reposição pendente)</label>'}
     ${tests ? `<p class="hint">Há ${tests} teste(s) marcado(s) neste treino que precisarão ser reagendados.</p>` : ''}

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## Sem "família" nas telas (07/12/2026)
+
+- Huddle, Área do Atleta e mensagens do servidor falam de atleta, responsável, contato ou Área do Atleta. Quem acessa é o atleta (adulto) ou o responsável.
+- Migração 081 troca só o texto das mensagens do servidor (aprovação de dados, lembretes e recusa do Pix da taxa).
+
 ## Pedido de uniformes (07/12/2026)
 
 - **Huddle → Uniformes** (Finanças; mesma permissão de Mensalidades, o técnico não vê):
@@ -10,23 +15,23 @@
 - O pagamento é uma cobrança avulsa no Asaas (`uniforme:<pedido>`), com o preço refeito no servidor. O aviso do Asaas marca o pedido como pago sem consultar o Pix Automático.
 - Banco: migração 079 (tabelas com RLS, funções da Área do Atleta e do servidor). Função nova: `uniform-order`.
 
-## Comunicados para a família (07/12/2026)
+## Comunicados para atletas e responsáveis (07/12/2026)
 
 - **Huddle → Comunicados** (menu Operação): aviso escrito para todos os atletas ativos, um núcleo ou uma equipe, com quantos já leram e a lista de quem ainda não leu.
   - Administração e coordenação enviam para qualquer público; o técnico só para as próprias equipes e vê a leitura só dos atletas delas. Atendimento e financeiro acompanham.
-  - Depois de enviado o texto não muda; "Tirar do ar" esconde da família e mantém o registro.
-- **Área do Atleta → Início**: comunicados novos aparecem no topo, juntando todos os atletas da conta; abrir marca como lido para a família.
-- Regras no servidor (migração 080), texto simples sempre escapado. Aviso no celular para a família fica para a próxima etapa.
+  - Depois de enviado o texto não muda; "Tirar do ar" esconde da Área do Atleta e mantém o registro.
+- **Área do Atleta → Início**: comunicados novos aparecem no topo, juntando todos os atletas da conta; abrir marca como lido para o atleta.
+- Regras no servidor (migração 080), texto simples sempre escapado. Aviso no celular fica para a próxima etapa.
 
 ## Meus dados na Área do Atleta (07/12/2026)
 
-- **Aba "Meus dados"** (antes "Cadastro"): a família atualiza sozinha, com registro de quem mudou, o quê e quando:
+- **Aba "Meus dados"** (antes "Cadastro"): atleta ou responsável atualiza sozinho, com registro de quem mudou, o quê e quando:
   - na hora: WhatsApp e e-mail, endereço (com busca do CEP), contato de emergência e ficha de saúde;
   - com aprovação da secretaria: nome, data de nascimento, CPF do atleta e troca de responsável (nome e CPF).
 - Mesmas regras e formatos da rematrícula, validados no servidor (migração 078): CPF válido, menor sempre com responsável, telefone com DDD.
 - Enquanto a rematrícula 2027 está em andamento, o cadastro muda só por ela (a conclusão gravaria por cima). A aba mostra o atalho para continuar a rematrícula.
 - **Ficha de saúde com validade**: 12 meses depois da última revisão (por aqui ou pela rematrícula), a Início pede para revisar.
-- **Huddle → Visão geral → "Dados para aprovar"**: administração, coordenação e atendimento conferem o pedido (de → para) e aprovam ou recusam com uma resposta que a família vê. O técnico não vê o histórico (CPF e saúde).
+- **Huddle → Visão geral → "Dados para aprovar"**: administração, coordenação e atendimento conferem o pedido (de → para) e aprovam ou recusam com uma resposta que aparece na Área do Atleta. O técnico não vê o histórico (CPF e saúde).
 - **Pagador acompanha**: mudou o contato ou o nome de quem paga, o cadastro de cobrança é atualizado e o Asaas recebe os dados novos (billing-reenroll, a cada 5 minutos, mesmo com a geração desligada). CPF de quem paga trocado com mensalidade ativa vira falha registrada para o financeiro trocar o pagador.
 
 ## Marca Huddle no menu lateral (07/12/2026)

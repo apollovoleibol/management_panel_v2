@@ -61,12 +61,12 @@
     .filter((p, i, all) => all.findIndex(x => x.athlete_id === p.athlete_id) === i).slice(0, 4).forEach((p, i) => {
       const days = [12, 6, 23, 3][i]; p.paid_at = addD(p.due_date, days); p.paid_at_ts = `${p.paid_at}T19:4${i}:00-03:00`; p.value_cents = p.base_cents; p.policy_snapshot = structuredClone(policy);
       p.shortfall_expected_cents = lateQuote(p.base_cents, days); p.shortfall_cents = p.shortfall_expected_cents - p.value_cents;
-      if (i === 3) Object.assign(p, { shortfall_resolved_at: `${today}T10:00:00-03:00`, shortfall_note: 'Dispensada: família avisou do problema no banco' });
+      if (i === 3) Object.assign(p, { shortfall_resolved_at: `${today}T10:00:00-03:00`, shortfall_note: 'Dispensada: responsável avisou do problema no banco' });
     });
   const offersFor = season => TEAMS.filter(t => t.active !== false).flatMap(t => plansOfTeam(t.id).map(p => {
     const s0 = (t.schedule || [])[0], days = (t.schedule || []).map(s => s.day).slice(0, p.days);
     return { key: `${t.id}-${p.days}x-${season}`, team_id: t.id, label: t.name, freq: `${p.days}x por semana`, days: MensCore.daysText(days), time_label: s0 ? `${s0.start}–${s0.end}` : '', fee_cents: p.value, is_active: true, location: nucleusOf(t.n)?.venue || '', athletes: athletesOnPlan(p.id).filter(a => a.teamId === t.id).length,
-      // 2027 = ciclo em rematrícula: opções já escolhidas por famílias ficam travadas (como o servidor faz)
+      // 2027 = ciclo em rematrícula: opções já escolhidas na rematrícula ficam travadas (como o servidor faz)
       reenroll_season: season === 2027, enroll_season: season === 2027, locked: season === 2027 && p.days > 1 };
   }));
 
@@ -119,8 +119,8 @@
         return { data: { payload: `00020101021226820014br.gov.bcb.pix2560pix.asaas.com/qr/cobv/DEMONSTRACAO-${pay.asaas_payment_id}5204000053039865406${(total / 100).toFixed(2)}5802BR5914APOLLO VOLEI6009SAO PAULO62070503***6304DEMO`, valueCents: total }, error: null };
       }
       if (body.action === 'debt_pix') {
-        // Como em produção: só existe Pix se a família já gerou no formulário de rematrícula (aqui, um em cada três)
-        if (ATHLETES.findIndex(a => a.id === body.athleteId) % 3) return { data: null, error: { message: 'sem Pix', context: new Response(JSON.stringify({ error: 'A família ainda não gerou o Pix do débito: a mensagem leva o link da rematrícula.' })) } };
+        // Como em produção: só existe Pix se ele já foi gerado no formulário de rematrícula (aqui, um em cada três)
+        if (ATHLETES.findIndex(a => a.id === body.athleteId) % 3) return { data: null, error: { message: 'sem Pix', context: new Response(JSON.stringify({ error: 'O Pix do débito ainda não foi gerado: a mensagem leva o link da rematrícula.' })) } };
         const cents = DB.debts.filter(d => d.athlete_id === body.athleteId && d.status === 'aberto').reduce((n, d) => n + d.amount_cents, 0);
         return { data: { payload: `00020101021226820014br.gov.bcb.pix2560pix.asaas.com/qr/cobv/DEMONSTRACAO-DEBITO5204000053039865406${(cents / 100).toFixed(2)}5802BR6304DEMO`, valueCents: cents }, error: null };
       }

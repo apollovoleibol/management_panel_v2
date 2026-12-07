@@ -33,7 +33,7 @@ create function private.v2_can(p_page text, p_mode text default 'view') returns 
   select coalesce((select p_mode = 'view' or s.can_edit from public.v2_staff_stub s where s.uid = auth.uid()), false) $$;
 create function private.v2_team_scope(p_team uuid) returns boolean language sql stable as $$
   select private.v2_role() <> 'coach' or exists (select 1 from public.team_coaches tc where tc.team_id = p_team and tc.coach_id = auth.uid()) $$;
--- Vínculo família ↔ atleta (015): aqui, uma tabela simples
+-- Vínculo conta ↔ atleta (015): aqui, uma tabela simples
 create table public.link_stub(uid uuid, athlete uuid);
 create function private.v2_portal_link(p_athlete uuid) returns boolean language sql stable as $$
   select exists (select 1 from public.link_stub l where l.uid = auth.uid() and l.athlete = p_athlete) $$;
@@ -46,7 +46,11 @@ const mig = f => db.exec(readFileSync('supabase/migrations/' + f, 'utf8'));
 await mig('049_rematricula_2027.sql'); await mig('050_rematricula_sem_atestado.sql');
 const T1 = '11111111-1111-4111-8111-111111111111';
 await db.exec(`insert into public.teams(id, name, category) values ('${T1}', 'Escolinha B', 'Escolinha');`);
-for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql', '078_meus_dados.sql']) await mig(f);
+for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql', '078_meus_dados.sql', '081_sem_familia.sql']) await mig(f);
+// 081 pode rodar de novo sem efeito
+await mig('081_sem_familia.sql');
+{ const src = (await db.query("select string_agg(prosrc, ' ') s from pg_proc where proname in ('profile_change_review', 'reenroll_staff_fee')")).rows[0].s;
+  if (/fam[ií]lia/i.test(src)) throw new Error('081: mensagem antiga'); }
 
 const MAE = 'cccccccc-0000-4000-8000-000000000001', ADULTO = 'cccccccc-0000-4000-8000-000000000002', OUTRA = 'cccccccc-0000-4000-8000-000000000003';
 const ATEND = 'bbbbbbbb-0000-4000-8000-000000000003', COACH = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -137,7 +141,7 @@ assert.equal(panel.pending.length, 1);
 const req = panel.pending[0];
 assert.equal(req.payer_doc, true, 'troca o CPF de quem paga'); assert.equal(req.flips_age, false);
 assert.equal(req.changes.parent_cpf.para, '111.444.777-35');
-await fails(q(`select public.profile_change_review($1, false, '')`, [req.id]), /motivo da recusa/);
+await fails(q(`select public.profile_change_review($1, false, '')`, [req.id]), /motivo da recusa: o atleta ou o responsável vê esta resposta/);
 // Mensalidade ativa no CPF anterior: aprovar registra falha para o financeiro
 const [{ id: custId }] = await q(`select id from public.billing_customers`);
 await q(`insert into public.billing_subscriptions(athlete_id, customer_id, status) values ($1, $2, 'active')`, [KID, custId]);
@@ -159,7 +163,7 @@ await fails(q(`select public.profile_change_review($1, true)`, [old.id]), /mudou
 assert.equal((await kid()).parent_name, 'Rosa Maria Martins', 'nada sobrescrito');
 await q(`update public.v2_profile_changes set status = 'cancelado' where id = $1`, [old.id]);
 
-// Recusa com motivo: a família vê o motivo
+// Recusa com motivo: a Área do Atleta mostra o motivo
 await as(MAE);
 await save(KID, 'identificacao', { birth_date: '2006-01-01' });
 await as(ATEND);
@@ -170,7 +174,7 @@ await as(MAE);
 p = await profile(KID);
 assert.equal(p.pending, null);
 assert.equal(p.history.find(h => h.status === 'recusado').note, 'Envie a certidão pela secretaria');
-assert.ok(!JSON.stringify(p.history).includes('111.444'), 'histórico da família sem valores');
+assert.ok(!JSON.stringify(p.history).includes('111.444'), 'histórico na Área do Atleta sem valores');
 
 // Rematrícula em andamento: o cadastro muda só por ela (a conclusão gravaria por cima)
 await q(`insert into public.reenrollments(athlete_id, season, status) values ($1, 2027, 'em_andamento')`, [KID]);
@@ -193,4 +197,4 @@ const priv = (await q(`select has_table_privilege('authenticated', 'public.v2_pr
   has_function_privilege('authenticated', 'private.profile_payer_sync(jsonb)', 'execute') s`))[0];
 assert.deepEqual(priv, { t: false, a: false, u: true, s: false });
 
-console.log('078: família muda contato, endereço, emergência e saúde na hora; identificação passa por aprovação; pagador acompanha.');
+console.log('078: atleta ou responsável muda contato, endereço, emergência e saúde na hora; identificação passa por aprovação; pagador acompanha.');

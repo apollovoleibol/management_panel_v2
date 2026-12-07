@@ -74,7 +74,7 @@ await fails(send('Aviso', 'Texto', 'location', VAZIO), /Nenhum atleta ativo/);
 assert.equal((await q('select count(*)::int n from public.v2_announcements'))[0].n, 1, 'envio recusado não deixa rastro');
 r = await send('Recesso de fim de ano', 'Sem treinos de 22/12 a 05/01.', 'all');
 assert.equal(r.recipients, 5, 'todos os ativos, inclusive sem equipe');
-assert.equal(r.reachable, 3, 'Duda e Sem Equipe não têm conta de família');
+assert.equal(r.reachable, 3, 'Duda e Sem Equipe não têm conta ligada');
 const allAnn = r.id;
 r = await send('Quadra da Funcel', 'A quadra estará em reforma.', 'location', FUNCEL);
 assert.equal(r.recipients, 3, 'Sub-16 e Escolinha da Funcel');
@@ -82,7 +82,7 @@ const funcelAnn = r.id;
 const label = (await q('select sender_label, title from public.v2_announcements where id = $1', [tecAnn]))[0];
 assert.deepEqual(label, { sender_label: 'Técnico(a) Marcos', title: 'Treino de sábado' });
 
-// Família: vê só o que chegou aos próprios atletas; dois filhos = um comunicado só
+// Área do Atleta: vê só o que chegou aos próprios atletas; dois filhos = um comunicado só
 await as(MAE);
 let mine = await one('select public.my_announcements()');
 assert.deepEqual(mine.map(x => x.id).sort(), [tecAnn, allAnn, funcelAnn].map(String).map(Number).sort());
@@ -92,7 +92,7 @@ assert.match(mine.find(x => x.id === tecAnn).body, /\nTragam garrafa/, 'quebra d
 await as(OUTRA);
 assert.deepEqual((await one('select public.my_announcements()')).map(x => x.id), [allAnn], 'Caio: só o geral');
 
-// Abrir marca lido para a família inteira daquele atleta; o pai já vê lido
+// Abrir marca lido para o atleta; o pai, com outra conta, já vê lido
 await as(MAE);
 assert.equal((await one('select public.announcement_read($1)', [tecAnn])).marked, 2);
 assert.equal((await one('select public.announcement_read($1)', [tecAnn])).marked, 0, 'segunda vez não muda nada');
@@ -127,7 +127,7 @@ assert.deepEqual(detail.filter(d => !d.access).map(d => d.name).sort(), ['Duda A
 await as(FIN); assert.equal((await one('select public.announcements_panel()')).items.length, 3);
 await as(OUTRA); await fails(q('select public.announcements_panel()'), /não vê comunicados/);
 
-// Tirar do ar: quem enviou, administração ou coordenação; some da família
+// Tirar do ar: quem enviou, administração ou coordenação; some da Área do Atleta
 await as(TEC2); await fails(q('select public.announcement_archive($1)', [allAnn]), /Só quem enviou/);
 await as(TEC); await fails(q('select public.announcement_archive($1)', [allAnn]), /Só quem enviou/);
 await one('select public.announcement_archive($1)', [tecAnn]);

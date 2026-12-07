@@ -3,7 +3,7 @@
 // Script comum no painel (window.MensCore) e módulo CommonJS nos testes (node --test).
 //
 // O status mês a mês segue EXATAMENTE a mesma regra da Área do atleta (portal-billing.js → monthStatus), para que
-// a família e a administração vejam a mesma cor no mesmo mês. O teste mens-core.test.cjs confere a equivalência.
+// a Área do Atleta e a administração vejam a mesma cor no mesmo mês. O teste mens-core.test.cjs confere a equivalência.
 
 var MensCore = (() => {
 const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);

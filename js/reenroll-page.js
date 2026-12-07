@@ -70,7 +70,7 @@ async function reenrollLoad(force = false) {
 const reTeamName = id => (typeof teamOf === 'function' && teamOf(id)?.name) || '—';
 const reIsPending = r => r.status === 'pendente' || r.status === 'em_andamento';
 
-/* Fila de lembretes: uma linha por família (irmãos com o mesmo WhatsApp recebem uma mensagem só).
+/* Fila de lembretes: uma linha por contato (irmãos com o mesmo WhatsApp recebem uma mensagem só).
    Sai da fila quem foi lembrado nos últimos 3 dias e quem mexeu no formulário nos últimos 2 dias. */
 const RE_REMIND_DAYS = 3, RE_STALL_DAYS = 2;
 const rePhone = r => { const d = digits(r.contact_phone || ''); return d.length >= 11 ? d.slice(-11) : ''; };
@@ -150,7 +150,7 @@ function renderReenroll() {
   <section class="panel">
     <div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="reQ" type="search" placeholder="Buscar atleta, responsável ou WhatsApp..." value="${esc(RE.q)}" aria-label="Buscar atleta"></div>
-      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['lembrar', 'A lembrar (uma por família)'], ['sem_whats', 'Pendentes sem WhatsApp'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'],['concluida', 'Concluídas (todas)'], ['validar', 'Taxa paga · conferir pendência de 2026'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Falta pagar a taxa'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select class="select" id="reStatus" aria-label="Filtrar situação">${[['pendentes', 'Pendentes (todas)'], ['lembrar', 'A lembrar (um por contato)'], ['sem_whats', 'Pendentes sem WhatsApp'], ['pendente', 'Não iniciadas'], ['em_andamento', 'Em andamento'],['concluida', 'Concluídas (todas)'], ['validar', 'Taxa paga · conferir pendência de 2026'], ['confirmada', 'Confirmadas'], ['pix_recusado', 'Falta pagar a taxa'], ['declinada', 'Não vão continuar'], ['todos', 'Todas as situações']].map(([v, l]) => `<option value="${v}" ${RE.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <select class="select" id="reTeam" aria-label="Filtrar equipe"><option value="">Todas as equipes</option>${teams.map(t => `<option value="${t.id}" ${RE.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <button class="btn sm" data-act="re-reload" title="Atualizar" aria-label="Atualizar lista">${icon('refresh')}</button>
     </div>
@@ -158,7 +158,7 @@ function renderReenroll() {
   </section>`;
 }
 
-// Fila do dia: quantas famílias faltam lembrar, quantas foram lembradas hoje e quantas não têm WhatsApp
+// Fila do dia: quantos contatos faltam lembrar, quantos foram lembrados hoje e quantos não têm WhatsApp
 function reRemindBanner(rows) {
   const pending = rows.filter(reIsPending);
   if (!pending.length) return '';
@@ -166,7 +166,7 @@ function reRemindBanner(rows) {
   const today = new Set(pending.filter(r => reToday(r.rem_at)).map(r => rePhone(r) || r.id)).size;
   const noWa = pending.filter(r => !rePhone(r)).length;
   const on = RE.status === 'lembrar';
-  return `<div class="banner note mb re-remind">${icon('whatsapp')}<span><b>${queue} ${queue === 1 ? 'família para lembrar' : 'famílias para lembrar'}</b>${RE.remindOk ? ` · ${today} ${today === 1 ? 'lembrada' : 'lembradas'} hoje` : ''}${noWa ? ` · <button class="linkish" data-act="re-kpi" data-v="sem_whats">${noWa} sem WhatsApp</button>` : ''}
+  return `<div class="banner note mb re-remind">${icon('whatsapp')}<span><b>${queue} ${queue === 1 ? 'contato para lembrar' : 'contatos para lembrar'}</b>${RE.remindOk ? ` · ${today} ${today === 1 ? 'lembrada' : 'lembradas'} hoje` : ''}${noWa ? ` · <button class="linkish" data-act="re-kpi" data-v="sem_whats">${noWa} sem WhatsApp</button>` : ''}
     <br><span class="hint">Irmãos com o mesmo WhatsApp recebem uma mensagem só. Quem foi lembrado sai da fila por ${RE_REMIND_DAYS} dias, e quem mexeu no formulário há menos de ${RE_STALL_DAYS} dias também espera. Prefira lotes de até 30 por dia: muitas mensagens iguais de uma vez podem bloquear o número.</span></span>
     <button class="btn sm ${on ? '' : 'primary'}" data-act="re-kpi" data-v="lembrar" aria-pressed="${on}">${on ? 'Ver todas' : 'Abrir fila'}</button></div>`;
 }
@@ -176,7 +176,7 @@ function reTable() {
   const list = RE.status === 'lembrar' ? reFiltered() : reFiltered().sort(reByName);
   const filters = [RE.missing && `falta ${RE_MISSING[RE.missing].toLowerCase()}`, RE.team && reTeamName(RE.team)].filter(Boolean);
   const banner = filters.length ? `<div class="filter-banner">${icon('alert')}<span>Mostrando: <b>${esc(filters.join(' · '))}</b> (${list.length})</span><button class="btn sm" data-act="re-clear">Limpar filtros</button></div>` : '';
-  if (!list.length) return banner + emptyState(RE.status === 'lembrar' ? 'Ninguém para lembrar agora' : 'Nenhum atleta aqui', RE.status === 'lembrar' && !filters.length ? 'Todas as famílias pendentes foram lembradas nos últimos dias ou estão preenchendo agora.' : RE.status === 'pendentes' && !filters.length ? 'Todos já responderam. 🎉' : 'Tente outra busca ou filtro.');
+  if (!list.length) return banner + emptyState(RE.status === 'lembrar' ? 'Ninguém para lembrar agora' : 'Nenhum atleta aqui', RE.status === 'lembrar' && !filters.length ? 'Todos os contatos pendentes foram lembrados nos últimos dias ou estão preenchendo agora.' : RE.status === 'pendentes' && !filters.length ? 'Todos já responderam. 🎉' : 'Tente outra busca ou filtro.');
   const page = list.slice(0, RE.limit);
   return `${banner}<div class="table-wrap"><table class="cards"><thead><tr><th>Atleta / Responsável</th><th>Equipe atual → 2027</th><th>Situação</th><th><span class="sr">Ações</span></th></tr></thead><tbody>${page.map(r => {
     const name = displayName(r.name), [label, cls] = reState(r);
@@ -194,7 +194,7 @@ function reTable() {
 }
 const fmtTs = ts => ts ? new Date(ts).toLocaleDateString('pt-BR') : '—';
 
-/* Texto do lembrete. Uma mensagem por família; o que falta vem em linguagem da família.
+/* Texto do lembrete. Uma mensagem por contato; o que falta vem em linguagem simples.
    A entrada no formulário é por atleta (contato + data de nascimento de cada um), então irmãos entram uma vez para cada. */
 const RE_MISS_FAMILY = { cadastro: 'confirmar os dados', endereco: 'informar o endereço', saude: 'preencher a ficha de saúde', equipe: 'escolher a turma', termos: 'aceitar o contrato', pagamento: 'pagar a taxa' };
 const reJoin = l => l.length < 2 ? (l[0] || '') : `${l.slice(0, -1).join(', ')} e ${l.at(-1)}`;
@@ -233,7 +233,7 @@ async function reWhatsApp(r, force = false) {
       if (data && data.ok === false) {
         if (win) win.close();
         const when = new Date(data.recent_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        const again = await confirmBox({ title: 'Família lembrada há pouco', text: `${esc(reJoin(fam.map(x => displayName(x.name))))} ${fam.length > 1 ? 'foram lembrados' : 'foi lembrado(a)'} em <b>${when}</b> por <b>${esc(displayName(data.recent_by || 'Equipe'))}</b>. Mandar de novo?`, ok: 'Mandar mesmo assim' });
+        const again = await confirmBox({ title: 'Contato lembrado há pouco', text: `${esc(reJoin(fam.map(x => displayName(x.name))))} ${fam.length > 1 ? 'foram lembrados' : 'foi lembrado(a)'} em <b>${when}</b> por <b>${esc(displayName(data.recent_by || 'Equipe'))}</b>. Mandar de novo?`, ok: 'Mandar mesmo assim' });
         if (again) return reWhatsApp(r, true);
         await reenrollLoad(true);
         return;
@@ -298,7 +298,7 @@ async function reDebtSet(r, action) {
     const d = $('#dlg2');
     note = await new Promise(res => {
       d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Registrar pendência de 2026</h2></div></div><div class="d-body">
-        <p class="muted small" style="margin-top:0">A rematrícula só é confirmada depois da quitação. O texto aparece para a família na tela final do formulário.</p>
+        <p class="muted small" style="margin-top:0">A rematrícula só é confirmada depois da quitação. O texto aparece para o atleta ou o responsável na tela final do formulário.</p>
         <div class="field"><label for="reDebtNote">O que está em aberto</label><textarea class="input" id="reDebtNote" rows="3" placeholder="Ex.: mensalidades de outubro e novembro" maxlength="300"></textarea></div><div class="err" id="reDebtErr" role="alert"></div></div>
         <div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn danger" data-r="yes">Registrar pendência</button></div>`;
       d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const v = b.dataset.r === 'yes' ? $('#reDebtNote').value.trim() : null; if (b.dataset.r === 'yes' && !v) { $('#reDebtErr').textContent = 'Descreva a pendência.'; return; } d.close(); res(v); };
@@ -339,7 +339,7 @@ function reDetail(r) {
     ${r.status === 'concluida' ? feeBox : ''}
     ${r.offer_label || r.team_2027_id ? `<p class="small"><b>Turma 2027:</b> ${esc(reOffer(r) || reTeamName(r.team_2027_id))}${r.team_2027_id && r.team_2027_id !== r.team_id || (r.offer_label && !r.team_2027_id) ? ' <span class="tag st-info nodot">troca de equipe</span>' : ''}</p>` : ''}
     ${r.contract_version ? `<p class="small"><b>Contrato:</b> aceito em ${fmtTs(r.contract_at)} (${esc(r.contract_version)}) · <b>Uso de imagem:</b> ${r.image_consent === true ? 'autorizado' : r.image_consent === false ? '<span style="color:var(--brand-ink)">não autorizado</span>' : '—'}</p>` : ''}
-    ${r.team_note ? `<p class="small"><b>Observação da família:</b> ${esc(r.team_note)}</p>` : ''}
+    ${r.team_note ? `<p class="small"><b>Observação enviada no formulário:</b> ${esc(r.team_note)}</p>` : ''}
     ${r.changed_fields?.length ? `<p class="small"><b>Dados alterados na revisão:</b> ${r.changed_fields.map(f => RE_FIELD_LABEL[f] || f).join(', ')}</p>` : ''}
     ${r.respondent ? `<p class="small muted">Preenchido por ${esc(displayName(r.respondent))}.</p>` : ''}
   </div>
@@ -363,7 +363,7 @@ async function reStaffSet(r, action) {
     const d = $('#dlg2');
     reason = await new Promise(res => {
       d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Não vai continuar em 2027</h2></div></div><div class="d-body">
-        <p class="muted small" style="margin-top:0">Use quando a família avisou por telefone ou pessoalmente. Ela ainda pode reabrir pelo formulário.</p>
+        <p class="muted small" style="margin-top:0">Use quando o atleta ou o responsável avisou por telefone ou pessoalmente. Ela ainda pode reabrir pelo formulário.</p>
         <div class="field"><label for="reReason">Motivo</label><select class="select" id="reReason">${['Mudança de cidade', 'Horários ou dias de treino', 'Valor da mensalidade', 'Vai praticar outro esporte ou atividade', 'Saúde ou lesão', 'Insatisfação com o projeto', 'Outro motivo'].map(o => `<option>${o}</option>`).join('')}</select></div>
         <div class="field"><label for="reNote">Observação (opcional)</label><textarea class="input" id="reNote" rows="3"></textarea></div></div>
         <div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn primary" data-r="yes">Registrar</button></div>`;
@@ -387,7 +387,7 @@ async function reStaffSet(r, action) {
 const reOffer = r => r.offer_label ? r.offer_label + (r.train_days ? ` · ${r.train_days}` : "") : "";
 
 function reExport() {
-  const rows = [['Atleta', 'Menor', 'Responsável/Contato', 'WhatsApp', 'Equipe atual', 'Turma 2027', 'Situação', 'Falta', 'Enviada em', 'Pix', 'Pix analisado em', 'Motivo da recusa do Pix', 'Contrato aceito em', 'Uso de imagem', 'Motivo (não continua)', 'Mensagem', 'Pediu exclusão de dados', 'Observação da família', 'Último lembrete', 'Lembrado por', 'Lembretes']];
+  const rows = [['Atleta', 'Menor', 'Responsável/Contato', 'WhatsApp', 'Equipe atual', 'Turma 2027', 'Situação', 'Falta', 'Enviada em', 'Pix', 'Pix analisado em', 'Motivo da recusa do Pix', 'Contrato aceito em', 'Uso de imagem', 'Motivo (não continua)', 'Mensagem', 'Pediu exclusão de dados', 'Observação enviada no formulário', 'Último lembrete', 'Lembrado por', 'Lembretes']];
   reFiltered().forEach(r => rows.push([displayName(r.name), r.minor ? 'Sim' : 'Não', displayName(r.contact_name), r.contact_phone || '', reTeamName(r.team_id), reOffer(r) || (r.team_2027_id ? reTeamName(r.team_2027_id) : ''),
     reState(r)[0], reIsPending(r) ? r.missing.map(m => reMiss(m)).join(', ') : '', r.completed_at ? fmtTs(r.completed_at) : '',
     r.fee_at || r.fee_status !== 'pendente' ? (RE_FEE[r.fee_status] || RE_FEE.pendente)[0] : '', r.fee_reviewed_at ? fmtTs(r.fee_reviewed_at) : '', r.fee_status === 'recusado' ? r.fee_note || '' : '',
@@ -427,5 +427,5 @@ document.addEventListener('change', e => {
   if (e.target.id === 'reStatus') { RE.status = e.target.value; RE.limit = 50; render(); }
   if (e.target.id === 'reTeam') { RE.team = e.target.value; RE.limit = 50; render(); }
 });
-// Ao voltar para a aba, atualiza (famílias preenchem durante o dia)
+// Ao voltar para a aba, atualiza (os formulários são preenchidos durante o dia)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.page === 'rematricula' && Date.now() - RE.loadedAt > 120000) reenrollLoad(true); });

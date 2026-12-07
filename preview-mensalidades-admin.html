@@ -94,7 +94,7 @@
     function openDialog(html, classes='') { const dialog=$('#dlg'); dialog.className=classes; dialog.innerHTML=html; if (!dialog.open) dialog.showModal(); }
     function closeDialog() { $('#dlg').close(); }
     function portalRender() {
-      $('#previewAthletes').innerHTML=PORTAL.athletes.map(a=>`<button class="dep ${a.id === PORTAL.selected ? 'on' : ''}" data-demo-athlete="${esc(a.id)}"><span class="avatar">${esc(a.full_name[0])}</span><span><strong>${esc(a.full_name)}</strong><small>Vôlei · família de exemplo</small></span></button>`).join('');
+      $('#previewAthletes').innerHTML=PORTAL.athletes.map(a=>`<button class="dep ${a.id === PORTAL.selected ? 'on' : ''}" data-demo-athlete="${esc(a.id)}"><span class="avatar">${esc(a.full_name[0])}</span><span><strong>${esc(a.full_name)}</strong><small>Vôlei · atleta de exemplo</small></span></button>`).join('');
       $('#main').innerHTML=window.PortalBilling.render(portalCurrent()) + '<section class="panel panel-pad billing-history"><h2>Histórico Tecnofit</h2><p class="muted small">Exemplo de exportação manual identificada separadamente das cobranças atuais.</p><div class="stat-line"><span><b>Mensalidade histórica</b><br><small>Recebido em 20/06/2026 · dados fictícios</small></span><b>R$ 180,00 · Recebido</b></div></section>';
     }
     document.addEventListener('click', event => {

@@ -56,7 +56,7 @@ test('telas ligadas: aba Meus dados, aviso na Início e fila no Huddle', () => {
 test('migração 078: regras que protegem o cadastro', () => {
   const sql = readFileSync('supabase/migrations/078_meus_dados.sql', 'utf8');
   assert.match(sql, /if private\.profile_busy\(p_athlete\) then/, 'rematrícula em andamento bloqueia a edição');
-  assert.match(sql, /private\.v2_portal_link\(p_athlete\)/, 'só a família vinculada');
+  assert.match(sql, /private\.v2_portal_link\(p_athlete\)/, 'só a conta vinculada');
   assert.match(sql, /private\.v2_role\(\) in \('admin', 'coordination', 'attendance'\)/, 'técnico não aprova nem lê');
   assert.doesNotMatch(sql, /alter table public\.athletes/, 'sem colunas novas no atleta (061 concede coluna a coluna)');
 });

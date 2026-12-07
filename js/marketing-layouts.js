@@ -225,7 +225,7 @@ const MK_LAYOUTS = [
     T('name', 'Nome', 'Nome Sobrenome', 30, { x: M, w: 88, b: 21.5 }, I(4.6, 'red', { caps: true, align: 'center' }), { lines: 1 }),
     T('msg', 'Mensagem', 'Muita saúde, alegria e ótimos treinos neste novo ciclo!', 110, { x: 12, w: 76, b: 8 }, B(3.3, 'white', { align: 'center' }), { lines: 3 }),
   ] },
-  { id: 'depoimento', cat: 'Pessoas', name: 'Depoimento', hint: 'Fala de atleta ou família, com foto pequena.', formats: ALL, bg: 'light', els: [
+  { id: 'depoimento', cat: 'Pessoas', name: 'Depoimento', hint: 'Fala de atleta ou responsável, com foto pequena.', formats: ALL, bg: 'light', els: [
     T('qmark', 'Aspas', '“', 2, { x: 4, w: 24, t: 0 }, { font: 'g800', fs: 26, color: 'red', lh: 1 }, { lines: 1 }),
     LOGO(),
     T('quote', 'Depoimento', 'Aqui meu filho aprendeu a gostar de treinar e fez amigos para a vida.', 220, { x: M, w: 86, t: 30 }, I(5.6, 'navy', { font: 'g500', italic: true, lh: 1.25 }), { lines: 7 }),
