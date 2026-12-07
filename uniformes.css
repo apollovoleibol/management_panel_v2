@@ -7,7 +7,8 @@
 .uni-facts dd{margin:2px 0 0;font-size:13px;color:var(--ink)}
 .uni-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;display:grid;place-items:center;background:var(--line-2);color:var(--muted)}
 .uni-bulk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 20px 12px}
-.uni-teams{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;max-height:260px;overflow:auto}
+.uni-teams{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.uni-team-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:0 16px}
 .uni-teams legend{font-size:12px;font-weight:700;padding:0 4px}
 .uni-teams .check-row{display:flex;gap:8px;align-items:center;padding:3px 0}
 .chip.on{border-color:var(--brand);color:var(--brand-ink);background:var(--brand-soft)}

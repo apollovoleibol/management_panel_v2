@@ -96,7 +96,7 @@ export async function handleUniform(ctx) {
     let created = null;
     try {
       const customer = await customerFor(admin, asaas, env, input.athleteId, today);
-      const description = `Uniformes Apollo · ${prep.title}`.slice(0, 200);
+      const description = (prep.title.startsWith('Uniformes Apollo') ? prep.title : `Uniformes Apollo · ${prep.title}`).slice(0, 200);
       const pay = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: prep.totalCents / 100, dueDate: prep.dueDate,
         description, externalReference: `uniforme:${prep.orderId}`, fine: { value: 0 }, interest: { value: 0 } });
       if (!pay?.id) throw new Error('O Asaas não devolveu a cobrança.');

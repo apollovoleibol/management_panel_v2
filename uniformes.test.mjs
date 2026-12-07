@@ -39,7 +39,7 @@ test('webhook: "uniforme:<pedido>" é cobrança avulsa e identifica o pedido', (
 function makeDb(seed = {}) {
   const tables = { billing_subscriptions: [], billing_customers: [], athletes: [], uniform_orders: [], billing_audit_log: [], billing_payments: [], ...structuredClone(seed) };
   const rpcs = [];
-  const rpcImpl = { uniform_order_prepare: args => ({ data: { orderId: ORDER, totalCents: 32800, title: 'Uniformes 2027', dueDate: '2026-12-10', productionDays: 30 }, args }),
+  const rpcImpl = { uniform_order_prepare: args => ({ data: { orderId: ORDER, totalCents: 32800, title: 'Uniformes Apollo | JAN 2027', dueDate: '2026-12-10', productionDays: 30 }, args }),
     uniform_order_sync: () => ({ data: 'paid' }) };
   const db = {
     tables, rpcs, rpcImpl,
@@ -97,6 +97,7 @@ test('criar pedido: preço do banco, cliente da mensalidade, referência "unifor
   assert.equal(pay.customer, 'cus_1');
   assert.equal(pay.value, 328, 'valor do banco (R$ 328,00), não do navegador');
   assert.equal(pay.externalReference, `uniforme:${ORDER}`);
+  assert.equal(pay.description, 'Uniformes Apollo | JAN 2027', 'nome padrão do período, sem repetir "Uniformes Apollo"');
   assert.deepEqual([pay.fine.value, pay.interest.value], [0, 0]);
   assert.ok(!asaas.calls.some(c => c[1] === '/customers'), 'reaproveita o cliente do Asaas');
   assert.equal(db.tables.uniform_orders[0].asaas_payment_id, 'pay_u1');
@@ -201,4 +202,26 @@ test('cobrança criada e não ligada ao pedido é removida no Asaas', async () =
   await assert.rejects(handleUniform(ctxOf(db, asaas, createInput)), /falha ao gravar/);
   assert.ok(asaas.calls.some(c => c[0] === 'DELETE' && c[1] === '/payments/pay_u1'), 'cobrança solta removida');
   assert.equal(db.tables.uniform_orders[0].status, 'cancelado');
+});
+
+test('Huddle: nome do período é automático ("Uniformes Apollo | JAN 2027") e a previsão é de entrega', async () => {
+  const src = read('js/uniforms-page.js');
+  const { default: vm } = await import('node:vm');
+  const fn = src.slice(src.indexOf('const UNI_MONTHS'), src.indexOf('const uniTeams'));
+  const ctx = { UNI: { periods: [] }, uniToday: () => '2027-01-15' };
+  vm.runInNewContext(fn + ';this.uniAutoTitle = uniAutoTitle;', ctx);
+  assert.equal(ctx.uniAutoTitle(), 'Uniformes Apollo | JAN 2027');
+  assert.equal(ctx.uniAutoTitle(null, '2026-12-07'), 'Uniformes Apollo | DEZ 2026');
+  ctx.UNI.periods = [{ id: 'a', title: 'Uniformes Apollo | JAN 2027' }, { id: 'b', title: 'Uniformes Apollo | JAN 2027 (2)' }];
+  assert.equal(ctx.uniAutoTitle(), 'Uniformes Apollo | JAN 2027 (3)', 'segundo período no mesmo mês');
+  assert.equal(ctx.uniAutoTitle('a'), 'Uniformes Apollo | JAN 2027', 'o próprio período não conta como repetido');
+  assert.match(src, /id="uniPTitle"[^>]*readonly/, 'nome não é digitado');
+  assert.ok(src.includes('if (!id) row.title = uniAutoTitle();'), 'período novo nasce com o nome padrão');
+  assert.ok(src.includes('opening && !p.opened_at ? { status: v, title: uniAutoTitle(p.id) }'), 'na primeira abertura o nome vai para o mês da abertura');
+  for (const f of ['js/uniforms-page.js', 'js/portal-uniforms.js']) {
+    assert.doesNotMatch(read(f), /prazo de produ|produzido/i, f);
+    assert.match(read(f), /Previsão de entrega/, f);
+  }
+  const css = read('uniformes.css');
+  assert.doesNotMatch(css.match(/\.uni-teams\{[^}]*\}/)[0], /max-height|overflow/, 'lista de equipes sem rolagem própria');
 });

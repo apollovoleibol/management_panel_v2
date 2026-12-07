@@ -45,7 +45,7 @@ window.PortalUniforms = (() => {
     const head = periods.length
       ? periods.map(p => {
         const pending = orders.find(o => o.period_id === p.id && o.status === 'pedido');
-        return `<div class="uni-open"><p><b>${esc(p.title)}</b> · encomendas até ${portalDate(p.closes_on)}${p.production_days ? `. Prazo de produção: cerca de ${p.production_days} dias depois do pagamento` : ''}.</p>
+        return `<div class="uni-open"><p><b>${esc(p.title)}</b> · encomendas até ${portalDate(p.closes_on)}${p.production_days ? `. Previsão de entrega: cerca de ${p.production_days} dias depois do pagamento` : ''}.</p>
           <div class="pb-auto-actions">${pending
             ? `<button class="btn primary" data-uni-pay="${esc(pending.id)}">Pagar pedido pendente</button><button class="btn ghost" data-uni-cancel="${esc(pending.id)}">Cancelar pedido</button>`
             : `<button class="btn primary" data-uni-open="${esc(p.id)}">Fazer pedido</button>`}</div></div>`; }).join('')
@@ -56,7 +56,7 @@ window.PortalUniforms = (() => {
   function orderHtml(o) {
     const idx = STEPS.findIndex(s => s[0] === o.status);
     const lines = (o.items || []).map(l => `${l.quantity}× ${esc(l.name)} (${esc(l.size)})`).join(' · ');
-    const eta = o.paid_at && o.production_days && ['pago', 'em_producao'].includes(o.status) ? `<p class="uni-note">Previsão: a partir de ${portalDate(addDays(o.paid_at, o.production_days))}.</p>` : '';
+    const eta = o.paid_at && o.production_days && ['pago', 'em_producao'].includes(o.status) ? `<p class="uni-note">Previsão de entrega: a partir de ${portalDate(addDays(o.paid_at, o.production_days))}.</p>` : '';
     const pickup = o.status === 'pronto' && o.pickup_note ? `<p class="uni-note"><b>Retirada:</b> ${esc(o.pickup_note)}</p>` : '';
     return `<div class="uni-order"><p class="uni-order-head"><span>${esc(o.period_title)} · ${portalMoney(o.total_cents)}</span><span class="uni-chip is-${esc(o.status)}">${esc(STEPS[idx]?.[1] || o.status)}</span></p>
       <p class="uni-lines">${lines}</p>
@@ -102,7 +102,7 @@ window.PortalUniforms = (() => {
       <div class="pk-methods" role="radiogroup" aria-label="Forma de pagamento">
         <label class="pk-method"><input type="radio" name="uniMethod" value="PIX" checked><span><strong>Pix</strong><small>Confirmação em instantes</small></span></label>
         <label class="pk-method"><input type="radio" name="uniMethod" value="CREDIT_CARD"><span><strong>Cartão de crédito</strong><small>Na página segura do Asaas</small></span></label></div>
-      <p class="pbd-hint">${period.production_days ? `O uniforme é produzido depois do pagamento, em cerca de ${period.production_days} dias. ` : ''}${period.pickup_note ? `Retirada: ${esc(period.pickup_note)}.` : 'Retirada no clube; avisamos aqui quando estiver pronto.'}</p>
+      <p class="pbd-hint">${period.production_days ? `Previsão de entrega: cerca de ${period.production_days} dias depois do pagamento. ` : ''}${period.pickup_note ? `Retirada: ${esc(period.pickup_note)}.` : 'Retirada no clube; avisamos aqui quando estiver pronto.'}</p>
       <div id="billingDialogMessage" class="pbd-msg" role="status" aria-live="polite"></div>
       <button id="uniBuy" class="btn primary pb-cta" data-uni-buy disabled>Pagar</button>
       <p class="pbd-foot">O valor final é conferido no servidor antes da cobrança.</p></div>`;
