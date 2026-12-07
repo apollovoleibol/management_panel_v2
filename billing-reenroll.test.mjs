@@ -129,7 +129,7 @@ test('taxa abatida = taxa do contrato e da migração 069; função agendada e p
   assert.match(m, /create unique index if not exists billing_subscriptions_reenrollment/);
   assert.match(readFileSync('./supabase/config.toml', 'utf8'), /\[functions\.billing-reenroll\]\s*\nverify_jwt = false/);
   const fn = readFileSync('./supabase/functions/billing-reenroll/index.ts', 'utf8');
-  assert.match(fn, /auto_reenroll_billing !== true\) return response\(200, \{ processed: 0, off: true \}\)/, 'só roda com o interruptor ligado');
+  assert.match(fn, /auto_reenroll_billing !== true\) return response\(200, \{ processed: 0, off: true, customers \}\)/, 'só gera mensalidade com o interruptor ligado (o pagador sincroniza sempre)');
   assert.match(fn, /\.is\('billing_status', null\)\.eq\('status', 'concluida'\)\.not\('confirmed_at', 'is', null\)/);
   assert.match(readFileSync('./supabase/migrations/073_mensalidades_huddle.sql', 'utf8'), /'auto_reenroll_billing', coalesce\(\(p_settings->>'auto_reenroll_billing'\)::boolean, false\)/, 'o interruptor sobrevive ao salvar Configurações');
 });

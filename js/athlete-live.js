@@ -119,7 +119,7 @@ function portalRender() {
   portal$('#deps').innerHTML = PORTAL.athletes.length > 1 ? PORTAL.athletes.map(a =>
     `<button class="dep ${a.id === athlete.id ? 'on' : ''}" data-athlete="${a.id}"><span class="avatar">${portalEsc(a.full_name.slice(0, 1))}</span><span><strong>${portalEsc(a.full_name)}</strong><small>${portalEsc(portalTeam(a)?.name || '')}</small></span></button>`).join('') : '';
   portal$('#deps').classList.toggle('hide', PORTAL.athletes.length < 2);
-  const tabs = [['home','Início'],['agenda','Agenda'],['evo','Evolução'],['pay','Mensalidades'],['cad','Cadastro']];
+  const tabs = [['home','Início'],['agenda','Agenda'],['evo','Evolução'],['pay','Mensalidades'],['cad','Meus dados']];
   portal$('#tabs').innerHTML = tabs.map(([id,label]) => `<button data-tab="${id}" class="${PORTAL.tab === id ? 'on' : ''}">${label}</button>`).join('');
   const views = { home: portalHome, agenda: portalAgenda, evo: portalEvolution, pay: portalPayments, cad: portalRegistration };
   portal$('#main').innerHTML = views[PORTAL.tab](athlete, team);
@@ -133,7 +133,7 @@ function portalHome(athlete, team) {
       ${next?.note ? `<div class="meta"><span>${portalEsc(next.note)}</span></div>` : ''}
       <div class="meta"><span>${portalEsc(loc?.venue || loc?.name || '')}</span><span>${portalEsc(loc?.address || '')}</span></div>
       ${next ? portalAbsenceButton(athlete, next.date, true) : ''}</section>
-    ${portalAttention(athlete)}
+    ${portalAttention(athlete)}${window.PortalProfile ? window.PortalProfile.attention(athlete) : ''}
   </div><div class="stack"><section class="panel panel-pad"><h2>Presença registrada</h2>
     <div class="mini-stats"><div><b>${attendance.filter(x => x.status === 'present').length}</b><small>presenças</small></div>
     <div><b>${attendance.filter(x => x.status === 'absent').length}</b><small>faltas</small></div>
@@ -219,15 +219,17 @@ function portalPaymentHistory(athlete) {
 function portalRegistration(athlete, team) {
   const loc = portalLocation(team), minor = portalMinor(athlete);
   const consent = PORTAL.notices.filter(n => n.athlete_id === athlete.id && n.kind === 'image_consent').sort((a,b) => b.created_at.localeCompare(a.created_at))[0];
-  return `<section class="panel panel-pad"><h2>Cadastro</h2><div class="stat-line"><span>Atleta</span><b>${portalEsc(athlete.full_name)}</b></div>
-    <div class="stat-line"><span>Nascimento</span><b>${portalDate(athlete.birth_date)}</b></div>
+  // Meus dados (078): a família atualiza contato, endereço, emergência e saúde; correções de identificação vão para a secretaria
+  const mine = window.PortalProfile ? window.PortalProfile.section(athlete) : '';
+  return `${mine}<section class="panel panel-pad${mine ? ' mt' : ''}"><h2>Equipe e autorizações</h2>
+    ${mine ? '' : `<div class="stat-line"><span>Atleta</span><b>${portalEsc(athlete.full_name)}</b></div><div class="stat-line"><span>Nascimento</span><b>${portalDate(athlete.birth_date)}</b></div>`}
     <div class="stat-line"><span>Equipe</span><b>${portalEsc(team?.name || '—')}</b></div>
     <div class="stat-line"><span>Núcleo</span><b>${portalEsc(loc?.name || '—')}</b></div>
     <div class="stat-line"><span>Desde</span><b>${portalDate(athlete.joined_at)}</b></div>
     ${minor ? `<div class="banner note mt">Autorizações para menores devem ser enviadas pelo responsável legal vinculado a esta conta.</div>` : ''}
     <h3 class="mt">Uso de imagem</h3><p class="muted small">Última resposta: ${consent ? (consent.value?.authorized ? 'autorizado' : 'não autorizado') : 'pendente'}.</p>
     <div class="actions"><button class="btn sm" data-consent="yes">Autorizar</button><button class="btn sm" data-consent="no">Não autorizar</button></div>
-    <p class="hint mt">Para corrigir dados pessoais, condições de saúde ou documentos, procure a secretaria. Os avisos enviados aqui ficam registrados com a conta e a data.</p></section>`;
+    <p class="hint mt">${mine ? 'As alterações feitas aqui' : 'Para corrigir dados pessoais, condições de saúde ou documentos, procure a secretaria. Os avisos enviados aqui'} ficam registrados com a conta e a data.</p></section>`;
 }
 async function portalNotice(kind, subjectDate, value) {
   const athlete = portalCurrent();
