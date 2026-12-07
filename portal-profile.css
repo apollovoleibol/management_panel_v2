@@ -1,0 +1,18 @@
+/* Área do Atleta · Meus dados (migração 078) */
+.pp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.pp-head h2{margin:0}
+.pp-head .btn{min-height:40px;flex-shrink:0}
+.pp-due{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.pp-bad{color:var(--brand-ink)}
+.pp-wait{color:var(--warn)}
+.pp-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pp-q{padding:12px 0;border-top:1px solid var(--line-2);margin:0}
+.pp-q .lbl{line-height:1.45}
+.pp-seg,.pp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.pp-seg label,.pp-chips label{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer;background:var(--surface)}
+.pp-seg label:has(input:checked),.pp-chips label:has(input:checked){border-color:var(--brand);color:var(--brand-ink);background:var(--brand-soft)}
+.pp-cond{margin-top:8px}
+.pp-errors ul{margin:6px 0 0;padding-left:18px}
+.pp-form .input{height:44px;font-size:15px}
+.pp-form textarea.input{height:auto;padding:10px 12px}
+@media(max-width:560px){.pp-row{grid-template-columns:1fr}.pp-head{align-items:flex-start}}

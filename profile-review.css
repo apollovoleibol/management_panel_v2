@@ -1,0 +1,10 @@
+/* Huddle · Dados para aprovar (migração 078) */
+.pr-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px;background:var(--surface)}
+.pr-top{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}
+.pr-top small{display:block;margin-top:2px}
+.pr-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px}
+.pr-table th{text-align:left;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;padding:4px 8px 6px 0;border-bottom:1px solid var(--line)}
+.pr-table td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line-2);vertical-align:top;word-break:break-word}
+.pr-card .banner{margin-bottom:12px}
+.pr-card .banner.bad{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 30%,transparent);color:var(--brand-ink)}
+.pr-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}

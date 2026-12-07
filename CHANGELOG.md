@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## Meus dados na Área do Atleta (07/12/2026)
+
+- **Aba "Meus dados"** (antes "Cadastro"): a família atualiza sozinha, com registro de quem mudou, o quê e quando:
+  - na hora: WhatsApp e e-mail, endereço (com busca do CEP), contato de emergência e ficha de saúde;
+  - com aprovação da secretaria: nome, data de nascimento, CPF do atleta e troca de responsável (nome e CPF).
+- Mesmas regras e formatos da rematrícula, validados no servidor (migração 078): CPF válido, menor sempre com responsável, telefone com DDD.
+- Enquanto a rematrícula 2027 está em andamento, o cadastro muda só por ela (a conclusão gravaria por cima). A aba mostra o atalho para continuar a rematrícula.
+- **Ficha de saúde com validade**: 12 meses depois da última revisão (por aqui ou pela rematrícula), a Início pede para revisar.
+- **Huddle → Visão geral → "Dados para aprovar"**: administração, coordenação e atendimento conferem o pedido (de → para) e aprovam ou recusam com uma resposta que a família vê. O técnico não vê o histórico (CPF e saúde).
+- **Pagador acompanha**: mudou o contato ou o nome de quem paga, o cadastro de cobrança é atualizado e o Asaas recebe os dados novos (billing-reenroll, a cada 5 minutos, mesmo com a geração desligada). CPF de quem paga trocado com mensalidade ativa vira falha registrada para o financeiro trocar o pagador.
+
 ## Marca Huddle no menu lateral (07/12/2026)
 
 - Topo do menu: logo da Apollo à esquerda, fio vertical e **HUDDLE** em letras espaçadas, no lugar de "PAINEL DE GESTÃO" centralizado.

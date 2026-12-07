@@ -6,14 +6,37 @@ import { safeEqual, GENERIC_ERROR } from '../_shared/billing-guard.mjs';
 import { brasiliaDate } from '../_shared/billing-payment.mjs';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
 import { createSeasonBilling } from '../_shared/billing-reenroll.mjs';
+import { syncCustomers } from '../_shared/billing-customer-sync.mjs';
 
-async function asaasPost(path: string, body: unknown) {
+async function asaasSend(method: string, path: string, body: unknown) {
   const key = Deno.env.get('ASAAS_API_KEY'); if (!key) throw new Error('Asaas não configurado.');
-  const r = await fetch(BASE + path, { method: 'POST', signal: AbortSignal.timeout(15000),
+  const r = await fetch(BASE + path, { method, signal: AbortSignal.timeout(15000),
     headers: { access_token: key, 'Content-Type': 'application/json', 'User-Agent': 'Apollo-Huddle' }, body: JSON.stringify(body) });
   const data = await r.json().catch(() => null);
   if (!r.ok) throw new Error(data?.errors?.map((e: any) => e.description).join(' ') || `Asaas: ${r.status}`);
   return data;
+}
+const asaasPost = (path: string, body: unknown) => asaasSend('POST', path, body);
+
+// Pagador alterado em "Meus dados" (078): o cadastro do cliente no Asaas acompanha
+// deno-lint-ignore no-explicit-any
+function customerStore(admin: any) {
+  return {
+    async pending(limit: number) {
+      const { data } = await admin.from('billing_customers').select('id,asaas_id,name,email,phone').eq('env', ENV).eq('sync_pending', true)
+        .not('asaas_id', 'is', null).order('synced_at', { ascending: true, nullsFirst: true }).limit(limit).throwOnError();
+      return data || [];
+    },
+    async done(id: string) { await admin.from('billing_customers').update({ sync_pending: false, sync_error: null, synced_at: new Date().toISOString() }).eq('id', id).throwOnError(); },
+    async failed(id: string, error: string) {
+      const { data: before } = await admin.from('billing_customers').select('name,sync_error').eq('id', id).maybeSingle().throwOnError();
+      await admin.from('billing_customers').update({ sync_error: error, synced_at: new Date().toISOString() }).eq('id', id).throwOnError();
+      // Primeira falha vira alerta em Saúde do sistema (e push da administração); as tentativas seguintes não repetem
+      if (before && before.sync_error == null) {
+        await admin.from('ops_events').insert({ kind: 'customer_sync_failed', ref: before.name || id, detail: String(error).slice(0, 300) }).then(() => null, () => null);
+      }
+    }
+  };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -75,8 +98,12 @@ Deno.serve(async (request: Request) => {
   if (!expected || !safeEqual(request.headers.get('Authorization') || '', `Bearer ${expected}`)) return response(401, { error: 'Não autorizado.' });
   const admin = adminClient();
   try {
+    // Roda mesmo com a geração desligada: é só o cadastro de quem paga
+    let customers = 0;
+    try { customers = (await syncCustomers({ store: customerStore(admin), provider: { put: (p: string, b: unknown) => asaasSend('PUT', p, b) } })).length; }
+    catch (e) { console.error('billing-reenroll customer sync failed', (e as Error)?.message); }
     const { data: settings } = await admin.from('billing_settings').select('settings').eq('singleton', true).maybeSingle().throwOnError();
-    if (settings?.settings?.auto_reenroll_billing !== true) return response(200, { processed: 0, off: true });
+    if (settings?.settings?.auto_reenroll_billing !== true) return response(200, { processed: 0, off: true, customers });
     const today = brasiliaDate();
     const { data: rows } = await admin.from('reenrollments').select('id').is('billing_status', null).eq('status', 'concluida').not('confirmed_at', 'is', null)
       .gte('season', Number(today.slice(0, 4))).order('confirmed_at').limit(3).throwOnError();
