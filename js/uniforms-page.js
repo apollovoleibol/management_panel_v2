@@ -116,10 +116,10 @@ function uniOrdersPanel() {
 /* ─── Diálogos ─── */
 function uniPeriodDialog(p = null) {
   const teams = TEAMS.filter(t => t.active !== false || p?.team_ids?.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  openDialog(dHead('Uniformes', p ? 'Editar período' : 'Novo período de encomenda', 'A família só compra enquanto o período estiver aberto e antes da data de encerramento.') + `<form id="uniPForm" class="d-body" novalidate>
+  openDialog(dHead('Uniformes', p ? 'Editar período' : 'Novo período de encomenda', 'O atleta ou responsável só compra enquanto o período estiver aberto e antes da data de encerramento.') + `<form id="uniPForm" class="d-body" novalidate>
     <div class="field"><label for="uniPTitle">Nome do período *</label><input class="input" id="uniPTitle" maxlength="80" value="${esc(p?.title || '')}" placeholder="Ex.: Uniformes 2027"></div>
     <div class="row2"><div class="field"><label for="uniPClose">Encerramento das encomendas *</label><input class="input" id="uniPClose" type="date" value="${esc(p?.closes_on || '')}"></div>
-      <div class="field"><label for="uniPDays">Prazo de produção (dias)</label><input class="input" id="uniPDays" type="number" min="1" max="365" value="${esc(p?.production_days ?? '')}"><span class="hint">Mostrado à família como previsão depois do pagamento.</span></div></div>
+      <div class="field"><label for="uniPDays">Prazo de produção (dias)</label><input class="input" id="uniPDays" type="number" min="1" max="365" value="${esc(p?.production_days ?? '')}"><span class="hint">Mostrado na Área do Atleta como previsão depois do pagamento.</span></div></div>
     <div class="field"><label for="uniPSupplier">Fornecedor</label><input class="input" id="uniPSupplier" maxlength="120" value="${esc(p?.supplier || '')}"><span class="hint">Só a administração vê.</span></div>
     <div class="field"><label for="uniPPickup">Retirada</label><input class="input" id="uniPPickup" maxlength="300" value="${esc(p?.pickup_note || '')}" placeholder="Ex.: na secretaria do núcleo, de segunda a sexta"></div>
     <fieldset class="uni-teams"><legend>Equipes que podem comprar</legend><p class="hint">Nenhuma marcada = todos os atletas ativos.</p>
@@ -195,7 +195,7 @@ async function uniSetPeriodStatus(v) {
   const p = uniPeriod(); if (!p) return;
   const opening = v === 'aberto';
   const ok = await confirmBox({ title: opening ? 'Abrir as encomendas?' : 'Encerrar as encomendas?', danger: !opening, ok: opening ? 'Abrir' : 'Encerrar',
-    text: opening ? `As famílias de ${esc(uniTeams(p.team_ids).toLowerCase())} passam a ver as peças na Área do Atleta e podem comprar até ${uniDate(p.closes_on)}.`
+    text: opening ? `Atletas e responsáveis de ${esc(uniTeams(p.team_ids).toLowerCase())} passam a ver as peças na Área do Atleta e podem comprar até ${uniDate(p.closes_on)}.`
       : 'A Área do Atleta volta a mostrar “Aguarde a abertura das encomendas”. Pedidos já feitos continuam valendo; os não pagos podem ser cancelados aqui.' });
   if (!ok) return;
   const { error } = await uniDb().from('uniform_periods').update({ status: v }).eq('id', p.id);

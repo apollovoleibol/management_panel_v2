@@ -1,6 +1,6 @@
 // Pedido de uniformes (migração 079): criar, pagar de novo e cancelar.
 // Toda a regra fica em _shared/uniform-orders.mjs; aqui só entram autenticação, CORS e o Asaas.
-// Família: sessão válida + atleta vinculado (RPC billing_portal_can_use_athlete com o token dela).
+// Atleta ou responsável: sessão válida + atleta vinculado (RPC billing_portal_can_use_athlete com o token da sessão).
 // Equipe (só cancelar pedido não pago): página Mensalidades com edição (v2_my_access).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { handleUniform } from '../_shared/uniform-orders.mjs';

@@ -2,14 +2,14 @@
 --
 -- A administração abre um período de encomenda no Huddle (página Uniformes): peças (treino ou jogo, foto, tamanhos, preço,
 -- tabela de medidas), data de encerramento, equipes que podem comprar, fornecedor, prazo de produção e onde retirar.
--- A família compra pela Área do Atleta e paga por Pix ou cartão numa cobrança avulsa do Asaas (função uniform-order,
+-- O atleta ou responsável compra pela Área do Atleta e paga por Pix ou cartão numa cobrança avulsa do Asaas (função uniform-order,
 -- externalReference "uniforme:<pedido>"). O aviso do Asaas (billing-webhook) marca o pedido como pago. Depois a
 -- administração acompanha: pago → em produção → pronto para retirada → entregue.
 --
 -- Acesso:
 --   * equipe: só quem tem a página Mensalidades (private.v2_can('billing', ...), migração 047: administração e financeiro).
 --     O técnico não vê preços nem pedidos (migração 061). A página Uniformes do Huddle deriva dessa permissão.
---   * família: só pelas funções public.uniform_portal() (leitura, filtrada por private.v2_portal_link) e uniform-order (escrita).
+--   * atleta ou responsável: só pelas funções public.uniform_portal() (leitura, filtrada por private.v2_portal_link) e uniform-order (escrita).
 --   * criação do pedido e baixa do pagamento: só a chave de serviço (funções do servidor).
 -- Nada de preço fixo no código: peças, tamanhos e preços são cadastrados a cada período.
 begin;
@@ -150,7 +150,7 @@ create policy uniform_orders_read on public.uniform_orders for select to authent
 drop policy if exists uniform_order_items_read on public.uniform_order_items;
 create policy uniform_order_items_read on public.uniform_order_items for select to authenticated using (private.v2_can('billing', 'view'));
 
--- ─── Fotos das peças: públicas para a família ver; só a equipe de Mensalidades envia ───
+-- ─── Fotos das peças: públicas para aparecer na Área do Atleta; só a equipe de Mensalidades envia ───
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('uniformes', 'uniformes', true, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
 on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
@@ -167,8 +167,8 @@ drop policy if exists uniformes_files_delete on storage.objects;
 create policy uniformes_files_delete on storage.objects for delete to authenticated
   using (bucket_id = 'uniformes' and private.v2_can('billing', 'edit'));
 
--- ─── Família: o que pode comprar e os próprios pedidos ───
--- Só atletas ativos ligados à conta (private.v2_portal_link). Fornecedor não aparece para a família.
+-- ─── Área do Atleta: o que pode comprar e os próprios pedidos ───
+-- Só atletas ativos ligados à conta (private.v2_portal_link). Fornecedor não aparece na Área do Atleta.
 create or replace function public.uniform_portal() returns jsonb language sql stable security definer set search_path = '' as $$
   with mine as (
     select a.id, a.team_id from public.athletes a where a.is_active is true and private.v2_portal_link(a.id)
@@ -201,7 +201,7 @@ revoke all on function public.uniform_portal() from public, anon;
 grant execute on function public.uniform_portal() to authenticated;
 
 -- ─── Servidor: cria o pedido com o preço do banco (nunca do navegador) ───
--- p_items: [{"itemId": uuid, "size": "M", "quantity": 1}, ...]. Erros com código 22023 são mostrados à família.
+-- p_items: [{"itemId": uuid, "size": "M", "quantity": 1}, ...]. Erros com código 22023 são mostrados ao atleta ou responsável.
 create or replace function public.uniform_order_prepare(p_athlete uuid, p_period uuid, p_items jsonb, p_method text, p_user uuid, p_env text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare

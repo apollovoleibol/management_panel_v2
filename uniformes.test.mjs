@@ -23,7 +23,7 @@ test('regras puras: maioridade, pagador, itens e erros do banco', () => {
   assert.throws(() => cleanItems([{ itemId: ITEM, size: 'M', quantity: 11 }]), /Quantidade/);
   assert.equal(dbError({ code: '22023', message: 'As encomendas deste período estão fechadas.' }).userFacing, true);
   assert.match(dbError({ code: '23505', message: 'duplicate' }).message, /aguardando pagamento/);
-  assert.equal(dbError({ code: 'XX000', message: 'boom' }).userFacing, undefined, 'erro interno não vai para a família');
+  assert.equal(dbError({ code: 'XX000', message: 'boom' }).userFacing, undefined, 'erro interno não vai para o atleta ou responsável');
 });
 
 test('webhook: "uniforme:<pedido>" é cobrança avulsa e identifica o pedido', () => {
@@ -119,9 +119,9 @@ test('criar pedido sem mensalidade: cria cliente pelo responsável, sem notifica
 });
 
 test('criar pedido: recusas', async () => {
-  // Atleta de outra família
+  // Atleta de outro responsável
   await assert.rejects(handleUniform(ctxOf(makeDb(), makeAsaas(), createInput, { canUseAthlete: async () => false })), /não vinculado/);
-  // Recusa do banco (período fechado) aparece para a família; nada vai ao Asaas
+  // Recusa do banco (período fechado) aparece para o responsável; nada vai ao Asaas
   const closed = makeDb(); closed.rpcImpl.uniform_order_prepare = () => ({ error: { code: '22023', message: 'As encomendas deste período estão fechadas.' } });
   const a1 = makeAsaas();
   await assert.rejects(handleUniform(ctxOf(closed, a1, createInput)), e => e.userFacing && /fechadas/.test(e.message));
@@ -147,18 +147,18 @@ test('pagar de novo e cancelar', async () => {
   r = await handleUniform(ctxOf(db, makeAsaas({ pay_u1: { status: 'RECEIVED', value: 328 } }), { action: 'pay', orderId: ORDER }));
   assert.equal(r.status, 'pago');
   assert.deepEqual(db.rpcs[0], ['uniform_order_sync', { p_payment: 'pay_u1', p_status: 'RECEIVED', p_value_cents: 32800 }]);
-  // Família cancela pedido não pago: a cobrança some do Asaas
+  // Responsável cancela pedido não pago: a cobrança some do Asaas
   db = makeDb({ uniform_orders: [{ ...order }] });
   const asaas = makeAsaas({ pay_u1: { status: 'PENDING', value: 328 } });
   await handleUniform(ctxOf(db, asaas, { action: 'cancel', orderId: ORDER }));
   assert.ok(asaas.calls.some(c => c[0] === 'DELETE' && c[1] === '/payments/pay_u1'));
   assert.equal(db.tables.uniform_orders[0].status, 'cancelado');
-  assert.equal(db.tables.uniform_orders[0].cancel_reason, 'Cancelado pela família');
+  assert.equal(db.tables.uniform_orders[0].cancel_reason, 'Cancelado pelo atleta ou responsável');
   // Pago enquanto cancelava: não cancela
   db = makeDb({ uniform_orders: [{ ...order }] });
   await assert.rejects(handleUniform(ctxOf(db, makeAsaas({ pay_u1: { status: 'CONFIRMED', value: 328 } }), { action: 'cancel', orderId: ORDER })), /já foi pago/);
   assert.equal(db.tables.uniform_orders[0].status, 'pedido', 'a baixa vem pela função do banco');
-  // Equipe de Mensalidades cancela; quem não é da família nem da equipe, não
+  // Equipe de Mensalidades cancela; quem não é responsável pelo atleta nem da equipe, não
   db = makeDb({ uniform_orders: [{ ...order }] });
   await handleUniform(ctxOf(db, makeAsaas({ pay_u1: { status: 'PENDING' } }), { action: 'cancel', orderId: ORDER }, { canUseAthlete: async () => false, isStaff: async () => true }));
   assert.equal(db.tables.uniform_orders[0].cancel_reason, 'Cancelado pela administração');

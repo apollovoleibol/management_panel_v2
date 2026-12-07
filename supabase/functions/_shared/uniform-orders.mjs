@@ -1,4 +1,4 @@
-// Pedido de uniformes (migração 079). A família escolhe peças e tamanhos na Área do Atleta; o preço vem do banco
+// Pedido de uniformes (migração 079). O atleta ou responsável escolhe peças e tamanhos na Área do Atleta; o preço vem do banco
 // (public.uniform_order_prepare), nunca do navegador. A cobrança é avulsa no Asaas, com externalReference "uniforme:<pedido>":
 // o billing-webhook reconhece o prefixo, não consulta o Pix Automático e marca o pedido como pago (public.uniform_order_sync).
 import { UserError } from './billing-guard.mjs';
@@ -23,7 +23,7 @@ export function payerOf(athlete, today) {
   if (!name || doc.length !== 11) return null;
   return { name, doc, email: (adult ? athlete.email : athlete.parent_email) || null, phone: digits(adult ? athlete.phone : athlete.parent_phone) || null };
 }
-// Itens enviados pela família: só id, tamanho e quantidade passam adiante
+// Itens enviados pela Área do Atleta: só id, tamanho e quantidade passam adiante
 export function cleanItems(list) {
   if (!Array.isArray(list) || !list.length || list.length > 20) throw new UserError('Escolha pelo menos uma peça.');
   return list.map(x => {
@@ -33,7 +33,7 @@ export function cleanItems(list) {
     return { itemId: x.itemId, size: x.size, quantity: q };
   });
 }
-// Erro do banco: os recusados de propósito (22023) e o pedido em aberto (23505) viram mensagem para a família
+// Erro do banco: os recusados de propósito (22023) e o pedido em aberto (23505) viram mensagem para o atleta ou responsável
 export function dbError(error) {
   if (!error) return null;
   if (error.code === '22023') return new UserError(String(error.message || 'Pedido inválido.'));
@@ -115,7 +115,7 @@ export async function handleUniform(ctx) {
     } catch (e) {
       // Cobrança criada mas não ligada ao pedido: remove no Asaas para não ficar uma cobrança solta
       if (created) { try { await asaas(`/payments/${encodeURIComponent(created)}`, 'DELETE'); } catch (x) { console.error('uniform-order orphan payment', created, x?.message); } }
-      // Nada ligado no Asaas: o pedido é descartado para a família poder tentar de novo
+      // Nada ligado no Asaas: o pedido é descartado para o atleta ou responsável poder tentar de novo
       await admin.from('uniform_orders').update({ status: 'cancelado', canceled_at: new Date().toISOString(), cancel_reason: 'Falha ao criar a cobrança' })
         .eq('id', prep.orderId).is('asaas_payment_id', null);
       throw e;
@@ -141,7 +141,7 @@ export async function handleUniform(ctx) {
     return { status: 'pedido', orderId: order.id, totalCents: order.total_cents, method: order.method, invoiceUrl: remote.invoiceUrl || order.invoice_url || null, pix };
   }
 
-  // Cancelar pedido ainda não pago: a família (do próprio atleta) ou a equipe de Mensalidades
+  // Cancelar pedido ainda não pago: o próprio atleta, o responsável ou a equipe de Mensalidades
   if (a === 'cancel') {
     const order = await orderOf(admin, env, input.orderId);
     const family = await ctx.canUseAthlete(order.athlete_id), staff = !family && (await ctx.isStaff());
@@ -155,7 +155,7 @@ export async function handleUniform(ctx) {
       }
       if (remote && !remote.deleted) await asaas(`/payments/${encodeURIComponent(order.asaas_payment_id)}`, 'DELETE');
     }
-    const reason = staff ? 'Cancelado pela administração' : 'Cancelado pela família';
+    const reason = staff ? 'Cancelado pela administração' : 'Cancelado pelo atleta ou responsável';
     const { data: done } = await admin.from('uniform_orders').update({ status: 'cancelado', canceled_at: new Date().toISOString(), cancel_reason: reason })
       .eq('id', order.id).eq('status', 'pedido').select('id').throwOnError();
     if (!done?.length) throw new UserError('O pedido mudou enquanto cancelava. Atualize a página.');

@@ -176,7 +176,7 @@ Deno.serve(async request => {
         } catch (e) { console.error('reenroll debt paid failed', (e as Error)?.message); }
       }
       // Pedido de uniforme: pago → "pago"; cobrança removida ou estornada → "cancelado" (idempotente). Só usa o status e o valor da
-      // consulta ao Asaas. Se falhar, não derruba o aviso: a família confere de novo pelo "Já paguei · atualizar" (uniform-order, pay).
+      // consulta ao Asaas. Se falhar, não derruba o aviso: quem pagou confere de novo pelo "Já paguei · atualizar" (uniform-order, pay).
       if (uniformId && String(evt.event).startsWith('PAYMENT_')) {
         const st = evt.event === 'PAYMENT_DELETED' || p.status === 'DELETED' ? 'DELETED' : ['PAYMENT_REFUNDED'].includes(evt.event) ? 'REFUNDED' : String(p.status || '');
         if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DELETED', 'REFUNDED'].includes(st)) {

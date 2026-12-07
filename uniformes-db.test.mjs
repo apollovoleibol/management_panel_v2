@@ -37,7 +37,7 @@ await db.exec(`
 insert into public.v2_staff_stub values ('${ADMIN}', 'admin'), ('${FIN}', 'finance'), ('${COACH}', 'coach');
 insert into public.teams(id, name) values ('${T1}', 'Equipe Collins'), ('${T2}', 'Escolinha B');
 insert into public.athletes(id, team_id, full_name, birth_date) values ('${K1}', '${T1}', 'Lucas Lima', '2012-05-10'), ('${K2}', '${T2}', 'Bia Lima', '2016-03-02'),
-  ('${K3}', '${T1}', 'Outra Família', '2011-01-01');
+  ('${K3}', '${T1}', 'Outro Atleta', '2011-01-01');
 insert into public.v2_athlete_access values ('${FAMILY}', '${K1}'), ('${FAMILY}', '${K2}'), ('${OTHER}', '${K3}');
 `);
 const q = async (sql, params = []) => (await db.query(sql, params)).rows;
@@ -59,7 +59,7 @@ const [{ id: JOGO }] = await q(`insert into public.uniform_items(period_id, kind
   values ($1, 'jogo', 'Camisa de jogo', '{P,M,G}', 15000, 2) returning id`, [P]);
 const [{ id: OFF }] = await q(`insert into public.uniform_items(period_id, kind, name, sizes, price_cents, active) values ($1, 'treino', 'Fora de linha', '{U}', 1000, false) returning id`, [P]);
 
-// Fechado (rascunho): a família não vê nada para comprar
+// Fechado (rascunho): a Área do Atleta não mostra nada para comprar
 await as(FAMILY);
 assert.deepEqual((await portal()).periods, [], 'rascunho não aparece');
 await as(ADMIN);
@@ -67,23 +67,23 @@ await fails(q(`update public.uniform_periods set closes_on = $2, status = 'abert
 await q(`update public.uniform_periods set status = 'aberto' where id = $1`, [P]);
 assert.ok((await q(`select opened_at from public.uniform_periods where id = $1`, [P]))[0].opened_at, 'abertura registrada');
 
-// ─── Família: só vê o período das equipes liberadas, só os próprios atletas e sem fornecedor ───
+// ─── Área do Atleta: só vê o período das equipes liberadas, só os próprios atletas e sem fornecedor ───
 await as(FAMILY);
 let r = await portal();
 assert.equal(r.periods.length, 1);
 assert.deepEqual(r.periods[0].athlete_ids, [K1], 'Escolinha B fora da lista de equipes');
 assert.deepEqual(r.periods[0].items.map(i => i.name), ['Camiseta de treino', 'Camisa de jogo'], 'peça inativa não aparece');
 assert.equal(r.periods[0].items[0].size_chart.rows[1][0], 'M');
-assert.ok(!('supplier' in r.periods[0]), 'fornecedor não vai para a família');
+assert.ok(!('supplier' in r.periods[0]), 'fornecedor não vai para a Área do Atleta');
 assert.equal(r.periods[0].production_days, 30);
-// A família não lê as tabelas diretamente nem cria pedido sozinha
-assert.equal((await q('select count(*)::int n from public.uniform_items'))[0].n, 0, 'RLS: família não lê peças direto');
+// O responsável não lê as tabelas diretamente nem cria pedido sozinha
+assert.equal((await q('select count(*)::int n from public.uniform_items'))[0].n, 0, 'RLS: responsável não lê peças direto');
 const priv = async (fn, role) => (await q(`select has_function_privilege($1, $2, 'execute') as ok`, [role, fn]))[0].ok;
 assert.equal(await priv('public.uniform_order_prepare(uuid,uuid,jsonb,text,uuid,text)', 'authenticated'), false);
 assert.equal(await priv('public.uniform_order_sync(text,text,integer)', 'authenticated'), false);
 assert.equal(await priv('public.uniform_order_prepare(uuid,uuid,jsonb,text,uuid,text)', 'service_role'), true);
 assert.equal(await priv('public.uniform_portal()', 'anon'), false);
-// Outra família não vê o período nem os pedidos desta
+// Outro responsável não vê o período nem os pedidos desta
 await as(OTHER);
 assert.deepEqual((await portal()).periods[0].athlete_ids, [K3]);
 
@@ -110,7 +110,7 @@ await as(ADMIN);
 await q(`update public.uniform_items set price_cents = 9900 where id = $1`, [CAM]);
 assert.equal((await q(`select sum(unit_cents * quantity)::int s from public.uniform_order_items where order_id = $1`, [o1.orderId]))[0].s, 32800);
 
-// ─── Família vê o pedido; a outra família não ───
+// ─── O responsável vê o pedido; outro responsável não ───
 await as(FAMILY);
 r = await portal();
 assert.equal(r.orders.length, 1);
@@ -148,7 +148,7 @@ const row = async id => (await q('select * from public.uniform_orders where id =
 assert.equal((await row(o1.orderId)).status, 'pago'); assert.equal((await row(o1.orderId)).paid_cents, 32800);
 assert.equal(await sync('pay_1', 'DELETED', null), 'ignored', 'pago não volta a cancelado por remoção');
 
-// Segundo pedido (outra família) e um pedido removido no Asaas
+// Segundo pedido (outro responsável) e um pedido removido no Asaas
 const o2 = await q(`select public.uniform_order_prepare($1, $2, $3::jsonb, 'CREDIT_CARD', $4, 'sandbox') as r`,
   [K3, P, JSON.stringify([{ itemId: CAM, size: 'M', quantity: 1 }, { itemId: CAM, size: 'PP', quantity: 3 }]), OTHER]).then(x => x[0].r);
 assert.equal(o2.totalCents, 4 * 9900, 'preço novo para pedido novo');
@@ -180,7 +180,7 @@ await fails(q('select public.uniform_order_set_status($1, $2)', [[o1.orderId], '
 await as(null);
 assert.equal(await sync('pay_2', 'REFUNDED', null), 'canceled');
 
-// ─── Encerramento: a família volta a ver "aguarde"; servidor recusa pedido ───
+// ─── Encerramento: a Área do Atleta volta a mostrar "aguarde"; servidor recusa pedido ───
 await as(ADMIN);
 await q(`update public.uniform_periods set status = 'encerrado' where id = $1`, [P]);
 assert.ok((await q(`select closed_at from public.uniform_periods where id = $1`, [P]))[0].closed_at);
