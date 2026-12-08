@@ -96,7 +96,7 @@ export async function handleUniform(ctx) {
     let created = null;
     try {
       const customer = await customerFor(admin, asaas, env, input.athleteId, today);
-      const description = `Uniformes Apollo · ${prep.title}`.slice(0, 200);
+      const description = (prep.title.startsWith('Uniformes Apollo') ? prep.title : `Uniformes Apollo · ${prep.title}`).slice(0, 200);
       const pay = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: prep.totalCents / 100, dueDate: prep.dueDate,
         description, externalReference: `uniforme:${prep.orderId}`, fine: { value: 0 }, interest: { value: 0 } });
       if (!pay?.id) throw new Error('O Asaas não devolveu a cobrança.');
@@ -111,7 +111,7 @@ export async function handleUniform(ctx) {
       } catch (e) { console.error('uniform-order payment row failed', e?.message); }
       const pix = method === 'PIX' ? pixOf(await asaas(`/payments/${encodeURIComponent(pay.id)}/pixQrCode`).catch(() => null)) : null;
       await audit(admin, env, { actor: userId, action: 'uniform_order', athlete_id: input.athleteId, value_cents: prep.totalCents, detail: { order: prep.orderId, method } });
-      return { orderId: prep.orderId, totalCents: prep.totalCents, dueDate: prep.dueDate, productionDays: prep.productionDays ?? null, invoiceUrl: pay.invoiceUrl || null, pix, method };
+      return { orderId: prep.orderId, totalCents: prep.totalCents, dueDate: prep.dueDate, invoiceUrl: pay.invoiceUrl || null, pix, method };
     } catch (e) {
       // Cobrança criada mas não ligada ao pedido: remove no Asaas para não ficar uma cobrança solta
       if (created) { try { await asaas(`/payments/${encodeURIComponent(created)}`, 'DELETE'); } catch (x) { console.error('uniform-order orphan payment', created, x?.message); } }
