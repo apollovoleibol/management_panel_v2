@@ -63,7 +63,7 @@ test('na volta do Google, o link guardado vai para o servidor e o CPF é pedido 
   await tick();
   assert.deepEqual(h.rpcCalls[0], ['access_status', { p_link: TOKEN }]);
   assert.match(h.card.innerHTML, /Confirme o CPF/);
-  assert.match(h.card.innerHTML, /Atleta maior de idade: o seu CPF\.<br>Atleta menor de idade: o CPF do responsável/);
+  assert.match(h.card.innerHTML, /<b>Atleta maior de idade:<\/b> o seu CPF\.<br><b>Atleta menor de idade:<\/b> o CPF do responsável/);
   assert.doesNotMatch(h.card.innerHTML, /accessSkip/, 'sem acesso ainda: não há "Agora não"');
   h.nodes.accessCpf.value = '529.982';
   await h.submit();

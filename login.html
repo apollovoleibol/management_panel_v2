@@ -15,17 +15,23 @@
 <link rel="stylesheet" href="styles.css?v=22">
 <link rel="stylesheet" href="atleta.css?v=2.7">
 <style>#logoutBtn[hidden]{display:none}
-.access-help{margin:4px 0 14px;color:#c3c6d9;font-size:12.5px;line-height:1.5}
-.access-form{display:flex;gap:8px}
-.access-form input{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;padding:0 12px;font-size:16px;letter-spacing:.5px}
+.access-help{margin:6px 0 18px;color:#c3c6d9;font-size:13.5px;line-height:1.55}
+.access-help b{color:#fff;font-weight:500}
+.access-form{display:flex;flex-direction:column;gap:10px}
+.access-form input{width:100%;min-height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;padding:0 14px;font-size:18px;letter-spacing:1px;text-align:center}
+.access-form input::placeholder{color:#8f94b3}
 .access-form input:focus{outline:2px solid #fff;outline-offset:1px}
-.access-form .btn{min-height:44px}
-.access-msg{margin:12px 0 0;color:#c3c6d9;font-size:12.5px;line-height:1.45}
+.access-form .btn{width:100%;min-height:50px;border-radius:12px;font-size:15px}
+.access-msg{margin:12px 0 0;color:#c3c6d9;font-size:13px;line-height:1.45;text-align:center}
 .access-msg:empty{display:none}
 .access-msg.is-error{color:#ff9b94}
-.access-more{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+.access-more{display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:14px}
 .access-more .btn.ghost{color:#dfe1ec}
-.login-side:has(.access-form){top:62%}</style>
+.login.access-step .login-lockup{visibility:hidden}
+.login.access-step .login-side{top:52%;width:min(360px,calc(100% - 40px))}
+.login.access-step .login-card{width:100%}
+.login.access-step .login-card h2{font-size:26px}
+</style>
 </head>
 <body>
 <div class="login">

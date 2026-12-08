@@ -507,7 +507,7 @@ function renderAthletes() {
   const act = pool.filter(a => a.active).length, minors = pool.filter(a => isMinorTeam(teamOf(a.teamId))).length;
   return `${viewBanner('athletes')}${coachScopeBanner()}
   <div class="page-head"><div><div class="eyebrow">Operação · cadastros</div><h1>Atletas</h1><p>Gerencie cadastros, planos e status dos atletas das equipes.</p></div>
-    <div class="head-actions"><button class="btn primary" data-act="athlete-new" data-edit>${icon('plus')} Novo atleta</button></div></div>
+    <div class="head-actions">${typeof acCanManage === 'function' && acCanManage() ? `<button class="btn" data-act="ac-open">${icon('lock')} Acesso à Área do Atleta</button>` : ''}<button class="btn primary" data-act="athlete-new" data-edit>${icon('plus')} Novo atleta</button></div></div>
   <div class="grid g4 mb">${[['Atletas cadastrados', pool.length, 'users', ''], ['Ativos', act, 'check', 'ativo'], ['Inativos', pool.length - act, 'x', 'inativo'], ['Menores de idade', minors, 'child', null]].map(([l, v, i, f]) => f === null
     ? `<div class="kpi">${kpiIcon(i)}<div class="kpi-label">${l}</div><div class="kpi-value">${v}</div></div>`
     : `<div class="kpi click ${!S.at.pending && S.at.status === f ? 'on' : ''}"><button class="kpi-activate" data-act="at-kpi" data-v="${f}" aria-pressed="${!S.at.pending && S.at.status === f}">${kpiIcon(i)}<span class="kpi-label">${l}</span><span class="kpi-value">${v}</span><span class="kpi-foot">${f ? 'mostrar na lista' : 'mostrar todos'}</span></button></div>`).join('')}</div>

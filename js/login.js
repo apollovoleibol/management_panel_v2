@@ -79,6 +79,7 @@ const ACCESS_DENIED = {
 const ACCESS_NONE = 'Esta conta Google ainda não tem acesso. Atleta ou responsável: peça à secretaria da Apollo o link de acesso pelo WhatsApp e abra o link neste aparelho. Equipe: peça à administração para ativar seu perfil.';
 function loginDenied(message) {
   loginRoot.classList.add('access-denied');
+  loginRoot.classList.add('access-step');
   loginStatus(message, true);
   document.getElementById('logoutBtn').hidden = false;
 }
@@ -92,8 +93,9 @@ function loginGo(route) {
 }
 // Pede o CPF. Nada do cadastro aparece antes de o CPF conferir.
 function accessForm(route) {
+  loginRoot.classList.add('access-step');
   loginCard.innerHTML = `<div class="eyebrow">Primeiro acesso</div><h2>Confirme o CPF</h2>
-    <p class="access-help">Atleta maior de idade: o seu CPF.<br>Atleta menor de idade: o CPF do responsável no cadastro da Apollo.</p>
+    <p class="access-help"><b>Atleta maior de idade:</b> o seu CPF.<br><b>Atleta menor de idade:</b> o CPF do responsável no cadastro da Apollo.</p>
     <form class="access-form" id="accessForm" novalidate>
       <input id="accessCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" aria-label="CPF">
       <button class="btn primary" id="accessGo" type="submit">Confirmar</button>
