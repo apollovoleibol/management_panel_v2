@@ -99,6 +99,7 @@ create table auth.users(id uuid primary key);
 await db.exec("alter table public.reenrollments add column if not exists billing_status text, add column if not exists billing_error text, add column if not exists billing_at timestamptz");
 await mig('088_plano_isento.sql');
 await mig('089_rematricula_isento.sql');
+await mig('091_rematricula_contato_nome_completo.sql');
 
 // 1) Só quem edita Mensalidades liga a isenção, e é preciso dizer o motivo
 await as(COACH);
@@ -126,6 +127,10 @@ assert.equal(ath(ADULT).debt !== undefined, true, 'o resto de reenroll_get conti
 // 4) Ao salvar a primeira etapa, a taxa já nasce aprovada (Isento), sem Pix, e a mensalidade automática é dispensada
 const TERMS = { contrato: true, dados: true, declaracao: true, imagem: true, hash: 'a'.repeat(64), version: CONTRATO_VERSION, ua: 'Teste' };
 const { position: _p, ...rest } = ath(ADULT).data;
+// 3b) Contato de emergência: só o primeiro nome não passa (091); nome e sobrenome passa
+const cad = emergency_name => call('reenroll_save', token, ADULT, 'cadastro', { fields: { ...rest, emergency_name, emergency_relation: 'Mãe', emergency_phone: '41988880000' }, confirmed: Object.keys(rest) });
+await fails(cad('Maria'), /nome e sobrenome completos/);
+await fails(cad('Maria S.'), /nome e sobrenome completos|só letras/);
 await call('reenroll_save', token, ADULT, 'cadastro', { fields: { ...rest, emergency_name: 'maria souza', emergency_relation: 'Mãe', emergency_phone: '41988880000' }, confirmed: Object.keys(rest) });
 let row = (await q(`select fee_status, fee_name, fee_path, billing_status, confirmed_at from public.reenrollments where athlete_id = $1`, [ADULT]))[0];
 assert.deepEqual([row.fee_status, row.fee_name, row.fee_path, row.billing_status], ['aprovado', 'Isento (equipe Apollo)', 'isento', 'manual']);
