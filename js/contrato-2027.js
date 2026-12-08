@@ -18,10 +18,10 @@ const CONTRATADA = {
 
 // Datas e valores da temporada (cláusulas 2 a 6)
 const TEMPORADA = {
-  rematricula: '03/12/2026 a 05/01/2027', taxa: 4000, encerramento2026: '12/12/2026', retorno: '18/01/2027',
+  rematricula: '03/12/2026 a 10/01/2027', taxa: 4000, encerramento2026: '12/12/2026', retorno: '18/01/2027',
   fim: '31/12/2027', vencimento: 10, aviso: 30, uniforme: '01/03/2027', frequencia: 75, suspensao: 30,
   // Débitos de 2026 na rematrícula (migração 070 e reenroll-debt.mjs): prazo e acréscimo do cartão
-  prazoDebitos: '05/01/2027', acrescimoCartaoDebito: 3.5,
+  prazoDebitos: '10/01/2027', acrescimoCartaoDebito: 3.5,
   // Janeiro confirmado depois do vencimento: o saldo vence N dias depois da confirmação (januaryDue em billing-reenroll.mjs)
   janeiroTardio: 3, reposicao: 60,
   // Encargos: multa no teto do CDC, juros no teto do Código Civil/Lei de Usura, correção pelo IPCA, sem congelamento.

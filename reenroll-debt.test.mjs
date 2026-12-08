@@ -33,13 +33,13 @@ const pending = (id, method, base, charged, extra = {}) => ({ ctx: { payments: [
 
 test('cartão = valor-base + 3,5% (arredonda ao centavo); Pix = valor-base', () => {
   assert.equal(cardCents(15990), 16550); assert.equal(cardCents(9890), 10236); assert.equal(cardCents(100000), 103500);
-  assert.equal(DEBT_DEADLINE, '2027-01-05');
+  assert.equal(DEBT_DEADLINE, '2027-01-10');
 });
 
 test('debt_state sem cobrança: mostra os dois valores, calculados no servidor', async () => {
   const w = world();
   const r = await run(w, { action: 'debt_state' });
-  assert.deepEqual([r.state, r.paid, r.blocked, r.base_cents, r.pix_cents, r.card_cents, r.card_surcharge_percent, r.needs_cpf, r.deadline], ['none', false, true, 15990, 15990, 16550, 3.5, false, '2027-01-05']);
+  assert.deepEqual([r.state, r.paid, r.blocked, r.base_cents, r.pix_cents, r.card_cents, r.card_surcharge_percent, r.needs_cpf, r.deadline], ['none', false, true, 15990, 15990, 16550, 3.5, false, '2027-01-10']);
   assert.equal(w.calls.asaas.length, 0);
 });
 
@@ -64,16 +64,16 @@ test('cartão: +3,5% e link seguro do Asaas (a página não recebe dados do cart
   assert.deepEqual(w.calls.attached[0], [ATH, 'pay_new', 'CREDIT_CARD', 15990, 16550]);
 });
 
-test('o vencimento nunca passa de 05/01/2027 e depois do prazo não se cria cobrança', async () => {
+test('o vencimento nunca passa de 10/01/2027 e depois do prazo não se cria cobrança', async () => {
   const w = world();
-  await run(w, { action: 'debt_create', method: 'PIX' }, '2027-01-04');
-  assert.equal(w.calls.asaas.find(c => c[0] === 'POST')[2].dueDate, '2027-01-05');
+  await run(w, { action: 'debt_create', method: 'PIX' }, '2027-01-09');
+  assert.equal(w.calls.asaas.find(c => c[0] === 'POST')[2].dueDate, '2027-01-10');
   const w2 = world();
-  await assert.rejects(run(w2, { action: 'debt_create', method: 'PIX' }, '2027-01-06'), /terminou em 05\/01\/2027/);
+  await assert.rejects(run(w2, { action: 'debt_create', method: 'PIX' }, '2027-01-11'), /terminou em 10\/01\/2027/);
   assert.equal(w2.calls.asaas.length, 0);
-  assert.equal((await run(w2, { action: 'debt_state' }, '2027-01-06')).closed, true);
-  const w3 = world(); // no dia 05 ainda dá
-  assert.equal((await run(w3, { action: 'debt_create', method: 'CARD' }, '2027-01-05')).state, 'pending');
+  assert.equal((await run(w2, { action: 'debt_state' }, '2027-01-11')).closed, true);
+  const w3 = world(); // no dia 10 ainda dá
+  assert.equal((await run(w3, { action: 'debt_create', method: 'CARD' }, '2027-01-10')).state, 'pending');
 });
 
 test('trocar Pix por cartão cancela a cobrança anterior antes de criar a nova', async () => {

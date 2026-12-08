@@ -33,4 +33,17 @@ begin
 end $$;
 revoke all on function private.reenroll_contract_data(public.reenrollments, boolean) from public, anon, authenticated;
 
+-- Prazo da rematrícula / débitos de 2026: volta para 05/01/2027 (publicar junto o reenroll-debt.mjs antigo)
+do $$
+declare v_def text; v_new text;
+begin
+  if to_regprocedure('private.reenroll_debt_view(uuid)') is null then return; end if; -- banco sem a 070 (testes)
+  select pg_get_functiondef('private.reenroll_debt_view(uuid)'::regprocedure) into v_def;
+  v_new := replace(v_def, '''deadline'', ''2027-01-10''', '''deadline'', ''2027-01-05''');
+  if v_new = v_def and position('''deadline'', ''2027-01-05''' in v_def) = 0 then
+    raise exception 'reenroll_debt_view: prazo 2027-01-10 não encontrado';
+  end if;
+  execute v_new;
+end $$;
+
 commit;

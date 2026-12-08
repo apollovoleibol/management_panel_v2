@@ -3,7 +3,8 @@
 ## Contrato 2027 v2: texto igual ao que o sistema pratica (08/12/2026)
 
 - **Taxa de rematrícula:** paga pelo Pix gerado no formulário (Asaas), com confirmação automática; sai a chave Pix com comprovante e conferência manual (itens 2.2 e 2.3 e Quadro-Resumo).
-- **Débitos de 2026:** o contrato passa a dizer que a rematrícula só é confirmada sem mensalidade de 2026 em aberto, quitada no formulário até 05/01/2027 pelo valor-base (cartão + 3,5%).
+- **Débitos de 2026:** o contrato passa a dizer que a rematrícula só é confirmada sem mensalidade de 2026 em aberto, quitada no formulário até 10/01/2027 pelo valor-base (cartão + 3,5%).
+- **Prazo da rematrícula e dos débitos de 2026: de 05/01 para 10/01/2027** (contrato, formulário, função `reenroll-pay` e `reenroll_debt_view` na 092).
 - **Janeiro em atraso:** saldo (plano − R$ 40) + 5%, como o motor já cobra; saldo vence 3 dias depois da confirmação tardia (Anexo II).
 - **Matrícula de atleta novo (item 2.7):** sem taxa, primeira mensalidade proporcional, arrependimento de 7 dias; aceite registra os dados contratados (17.1).
 - **Isenção (item 4.11):** o Quadro-Resumo do atleta isento mostra "Isento(a)" no lugar da mensalidade e da taxa.

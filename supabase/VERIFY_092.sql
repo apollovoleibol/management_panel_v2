@@ -5,6 +5,7 @@ union all select 'Quadro-Resumo recebe isento = true para atleta isento', coales
    from public.reenrollments r join public.v2_athlete_payment_settings s on s.athlete_id = r.athlete_id and s.exempt), true)
 union all select 'Quadro-Resumo recebe isento = false para quem paga', coalesce((select bool_and(not (private.reenroll_contract_data(r, true) ->> 'isento')::boolean)
    from public.reenrollments r where not private.athlete_exempt(r.athlete_id)), true)
+union all select 'prazo dos débitos de 2026 em 10/01/2027', position('''deadline'', ''2027-01-10''' in pg_get_functiondef('private.reenroll_debt_view(uuid)'::regprocedure)) > 0
 union all select 'função interna fechada para anon e conta logada', not has_function_privilege('anon', 'private.reenroll_contract_data(public.reenrollments,boolean)', 'execute')
    and not has_function_privilege('authenticated', 'private.reenroll_contract_data(public.reenrollments,boolean)', 'execute');
 -- Quem ainda está na v1 (aceitou antes da 092 e precisa aceitar de novo; concluída não reabre pelo formulário):

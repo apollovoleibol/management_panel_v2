@@ -13,6 +13,8 @@
 --   * private.reenroll_contract_data() passa a informar 'isento' (atleta isento, 088), para o Quadro-Resumo mostrar
 --     "Isento(a)" no lugar da mensalidade e da taxa. A consulta é dinâmica para a função valer também onde a 088 não existe
 --     (testes antigos); em produção a 088 já está aplicada.
+--   * Prazo da rematrícula e da quitação dos débitos de 2026 passa de 05/01/2027 para 10/01/2027 (decisão de 08/12/2026):
+--     private.reenroll_debt_view (070) é reescrita a partir da definição do banco, trocando só a data.
 begin;
 
 create or replace function private.reenroll_contract() returns text
@@ -50,5 +52,18 @@ begin
     'isento', v_exempt);
 end $$;
 revoke all on function private.reenroll_contract_data(public.reenrollments, boolean) from public, anon, authenticated;
+
+-- Prazo da rematrícula / débitos de 2026: 05/01/2027 -> 10/01/2027 (igual a DEBT_DEADLINE em reenroll-debt.mjs)
+do $$
+declare v_def text; v_new text;
+begin
+  if to_regprocedure('private.reenroll_debt_view(uuid)') is null then return; end if; -- banco sem a 070 (testes)
+  select pg_get_functiondef('private.reenroll_debt_view(uuid)'::regprocedure) into v_def;
+  v_new := replace(v_def, '''deadline'', ''2027-01-05''', '''deadline'', ''2027-01-10''');
+  if v_new = v_def and position('''deadline'', ''2027-01-10''' in v_def) = 0 then
+    raise exception 'reenroll_debt_view: prazo 2027-01-05 não encontrado';
+  end if;
+  execute v_new;
+end $$;
 
 commit;

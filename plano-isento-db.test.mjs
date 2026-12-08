@@ -83,6 +83,7 @@ for (const [i, n] of NAMES.entries()) {
 // um homônimo inativo não atrapalha
 await db.query(`insert into public.athletes(team_id, full_name, birth_date, is_active) values ($1, 'Nicolas Assman', '2001-01-01', false)`, [T1]);
 await mig('070_rematricula_debitos_2026.sql');
+await mig('092_contrato_2027_v2.sql'); // 092 de novo: prazo de 10/01/2027 na reenroll_debt_view da 070
 
 // Trechos de que a 088/089 dependem, sem o resto da 076 (ops_health, alertas): a conclusão da rematrícula
 const m076 = readFileSync('supabase/migrations/076_nao_falhar.sql', 'utf8');
