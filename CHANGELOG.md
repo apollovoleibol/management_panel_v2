@@ -7,6 +7,7 @@
   - **Pendências**: o que depende de você, com **Adiar** por 1 ou 7 dias; volta sozinha no prazo ou se o número de casos aumentar.
   - **Tendências** (só leitura): presença nos treinos, treinos cancelados, atletas em risco de evasão e novos agendamentos, última semana contra a média das 4 anteriores, com gráfico das 8 semanas.
 - **Ações sem sair do painel**: marcar aviso de mensalidade como lido, dar baixa em falha do servidor, dispensar reposição, registrar se o atleta compareceu ou faltou no teste, abrir o WhatsApp (atletas em risco e aprovados sem cadastro).
+- **Rematrículas 2027** (administração, financeiro, coordenação e atendimento): comprovantes de taxa para validar, taxa paga com pendência de 2026 por liberar (botão **Liberar** no próprio painel), pedidos de exclusão de dados e contatos para lembrar (botão **WhatsApp**), mais a tendência de conclusões por semana.
 - Fonte única: a Visão geral ("O que fazer agora") e o sino leem a mesma lista (`js/inbox.js`), então não discordam.
 - Migração 083 (opcional): guarda o adiamento por pessoa no servidor. Sem ela, o adiamento fica no navegador. Não aplicada ainda.
 

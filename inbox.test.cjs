@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 // Central de avisos: registro de fontes, níveis, adiamento por pessoa e tendências
 const plain = x => JSON.parse(JSON.stringify(x));
-function harness({ rpc } = {}) {
+function harness({ rpc, keep } = {}) {
   const calls = [], store = {};
   const context = vm.createContext({
     APOLLO_AUTH: { user: { id: 'u1' }, access: { role: 'admin' } }, console,
@@ -19,7 +19,7 @@ function harness({ rpc } = {}) {
     ymd: d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   });
   for (const f of ['inbox.js', 'inbox-ui.js']) vm.runInContext(fs.readFileSync(`${__dirname}/js/${f}`, 'utf8'), context);
-  vm.runInContext('INBOX_PROVIDERS.length = 0', context);
+  vm.runInContext(keep ? `INBOX_PROVIDERS.splice(0, INBOX_PROVIDERS.length, ...INBOX_PROVIDERS.filter(p => p.id === '${keep}'))` : 'INBOX_PROVIDERS.length = 0', context);
   return { context, calls, store, run: code => vm.runInContext(code, context) };
 }
 
@@ -145,4 +145,30 @@ test('page wiring: scripts, styles and Visão geral use the single inbox', () =>
   const ui = fs.readFileSync(`${__dirname}/js/inbox.js`, 'utf8') + fs.readFileSync(`${__dirname}/js/inbox-ui.js`, 'utf8');
   assert.ok(!/família/i.test(ui), 'sem a palavra família');
   assert.ok(!/notifications/.test(ui.replace(/public\.notifications[^\n]*\n/g, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'a central não grava em notifications');
+});
+
+test('rematrícula source: fee, 2026 debt (only when the lookup loaded), reminders, and inline release', async () => {
+  const h = harness({ keep: 'reenroll' });
+  const calls = [];
+  h.run(`globalThis.reRole = () => 'admin'; globalThis.reCanFee = () => true; globalThis.reCanContract = () => true;
+    globalThis.reTeamName = id => 'Equipe ' + id; globalThis.displayName = n => n; globalThis.reIdle = () => 'parada há 3 dias';
+    globalThis.reenrollLoad = () => {}; globalThis.reDebtSet = async (r, a) => { globalThis.__debt = [r.id, a]; };
+    globalThis.reWhatsApp = async r => { globalThis.__wa = r.id; }; globalThis.reQueue = () => RE.rows.filter(r => r.status === 'em_andamento');
+    globalThis.RE = { error: '', confOk: true, rows: [
+      { id: 'a1', name: 'ANA', status: 'concluida', fee_status: 'enviado', fee_at: '2026-12-01T10:00:00Z', team_id: 't1' },
+      { id: 'a2', name: 'BIA', status: 'concluida', fee_status: 'aprovado', confirmed_at: null, team_id: 't2' },
+      { id: 'a3', name: 'CAIO', contact_name: 'MÃE', status: 'em_andamento', updated_at: '2026-12-01T10:00:00Z', team_id: 't3' },
+      { id: 'a4', name: 'DUDA', status: 'declinada', delete_requested: true, decline_reason: 'Mudança', declined_at: '2026-12-02T10:00:00Z', team_id: 't3' }] };`);
+  const list = h.run('inboxCollect()');
+  assert.deepEqual(plain(list.map(i => i.key)), ['reenroll:fee', 'reenroll:debt', 'reenroll:declined', 'reenroll:remind']);
+  assert.ok(list.every(i => i.level === 'pendencia'));
+  const debt = list.find(i => i.key === 'reenroll:debt');
+  await debt.rows[0].actions[0].run();
+  assert.deepEqual(plain(h.run('__debt')), ['a2', 'clear']);
+  await list.find(i => i.key === 'reenroll:remind').rows[0].actions[0].run();
+  assert.equal(h.run('__wa'), 'a3');
+  h.run('RE.confOk = false');
+  assert.ok(!h.run('inboxCollect()').some(i => i.key === 'reenroll:debt'), 'sem a consulta da pendência, nada de falso alarme');
+  h.run("reRole = () => 'coach'");
+  assert.deepEqual(plain(h.run('inboxCollect()')), [], 'técnico não vê a fonte');
 });

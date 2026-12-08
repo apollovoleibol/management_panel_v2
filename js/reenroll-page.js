@@ -45,6 +45,7 @@ async function reenrollLoad(force = false) {
     // Taxa paga no Asaas e pendências de 2026 (migração 069): só administração e financeiro
     if (reCanFee()) {
       const conf = await financeDbClient().rpc('reenroll_confirmation_panel', { p_season: 2027 });
+      RE.confOk = !conf.error;
       if (!conf.error) {
         const byId = new Map((conf.data || []).map(c => [c.athlete_id, c]));
         RE.rows.forEach(r => { const c = byId.get(r.id); if (c) Object.assign(r, { confirmed_at: c.confirmed_at, debt_status: c.debt_status, debt_note: c.debt_note, debt_by: c.debt_reviewed_by, debt_at: c.debt_reviewed_at, fee_paid_at: c.fee_paid_at, asaas_payment_id: c.asaas_payment_id }); });
@@ -64,6 +65,7 @@ async function reenrollLoad(force = false) {
   } finally {
     RE.loading = false;
     if (S.page === 'rematricula') render();
+    if (typeof inboxSchedule === 'function') inboxSchedule();
   }
 }
 

@@ -87,7 +87,7 @@ function inboxOpen() {
 // Recarrega as fontes que vêm do servidor e redesenha
 async function inboxReload(force) {
   inboxRefresh();
-  await Promise.allSettled([inboxStateLoad(), billingNoticesLoad(), ovHealthLoad(force), typeof prLoad === 'function' ? prLoad(force) : null]);
+  await Promise.allSettled([inboxStateLoad(), billingNoticesLoad(), ovHealthLoad(force), typeof reenrollLoad === 'function' && inboxReenrollRoles() ? reenrollLoad(force) : null, typeof prLoad === 'function' ? prLoad(force) : null]);
   inboxRefresh();
 }
 
@@ -147,4 +147,4 @@ inboxStartupObserver.observe(document.body, { attributes: true, attributeFilter:
 inboxStart();
 window.addEventListener('focus', () => { if (inboxReady()) { billingNoticesLoad(); inboxRefresh(); } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && inboxReady()) { billingNoticesLoad(); inboxRefresh(); } });
-setInterval(() => { if (!document.hidden && inboxReady()) { billingNoticesLoad(); if (typeof prLoad === 'function') prLoad(false); ovHealthLoad(false); inboxRefresh(); } }, 60000);
+setInterval(() => { if (!document.hidden && inboxReady()) { billingNoticesLoad(); if (typeof prLoad === 'function') prLoad(false); ovHealthLoad(false); if (typeof reenrollLoad === 'function' && inboxReenrollRoles()) reenrollLoad(false); inboxRefresh(); } }, 60000);

@@ -175,6 +175,12 @@ function inboxTrends() {
     out.push(inboxTrendItem({ key: 'tests', title: 'Novos agendamentos de teste', series: made, goodWhen: 'up', abs: 3, rel: .25,
       fmt: v => `${Math.round(v)} ${plural(v, 'agendamento', 'agendamentos')}`, unit: '', hint: 'Agendamentos criados por semana.', btn: 'Agendamentos', attrs: 'data-page="bookings"' }));
   }
+  if (inboxReenrollRoles() && RE.rows && !RE.error) {
+    const done = RE.rows.filter(r => r.status === 'concluida'), per = weeks.map(w => done.filter(r => inboxIn(String(r.completed_at || '').slice(0, 10), w)).length);
+    out.push(inboxTrendItem({ key: 'reenroll', title: 'Rematrículas concluídas por semana', series: per, goodWhen: 'up', abs: 5, rel: .3,
+      fmt: v => `${Math.round(v)} ${plural(v, 'conclusão', 'conclusões')}`, unit: '', hint: `${done.length} de ${RE.rows.length} atletas já concluíram a rematrícula 2027 (${RE.rows.length ? Math.round(done.length / RE.rows.length * 100) : 0}%).`,
+      btn: 'Rematrículas', attrs: 'data-page="rematricula"' }));
+  }
   return out.filter(Boolean);
 }
 
@@ -279,6 +285,36 @@ inboxRegister('makeups', () => {
     tone: old ? 'bad' : 'warn', btn: 'Ver lista', attrs: 'data-act="ov-makeups"', owner: 'Coordenação',
     rows: inboxRowsCap(mk, m => ({ label: m.team.name, detail: `Treino de ${trDM(m.date)} · ${TRAINING_REASONS[m.reason] || 'Outro'}${m.late ? ' · em cima da hora' : ''} · faltam ${m.missing} min · ${coachOf(m.team.coach)?.name || 'sem técnico'}`,
       actions: waive ? [{ label: 'Dispensar', run: () => inboxWaiveMakeup(m), confirm: { title: 'Dispensar a reposição?', text: `${esc(m.team.name)} · treino de ${trDM(m.date)}. O treino continua cancelado e deixa de aparecer como pendente.`, ok: 'Dispensar' } }] : [] })), rowsTotal: mk.length }];
+});
+
+// Rematrículas 2027 (equipe que acompanha a página): lembretes, taxa, pendência de 2026 e desistências
+const inboxReenrollRoles = () => ['admin', 'finance', 'coordination', 'attendance'].includes(reRole());
+inboxRegister('reenroll', () => {
+  if (typeof reenrollLoad !== 'function' || !inboxReenrollRoles()) return [];
+  if (!RE.rows) { reenrollLoad(); return []; }
+  if (RE.error) return [];
+  const rows = RE.rows, nav = 'data-page="rematricula"', open = r => ({ label: 'Abrir', attrs: `data-act="re-open" data-id="${esc(r.id)}"` }), out = [];
+  const who = r => displayName(r.name);
+  if (reCanFee()) {
+    const fee = rows.filter(r => r.status === 'concluida' && r.fee_status === 'enviado');
+    if (fee.length) out.push({ key: 'fee', n: fee.length, title: 'Comprovantes de taxa para validar', hint: 'Pix da taxa enviado e ainda não conferido · Financeiro', tone: 'warn', btn: 'Abrir', attrs: nav, owner: 'Financeiro',
+      rows: inboxRowsCap(fee, r => ({ label: who(r), detail: `${reTeamName(r.team_2027_id || r.team_id)} · enviado em ${inboxDay(r.fee_at)}`, actions: [open(r)] })), rowsTotal: fee.length });
+    // Só vale com a consulta da taxa/pendência carregada (sem ela, todos pareceriam sem confirmação)
+    const debt = RE.confOk ? rows.filter(r => r.status === 'concluida' && r.fee_status === 'aprovado' && !r.confirmed_at) : [];
+    if (debt.length) out.push({ key: 'debt', n: debt.length, title: 'Taxa paga, falta liberar a pendência de 2026', hint: 'A rematrícula só é confirmada depois de conferir os débitos de 2026 · Financeiro', tone: 'warn', btn: 'Abrir', attrs: nav, owner: 'Financeiro',
+      rows: inboxRowsCap(debt, r => ({ label: who(r), detail: `${reTeamName(r.team_2027_id || r.team_id)}${r.debt_status === 'bloqueada' ? ' · pendência registrada' : ''}`,
+        actions: [{ label: 'Liberar', run: () => reDebtSet(r, 'clear'), keepOpen: true }, open(r)] })), rowsTotal: debt.length });
+  }
+  const gone = rows.filter(r => r.status === 'declinada' && r.delete_requested);
+  if (gone.length) out.push({ key: 'declined', n: gone.length, title: 'Pedidos de exclusão de dados', hint: 'Atletas que não vão continuar e pediram a exclusão do cadastro', tone: 'warn', btn: 'Abrir', attrs: nav, owner: 'Atendimento',
+    rows: inboxRowsCap(gone, r => ({ label: who(r), detail: `${r.decline_reason || 'Sem motivo informado'} · ${inboxDay(r.declined_at)}`, actions: [open(r)] })), rowsTotal: gone.length });
+  if (inboxReenrollRoles() && reCanContract()) {
+    const queue = reQueue();
+    if (queue.length) out.push({ key: 'remind', n: queue.length, title: 'Rematrículas para lembrar', hint: 'Contatos com rematrícula pendente sem lembrete nos últimos 3 dias', tone: '', btn: 'Abrir', attrs: nav, owner: 'Atendimento',
+      rows: inboxRowsCap(queue, r => ({ label: displayName(r.contact_name || r.name), detail: `${who(r)} · ${r.status === 'em_andamento' ? reIdle(r.updated_at) : 'não iniciada'}`,
+        actions: [{ label: 'WhatsApp', run: () => reWhatsApp(r), keepOpen: true }] })), rowsTotal: queue.length });
+  }
+  return out;
 });
 
 inboxRegister('pending', () => pendingItems().map(i => ({ key: i.k, n: i.n, title: i.label[0].toUpperCase() + i.label.slice(1), hint: i.hint, tone: '', btn: 'Ver lista', attrs: `data-act="pending-go" data-k="${i.k}"` })));
