@@ -5,7 +5,7 @@
 import { UserError, assertPayer, assertValueWithinLimits } from './billing-guard.mjs';
 import { startOptions, quoteEnrollment, explainProration } from './enrollment-proration.mjs';
 
-export const CONTRACT_VERSION = 'contrato-2027-v1';
+export const CONTRACT_VERSION = 'contrato-2027-v2'; // igual a CONTRATO_VERSION em js/contrato-2027.js
 export const APPROVED = new Set(['IN_REGISTRATION', 'APPROVED']);
 const MAX_FAILURES = 5;            // por agendamento, em 30 minutos
 const MAX_FAILURES_IP = 30;

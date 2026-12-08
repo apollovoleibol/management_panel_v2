@@ -4,7 +4,7 @@
 // O pagamento só libera a rematrícula depois de conferido no Asaas (consulta direta) e com valor pago >= valor cobrado.
 import { UserError } from './billing-guard.mjs';
 
-export const DEBT_DEADLINE = '2027-01-05'; // fim da rematrícula: último dia para quitar
+export const DEBT_DEADLINE = '2027-01-10'; // fim da rematrícula: último dia para quitar
 export const CARD_SURCHARGE_PER_MILLE = 35; // 3,5%
 const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 const METHODS = { PIX: 'PIX', CARD: 'CREDIT_CARD' };
@@ -73,7 +73,7 @@ export async function handleReenrollDebt({ store, asaas, input, today }) {
   }
 
   // debt_create
-  if (closed) throw new UserError('O prazo para quitar o débito e fazer a rematrícula terminou em 05/01/2027. Fale com a secretaria da Apollo.');
+  if (closed) throw new UserError(`O prazo para quitar o débito e fazer a rematrícula terminou em ${DEBT_DEADLINE.split('-').reverse().join('/')}. Fale com a secretaria da Apollo.`);
   const method = METHODS[String(input.method || '')];
   if (!method) throw new UserError('Escolha Pix ou cartão de crédito.');
   if (usable && usable.method === method) return pendingView(ctx, usable.remote, usable, asaas);

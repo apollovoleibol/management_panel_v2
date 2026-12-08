@@ -43,7 +43,7 @@ const mig = f => db.exec(readFileSync('supabase/migrations/' + f, 'utf8'));
 await mig('049_rematricula_2027.sql'); await mig('050_rematricula_sem_atestado.sql');
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 await db.exec(`insert into public.teams(id, name, category) values ('${T1}', 'Equipe Collins', 'Adulto'), ('${T2}', 'Escolinha B', 'Escolinha');`);
-for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql']) await mig(f);
+for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql', '092_contrato_2027_v2.sql']) await mig(f);
 
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', KID = 'aaaaaaaa-0000-4000-8000-000000000002';
 const kidBirth = new Date(new Date().getFullYear() - 12, 4, 10).toISOString().slice(0, 10);
@@ -80,6 +80,7 @@ for (const [i, n] of NAMES.entries()) {
 // um homônimo inativo não atrapalha
 await db.query(`insert into public.athletes(team_id, full_name, birth_date, is_active) values ($1, 'Nicolas Assman', '2001-01-01', false)`, [T1]);
 await mig('070_rematricula_debitos_2026.sql');
+await mig('092_contrato_2027_v2.sql'); // 092 de novo: prazo de 10/01/2027 na reenroll_debt_view da 070
 
 const debts = await q(`select count(distinct athlete_id)::int n, sum(amount_cents)::int total, min(ref_month)::text first, max(ref_month)::text last from public.reenroll_debts`);
 assert.deepEqual(debts[0], { n: 25, total: 610590, first: '2026-07-01', last: '2026-11-01' }, '25 atletas, R$ 6.105,90, de julho a novembro (dezembro fora)');
@@ -93,7 +94,7 @@ const TERMS = { contrato: true, dados: true, declaracao: true, imagem: true, has
 const { token } = await call('reenroll_start', '11144477735', '1995-03-15');
 let data = await call('reenroll_get', token);
 const me = () => data.athletes.find(a => a.id === DEBTOR);
-assert.deepEqual([me().debt.blocked, me().debt.open_cents, me().debt.paid, me().debt.deadline], [true, 15990, false, '2027-01-05']);
+assert.deepEqual([me().debt.blocked, me().debt.open_cents, me().debt.paid, me().debt.deadline], [true, 15990, false, '2027-01-10']);
 assert.deepEqual(me().debt.months, [{ month: '2026-11', cents: 15990, status: 'aberto' }]);
 const { position: _p, ...rest } = me().data;
 const saveCadastro = () => call('reenroll_save', token, DEBTOR, 'cadastro', { fields: { ...rest, emergency_name: 'maria souza', emergency_relation: 'Mãe', emergency_phone: '41988880000' }, confirmed: Object.keys(rest) });

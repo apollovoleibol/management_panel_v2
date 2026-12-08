@@ -871,7 +871,8 @@ function stepTermos(a) {
     <label class="term-check"><input type="checkbox" name="${k}" value="1" ${accepted ? 'checked' : ''}><span class="box">${yes()}</span><span><b>${title}</b><span class="t">${who}${text}</span></span></label>
     ${doc ? `<details><summary>Ler o texto completo</summary><div class="doc">${doc}</div></details>` : ''}</div>`;
   return `<p class="lead">Leia o contrato, já preenchido com os dados ${a.minor ? 'do(a) responsável e do(a) atleta' : 'informados'}, a turma e o valor de 2027.</p>
-    ${accepted ? `<div class="section-note">${icon('check')}<div>Contrato aceito em ${fmtDate(r.contract_at)}. Se mudar algum dado, a turma ou a escolha de imagem, será preciso aceitar de novo.</div></div>` : ''}
+    ${accepted ? `<div class="section-note">${icon('check')}<div>Contrato aceito em ${fmtDate(r.contract_at)}. Se mudar algum dado, a turma ou a escolha de imagem, será preciso aceitar de novo.</div></div>`
+      : r.contract_version && r.contract_version !== ST.data.contract ? `<div class="section-note">${icon('info')}<div><b>O contrato foi atualizado</b> depois do seu aceite, para ficar igual às regras de pagamento praticadas. Leia a versão nova e aceite de novo para continuar.</div></div>` : ''}
     <div class="contract-wrap"><div class="contract" id="ctBox" tabindex="0" aria-label="Texto do contrato"><p class="muted">Carregando o contrato…</p></div>
       <div class="contract-tools"><button class="btn" type="button" id="ctPrint">${icon('file')} Baixar em PDF</button>
       <a class="btn" href="regulamento-2027.html" target="_blank" rel="noopener">Regulamento do Atleta</a></div></div>
