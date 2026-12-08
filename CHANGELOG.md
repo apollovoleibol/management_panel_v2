@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## Rematrícula 2027: Pix confirmado na tela sem recarregar (08/12/2026)
+
+- **Pago = concluído, sem tocar em nada:** quando o Pix da taxa é confirmado, a tela mostra "Pagamento confirmado! Concluindo a rematrícula…" e abre sozinha a tela final. Antes, quando o servidor já tinha concluído a rematrícula ao receber o aviso do banco, a tela parava em "Pode continuar" e pedia um toque a mais.
+- **Tela final mais clara:** selo animado e duas confirmações, "Pagamento da taxa confirmado" e "Matrícula 2027 confirmada" (ou, havendo conferência de pendências de 2026, "Rematrícula concluída · confirmação depois da conferência").
+- Se faltar alguma etapa (por exemplo, aceitar a nova versão do contrato) ou houver mensalidade de 2026 em aberto, a tela diz o que falta e leva direto para lá.
+- **Causa:** o servidor já confirmava o Pix em segundos, mas a tela parava de conferir na primeira falha de rede (comum ao voltar do app do banco) e voltava para "Gerar Pix". Quem tinha pago só via a confirmação recarregando a página.
+- **Conferência que não desiste:** com um Pix gerado, a tela confere a cada 4 segundos; uma falha de rede mantém o Pix na tela e a conferência continua, sem mensagem de erro.
+- **Conferência ao voltar:** ao voltar para a aba ou para o navegador, ao recuperar a internet ou ao reabrir a página, a tela confere na hora.
+- **"Continuar" pergunta ao servidor:** se o pagamento já caiu, segue em frente; se não, avisa "Ainda não recebemos a confirmação do Pix. Se já pagou, aguarde alguns segundos nesta tela".
+- **Pix ou cartão dos débitos de 2026:** a conferência também resiste a falhas de rede e confere na hora quando a pessoa volta para a página.
+- Com a aba esquecida aberta, a conferência automática para depois de 30 minutos e recomeça quando a pessoa volta. Só a página da rematrícula muda (`rematricula.js?v=30`, `rematricula.css?v=19`); nenhuma função do servidor foi alterada.
+
 ## Bonificação dos técnicos começa em fevereiro de 2027 (08/12/2026)
 
 - O calendário da Apollo volta em 16/01/2027 e janeiro não fecharia um mês completo: o programa passa a valer **a partir de fevereiro de 2027**. Janeiro fica sem bônus, sem liga e sem pontos; o pagamento de janeiro segue como em 2026.
@@ -17,7 +29,7 @@
 - **Pix Automático** só "quando disponível"; **reposição** de treino cancelado sem abatimento (4.5); **suspensão** por atraso como faculdade (5.3); **equipes competitivas** indicadas no Anexo I.
 - Regulamento: resumo financeiro (art. 5º) alinhado; versão `regulamento-atleta-2027-v2`.
 - Migração **092** (`ROLLBACK_092.sql`, `VERIFY_092.sql`): servidor passa a exigir `contrato-2027-v2`; quem aceitou a v1 aceita de novo. Função `enroll` e chatbot (que agora usa a versão informada pelo servidor) acompanham.
-- Ainda não publicado nem aplicado em produção.
+- Publicado em 08/12/2026: 092 aplicada em produção (`VERIFY_092` 6/6), funções `reenroll-pay` e `enroll` publicadas.
 
 ## Central de avisos redesenhada (08/12/2026)
 
