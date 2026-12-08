@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.26.0 · Bonificação dos técnicos e Avaliação Mensal (07/12/2026)
+
+- **Bonificação a partir de 2027**, em % sobre as horas de treino aprovadas: chamadas no prazo (+5%), presença da equipe acima de 75% (+5% / +7% / +10% com 1 / 2 / 3+ equipes) e Avaliação Mensal (70 a 80: +2%; acima de 80: +5%). Duas ou mais substituições pedidas pelo próprio técnico no mês zeram o bônus.
+- **Folha dos técnicos:** o fechamento mostra cada critério com a regra, o resultado e o percentual, as substituições, as regras em vigor e o valor. O pagamento soma o bônus e congela o resultado; mês pago não muda. Botão **Bonificação** para ajustar percentuais, limites e o dia em que a Avaliação Mensal abre (padrão: dia 20).
+- **Área do Atleta:** Avaliação Mensal da equipe (profissionalismo, qualidade do treino, comunicação, de 0 a 5, e comentário). Abre no dia configurado e fecha no último dia do mês. Enquanto não responder, cada acesso mostra um aviso com os dias que faltam.
+- **Manager App 0.30.0:** página Bonificação com missões, nível, escudo das substituições e sequência de meses; chamada feita sem internet informa o horário do aparelho.
+- Migração **085** (não aplicada). Regras e decisões em `docs/2026-12-07-bonificacao-tecnicos.md`.
+
 ## Central de avisos (07/12/2026)
 
 - O sino da barra superior virou a **Central de avisos**, para toda a equipe: três abas e um contador (vermelho quando há algo urgente).

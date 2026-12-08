@@ -6,6 +6,7 @@ const LIVE = { ready: false, loading: false, error: '', teamCoachIds: new Map() 
 const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim();
 let PORTAL_ACCESS = [];
 async function liveReload() {
+  if (typeof payBonusReset === 'function') payBonusReset();
   await liveLoadPanel(false);
   if (seesFinance()) await financeManualRefresh();
   render();
