@@ -13,10 +13,10 @@ const RID = '11111111-2222-4333-8444-555555555555';
 const POLICY = { enabled: true, methods: { PIX: 0, CREDIT_CARD: 0 }, graceDays: 0, fine: { type: 'PERCENTAGE', value: 2 }, tiers: [{ fromDay: 1, rate: 1, period: 'month' }], punctuality: 5 };
 const MINOR = { id: 'ath-1', full_name: 'Ana Souza', is_active: true, cpf: null, parent_name: 'Marta Souza', parent_cpf: '529.982.247-25', parent_email: 'm@x.invalid', parent_phone: '(11) 98888-7777' };
 
-function harness({ athlete = MINOR, fee = 18990, open = null, held = false, claim = true, fail = {} } = {}) {
+function harness({ athlete = MINOR, fee = 18990, open = null, held = false, claim = true, fail = {}, row = {} } = {}) {
   const calls = [], state = { finish: null, subs: [], january: null, uncertain: null, discarded: null, audit: [] };
   const store = {
-    claim: async id => claim ? { id, athlete_id: athlete?.id, season: 2027, offer_key: 'adulto-2x-2027' } : null,
+    claim: async id => claim ? { id, athlete_id: athlete?.id, season: 2027, offer_key: 'adulto-2x-2027', ...row } : null,
     context: async () => ({ athlete, offer: { fee_cents: fee, team_id: 't', freq: '2x por semana', season: 2027 }, teamName: 'Adulto Misto',
       label: '2x por semana - R$ 189,90 - sem taxa de matrícula', dueDay: 10, policy: { version: 2, policy: POLICY }, openSubscription: open, heldPackage: held }),
     ensureCustomer: async payer => { calls.push(['customer', payer.doc]); return { id: 'cust-1', asaas_id: 'cus_1' }; },
@@ -50,6 +50,16 @@ test('rematrícula confirmada: Pix mensal a partir de fevereiro e janeiro = plan
   assert.equal(h.state.january.reference_month, '2027-01-01'); assert.deepEqual(h.state.january.policy_snapshot, POLICY);
   assert.deepEqual(h.state.finish, { id: RID, status: 'criada', error: null, subId: 'sub-1' });
   assert.equal(h.state.audit[0].detail.source, 'rematricula');
+});
+
+test('matrícula do zero (095): janeiro já pago inteiro na matrícula não é cobrado de novo; recorrente a partir de fevereiro', async () => {
+  const h = harness({ row: { is_new: true, fee_due_cents: 18990 } }), out = await h.run();
+  assert.equal(out.status, 'criada');
+  assert.equal(h.calls.filter(c => c[0] === '/payments').length, 0, 'sem cobrança de janeiro');
+  assert.equal(h.calls.find(c => c[0] === '/subscriptions')[1].nextDueDate, '2027-02-10');
+  // Rematrícula com a taxa registrada como valor pago (fee_due_cents = 4000): janeiro = plano − 40, como antes
+  const h2 = harness({ row: { is_new: false, fee_due_cents: 4000 } }); await h2.run();
+  assert.equal(h2.calls.find(c => c[0] === '/payments')[1].value, 149.9);
 });
 
 test('quem paga: o responsável do menor; o próprio atleta adulto', async () => {

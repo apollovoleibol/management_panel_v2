@@ -16,7 +16,7 @@ const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864000
 
 const view = (ctx, extra = {}) => ({
   state: 'none', paid: ctx.fee_status === 'aprovado', confirmed: !!ctx.confirmed, debt_status: ctx.debt_status || 'pendente', debt_note: ctx.debt_note || null,
-  fee_cents: ctx.fee_cents, athlete_name: ctx.athlete_name || null, ...extra
+  fee_cents: ctx.fee_cents, is_new: !!ctx.is_new, athlete_name: ctx.athlete_name || null, ...extra
 });
 
 async function pixOf(asaas, id) {
@@ -51,7 +51,7 @@ export async function handleReenrollPay({ store, asaas, input, today }) {
   const customer = await store.customer(payer);
   const payment = await asaas('/payments', 'POST', {
     customer: customer.asaas_id, billingType: 'PIX', value: ctx.fee_cents / 100, dueDate: addDays(today, 2),
-    description: `Taxa de rematrícula 2027 - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
+    description: `${ctx.is_new ? 'Primeira mensalidade 2027 (janeiro)' : 'Taxa de rematrícula 2027'} - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
     fine: { value: 0 }, interest: { value: 0 }
   });
   await store.attach(input.athleteId, payment.id);

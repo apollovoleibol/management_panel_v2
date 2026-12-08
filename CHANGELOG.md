@@ -6,6 +6,15 @@
 - A fonte continua aqui: `app-atleta/` (páginas e manifesto) e os arquivos compartilhados. Publicar: `node scripts/publicar-area-do-atleta.mjs ../area-do-atleta`, depois commit e push no repositório `area-do-atleta`.
 - Endereço antigo (`area-do-atleta.html`) só encaminha, com `?pagamento=ok` do Asaas, `?origem=matricula` do chatbot e o `#`, e tira o app antigo do aparelho. Link de acesso do WhatsApp aberto no login do Huddle segue para o login do app.
 - Huddle: link de acesso do WhatsApp, atalho do menu e mensagens de cobrança apontam para o endereço novo; o login do Huddle não oferece mais instalar o app. Supabase: retorno do Google autorizado em `/area-do-atleta/login.html`.
+## Matrícula do zero no formulário da rematrícula (08/12/2026)
+
+- **Botão logo abaixo da identificação:** "Não treinou na Apollo em 2026? Fazer a matrícula do zero". Quando o CPF ou o WhatsApp não é encontrado, o cartão ganha destaque e a mensagem aponta para ele.
+- **Início com o mínimo:** nome completo, nascimento, CPF e WhatsApp (do(a) responsável, se menor). Se já existir atleta ativo(a) com esse CPF e nascimento, segue pela rematrícula normal; se já houver uma matrícula do zero começada, ela é retomada.
+- **Mesmas etapas, em branco:** cadastro (sem "Está correto", já com o que foi digitado), endereço, saúde, turma (competitivas com posição), contrato e pagamento.
+- **Sem taxa:** paga-se a primeira mensalidade, a de janeiro de 2027 inteira (valor do plano com desconto de pontualidade), por Pix. Pago, a matrícula é concluída e confirmada sozinha, e o(a) atleta entra ativo(a) na equipe da turma, com entrada em 18/01/2027. Janeiro não é cobrado de novo; a mensalidade recorrente começa em fevereiro.
+- **Contrato:** mesma versão `contrato-2027-v2` (quem já aceitou não aceita de novo); para atleta novo, o Quadro-Resumo mostra "Primeira mensalidade" no lugar da taxa, e o item 2.7 e o Anexo II descrevem a matrícula antes do início dos treinos. Texto ainda sem validação do advogado.
+- **Segurança e limpeza:** até o pagamento o cadastro é um rascunho inativo numa equipe interna, escondida do Huddle; limite de tentativas por CPF e por endereço; rascunhos sem pagamento parados há 30 dias são apagados; depois do início dos treinos (18/01/2027) a matrícula do zero fecha.
+- Migração **095** (`ROLLBACK_095.sql`, `VERIFY_095.sql`); funções `reenroll-pay` (descrição do Pix) e `billing-reenroll` (janeiro já pago) atualizadas. Ainda não aplicado nem publicado.
 
 ## Rematrícula confirmada libera a Área do Atleta sozinha (08/12/2026)
 

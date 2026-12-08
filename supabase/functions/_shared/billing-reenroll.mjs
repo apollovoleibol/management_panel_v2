@@ -35,6 +35,9 @@ class DataError extends Error {}
 export async function createSeasonBilling({ store, provider, reenrollmentId, today, env, feeCents = REENROLL_FEE_CENTS }) {
   const row = await store.claim(reenrollmentId);
   if (!row) return { status: 'skipped' };
+  // Valor já pago no formulário (095): taxa de R$ 40,00, ou a primeira mensalidade inteira na matrícula do zero (janeiro não sai de novo)
+  if (Number.isInteger(row.fee_due_cents) && row.fee_due_cents > 0) feeCents = row.fee_due_cents;
+  const paidLabel = row.is_new ? 'primeira mensalidade paga na matrícula' : 'taxa de rematrícula';
   let sub = null, asaasSub = null;
   try {
     const ctx = await store.context(row);
@@ -69,13 +72,13 @@ export async function createSeasonBilling({ store, provider, reenrollmentId, tod
     if (januaryBase >= 500) {
       const q = calculateQuote(januaryBase, 'PIX', policy, 0), due = januaryDue(season, dueDay, today);
       const pay = await provider.post('/payments', { customer: customer.asaas_id, billingType: 'PIX', value: q.totalCents / 100, dueDate: due,
-        description: `Mensalidade de janeiro/${season} · ${athlete.full_name} · ${money(offer.fee_cents)} − taxa de rematrícula ${money(feeCents)}`.slice(0, 500),
+        description: `Mensalidade de janeiro/${season} · ${athlete.full_name} · ${money(offer.fee_cents)} − ${paidLabel} ${money(feeCents)}`.slice(0, 500),
         externalReference: `jan:${row.id}`, fine: { value: 0, type: 'PERCENTAGE' }, interest: { value: 0, type: 'PERCENTAGE' }, discount: { value: 0, type: 'PERCENTAGE' } });
       await store.saveJanuary({ env, asaas_payment_id: pay.id, subscription_id: sub.id, athlete_id: athlete.id, value_cents: Math.round(Number(pay.value) * 100),
         billing_type: pay.billingType, status: pay.status, due_date: pay.dueDate, invoice_url: pay.invoiceUrl || null }, {
         kind: 'mensalidade', reference_month: `${season}-01-01`, base_cents: q.baseCents, method_adjustment_cents: q.methodAdjustmentCents, principal_cents: q.principalCents,
         fine_cents: 0, interest_cents: 0, policy_snapshot: policy, package_name: ctx.label, quote_state: 'current', quote_date: today,
-        description: `Janeiro/${season}: ${money(offer.fee_cents)} − taxa de rematrícula ${money(feeCents)}` });
+        description: `Janeiro/${season}: ${money(offer.fee_cents)} − ${paidLabel} ${money(feeCents)}` });
       january = { id: pay.id, due, cents: q.totalCents };
     }
     await store.finish(row.id, 'criada', null, sub.id);

@@ -19,6 +19,11 @@ const STEPS = [
 ];
 const REQUIRED = ['cadastro', 'endereco', 'saude', 'equipe', 'termos', 'pagamento'];
 const MISSING_LABEL = { cadastro: 'dados cadastrais', endereco: 'endereço', saude: 'anamnese', equipe: 'turma 2027', termos: 'contrato', pagamento: 'pagamento da taxa por Pix' };
+// Matrícula do zero (migração 095): atleta sem cadastro de 2026 faz as mesmas etapas, começando em branco; paga a primeira mensalidade no lugar da taxa
+const isNew = a => !!a?.is_new;
+const stepTitle = (s, a) => isNew(a) && s.id === 'pagamento' ? 'Primeira mensalidade' : isNew(a) && s.id === 'revisao' ? 'Revisão e matrícula' : s.title;
+const missLabel = (m, a) => isNew(a) && m === 'pagamento' ? 'pagamento da primeira mensalidade' : MISSING_LABEL[m];
+const newFee = a => offerOf(reen(a).offer_key)?.fee_cents || 0;
 const RELATIONS = ['Mãe', 'Pai', 'Responsável legal', 'Avó', 'Avô', 'Irmã', 'Irmão', 'Tia', 'Tio', 'Cônjuge', 'Companheiro(a)', 'Filha', 'Filho', 'Amigo(a)', 'Outro parente'];
 const DECLINE_REASONS = ['Mudança de cidade', 'Horários ou dias de treino', 'Valor da mensalidade', 'Vai praticar outro esporte ou atividade', 'Saúde ou lesão', 'Insatisfação com o projeto', 'Outro motivo'];
 
@@ -143,6 +148,7 @@ function setScreen(name, { progress = null, actions = '', exit = true, push = tr
 window.addEventListener('popstate', e => {
   flushDraft();
   const s = e.state;
+  if (s?.screen === 'new') return renderNewStart(false);
   if (!ST.token || !ST.data) return renderIdent('', false);
   if (s?.screen === 'debt' && s.athleteId && ST.data.athletes.some(a => a.id === s.athleteId)) return renderDebtGate(s.athleteId, false);
   if (!s || s.screen === 'ident' || s.screen === 'hub') return enter(false);
@@ -171,6 +177,11 @@ function renderIdent(message = '', push = true) {
       <button type="submit" class="sr" tabindex="-1">Continuar</button>
     </form>
     <p class="lock-note">${icon('lock')} Conexão protegida. Usamos esses dados só para confirmar sua identidade.</p>
+    <div class="card new-card" id="newCard">
+      <h3>Não treinou na Apollo em 2026?</h3>
+      <p class="small muted" style="margin:0 0 12px">Sem cadastro de 2026, faça a matrícula do zero: são as mesmas etapas, com os campos em branco.</p>
+      <button class="btn block" type="button" id="newGo">Fazer a matrícula do zero ${icon('arrow')}</button>
+    </div>
     <!-- Depois do formulário: no celular, os campos aparecem sem precisar rolar a tela -->
     <div class="card">
       <h3>Para a rematrícula, tenha em mãos</h3>
@@ -190,6 +201,73 @@ function renderIdent(message = '', push = true) {
   const go = () => submitIdent($('#identGo'));
   $('#identGo').onclick = go;
   $('#identForm').onsubmit = e => { e.preventDefault(); go(); };
+  $('#newGo').onclick = () => renderNewStart();
+}
+// Não encontrado: destaca o caminho da matrícula do zero
+function pointToNew() {
+  const c = $('#newCard'); if (!c) return;
+  c.classList.add('is-hint');
+  $('h3', c).textContent = 'Não encontrou? Faça a matrícula do zero';
+}
+
+/* ─── Matrícula do zero: identificação mínima para criar o cadastro ─── */
+function renderNewStart(push = true) {
+  $('#app').innerHTML = `<section class="screen">
+    <div class="eyebrow">Matrícula 2027</div>
+    <h1>Matrícula do zero</h1>
+    <p class="lead">Para quem não tem cadastro de 2026 na Apollo. Depois destes dados vêm as mesmas etapas da rematrícula: cadastro completo, endereço, saúde, turma, contrato e o pagamento da primeira mensalidade.</p>
+    <div class="alert-slot" id="formAlert"></div>
+    <form class="card" id="newForm" novalidate>
+      <div class="fld" data-f="nname"><label for="nname">Nome completo do(a) atleta</label>
+        <input class="in" id="nname" autocomplete="off" placeholder="Nome e sobrenome" required>
+        <span class="err">Escreva nome e sobrenome completos, só com letras.</span></div>
+      <div class="fld" data-f="nbirth"><label for="nbirth">Data de nascimento do(a) atleta</label>
+        <input class="in" id="nbirth" inputmode="numeric" autocomplete="off" placeholder="DD/MM/AAAA" maxlength="10" data-mask="date" required>
+        <span class="err">Informe a data no formato DD/MM/AAAA.</span></div>
+      <div class="fld" data-f="ncpf"><label for="ncpf" id="ncpfLbl">CPF do(a) atleta</label>
+        <input class="in" id="ncpf" inputmode="numeric" autocomplete="off" placeholder="Somente números" data-mask="cpf" required>
+        <span class="hint" id="ncpfHint">Se o(a) atleta for menor de idade, use o CPF do(a) responsável.</span>
+        <span class="err">CPF inválido. Confira os números.</span></div>
+      <div class="fld" data-f="nphone"><label for="nphone" id="nphoneLbl">WhatsApp</label>
+        <input class="in" id="nphone" inputmode="tel" autocomplete="tel" placeholder="(41) 999999999" data-mask="phone" required>
+        <span class="err">Informe o celular com DDD e 9 dígitos.</span></div>
+      <button type="submit" class="sr" tabindex="-1">Continuar</button>
+    </form>
+    <p class="lock-note">${icon('lock')} Conexão protegida. Se já houver cadastro com este CPF e data de nascimento, você segue pela rematrícula.</p>
+  </section>`;
+  setScreen('new', { exit: false, push, actions: `<button class="btn back" type="button" id="newBack" aria-label="Voltar">${icon('back')}</button><button class="btn primary" type="button" id="newSend">Começar a matrícula ${icon('arrow')}</button>` });
+  bindMasks(); bindNames();
+  const who = () => { const iso = brToIso($('#nbirth').value), minor = iso && isMinorIso(iso);
+    $('#ncpfLbl').textContent = minor ? 'CPF do(a) responsável' : 'CPF do(a) atleta';
+    $('#nphoneLbl').textContent = minor ? 'WhatsApp do(a) responsável' : 'WhatsApp do(a) atleta';
+    $('#ncpfHint').hidden = !!iso; };
+  $('#nbirth').addEventListener('input', who);
+  $('#nname').addEventListener('blur', () => { $('#nname').value = titleName($('#nname').value); });
+  $('#newBack').onclick = () => renderIdent();
+  const go = () => submitNew($('#newSend'));
+  $('#newSend').onclick = go;
+  $('#newForm').onsubmit = e => { e.preventDefault(); go(); };
+  $('#nname').focus();
+}
+function isMinorIso(iso) {
+  const [y, m, d] = iso.split('-').map(Number), now = new Date();
+  const age = now.getFullYear() - y - ((now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) ? 1 : 0);
+  return age < 18;
+}
+async function submitNew(btn) {
+  const name = titleName($('#nname').value.trim()), birth = brToIso($('#nbirth').value), cpf = $('#ncpf').value, phone = $('#nphone').value;
+  markErr('nname', !nameOk(name)); markErr('nbirth', !birth); markErr('ncpf', !cpfOk(cpf)); markErr('nphone', !phoneNorm(phone));
+  if (!nameOk(name) || !birth || !cpfOk(cpf) || !phoneNorm(phone)) return focusFirstError();
+  setBusy(btn, true); showAlert('');
+  try {
+    const r = await rpc('reenroll_start_new', { p_name: name, p_birth: birth, p_cpf: cpf, p_phone: phone, p_session: ST.token || null });
+    if (!r.ok) return showAlert(r.error);
+    ST.token = r.token; ST.ident = cpf; ST.others = 0; saveSession();
+    await reload();
+    if (r.existing) toast('Encontramos o cadastro de 2026: siga pela rematrícula.');
+    await enter();
+  } catch (e) { if (!e.handled) showAlert(friendlyError(e)); }
+  finally { setBusy(btn, false); }
 }
 async function submitIdent(btn) {
   const ident = $('#ident').value, birthIso = brToIso($('#birth').value);
@@ -201,7 +279,7 @@ async function submitIdent(btn) {
   try {
     const r = await rpc('reenroll_start', { p_identifier: ident, p_birth: birthIso, p_session: ST.token || null });
     // CPF que não está no cadastro (comum quando falta o CPF do responsável): o WhatsApp cadastrado também identifica
-    if (!r.ok) return showAlert(d.length === 11 && /^Não encontramos/.test(r.error || '') ? `${r.error} Se o CPF não estiver no cadastro, tente pelo número de WhatsApp.` : r.error);
+    if (!r.ok) { if (/^Não encontramos/.test(r.error || '')) pointToNew(); return showAlert(d.length === 11 && /^Não encontramos/.test(r.error || '') ? `${r.error} Se o CPF não estiver no cadastro, tente pelo número de WhatsApp. Se o(a) atleta não treinou na Apollo em 2026, use a matrícula do zero logo abaixo.` : r.error); }
     ST.token = r.token; ST.ident = ident; ST.others = r.others || 0; saveSession();
     await reload();
     await enter();
@@ -280,22 +358,23 @@ function hubCard(a) {
   const name = titleName(a.data.full_name);
   let body;
   const fee = feeOf(a), o = offerOf(r.offer_key);
-  const turma = `Turma 2027: <b>${esc(o?.label || teamName(r.team_2027_id))}</b>${r.team_2027_id && r.team_2027_id !== a.team?.id ? ' (mudança em análise pela coordenação)' : ''}`;
+  const turma = `Turma 2027: <b>${esc(o?.label || teamName(r.team_2027_id))}</b>${!isNew(a) && r.team_2027_id && r.team_2027_id !== a.team?.id ? ' (mudança em análise pela coordenação)' : ''}`;
   if (a.debt?.blocked) body = `<div class="state no debt-state">${icon('alert')}<div><b>Mensalidades de 2026 em aberto: ${ctMoney(a.debt.open_cents)}</b><br>A rematrícula é liberada depois do pagamento, até ${isoToBr(a.debt.deadline)}.</div></div>
     <div class="ath-actions"><button class="btn primary block" type="button" data-debt data-id="${a.id}">Ver o débito e pagar ${icon('arrow')}</button></div>`;
-  else if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
+  else if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>${isNew(a) ? 'Matrícula confirmada' : 'Rematrícula confirmada'}</b>.<br>${turma}</div></div>`;
   else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('clock')}<div><b>${a.exempt ? 'Membro isento, sem taxa' : 'Taxa paga'}. Falta conferir as pendências de 2026</b>: a rematrícula é confirmada pela administração quando não houver débito em aberto.<br>${turma}</div></div>`;
   else if (r.status === 'concluida') body = `<div class="state ok">${icon('clock')}<div><b>Rematrícula enviada</b> em ${fmtDate(r.completed_at)}. Falta pagar a taxa por Pix.<br>${turma}</div></div>
     <div class="ath-actions"><button class="btn primary block" type="button" data-fee data-id="${a.id}">Pagar a taxa por Pix ${icon('arrow')}</button></div>`;
   else if (r.status === 'declinada') body = `<div class="state no">${icon('info')}<div>Vocês informaram em ${fmtDate(r.declined_at)} que <b>não vão continuar em 2027</b>.</div></div>
     <div class="ath-actions"><button class="btn block" type="button" data-reopen data-id="${a.id}">Mudei de ideia, quero rematricular</button></div>`;
   else body = `<div class="steps-mini" aria-hidden="true">${REQUIRED.map(s => `<i class="${done[s] ? 'on' : ''}"></i>`).join('')}</div>
-    <p class="small muted" style="margin:0 0 12px">${nDone ? `${nDone} de ${REQUIRED.length} etapas concluídas. Falta: ${miss.map(m => MISSING_LABEL[m]).join(', ')}.` : 'Nenhuma etapa preenchida ainda.'}</p>
+    <p class="small muted" style="margin:0 0 12px">${nDone ? `${nDone} de ${REQUIRED.length} etapas concluídas. Falta: ${miss.map(m => missLabel(m, a)).join(', ')}.` : 'Nenhuma etapa preenchida ainda.'}</p>
     <div class="ath-actions">
-      <button class="btn primary block" type="button" data-go data-id="${a.id}">${nDone ? 'Continuar rematrícula' : 'Iniciar a rematrícula'} ${icon('arrow')}</button>
-      <button class="btn block" type="button" data-decline data-id="${a.id}">Não vou continuar em 2027</button>
+      <button class="btn primary block" type="button" data-go data-id="${a.id}">${isNew(a) ? (nDone ? 'Continuar a matrícula' : 'Iniciar a matrícula') : nDone ? 'Continuar rematrícula' : 'Iniciar a rematrícula'} ${icon('arrow')}</button>
+      ${isNew(a) ? '' : `<button class="btn block" type="button" data-decline data-id="${a.id}">Não vou continuar em 2027</button>`}
     </div>`;
-  return `<article class="ath"><div class="ath-head"><span class="avatar" aria-hidden="true">${esc(initials(name))}</span><div><b>${esc(name)}</b><small>${esc(a.team?.name || 'Sem equipe')}${a.minor ? ' · menor de idade' : ''}</small></div></div>${body}</article>`;
+  const sub = isNew(a) ? (r.status === 'concluida' ? 'Matrícula 2027' : 'Matrícula do zero 2027') : (a.team?.name || 'Sem equipe');
+  return `<article class="ath"><div class="ath-head"><span class="avatar" aria-hidden="true">${esc(initials(name))}</span><div><b>${esc(name)}</b><small>${esc(sub)}${a.minor ? ' · menor de idade' : ''}</small></div></div>${body}</article>`;
 }
 function firstOpenStep(a) {
   const miss = missingOf(a);
@@ -327,7 +406,7 @@ function renderStep(push = true) {
     ? `<div class="section-note">${icon('check')}<div>Esta etapa já foi salva em ${fmtDate(saved)}. Por segurança, as respostas não são exibidas de novo. Preencha novamente só se quiser corrigir, ou toque em <b>Manter e continuar</b>.</div></div>` : '';
   $('#app').innerHTML = `<section class="screen">
     <div class="eyebrow">${esc(titleName(a.data.full_name))}</div>
-    <h1>${esc(s.title)}</h1>
+    <h1>${esc(stepTitle(s, a))}</h1>
     <div id="formAlert"></div>
     ${savedNote}
     <form id="stepForm" novalidate>${body}</form>
@@ -335,13 +414,13 @@ function renderStep(push = true) {
   const isLast = s.id === 'revisao';
   const keep = saved && savedNote ? `<button class="btn" type="button" id="keepGo">Manter e continuar</button>` : '';
   const primary = isLast
-    ? `<button class="btn primary" type="button" id="stepGo" ${missingOf(a).length ? 'disabled' : ''}>Concluir rematrícula</button>`
+    ? `<button class="btn primary" type="button" id="stepGo" ${missingOf(a).length ? 'disabled' : ''}>${isNew(a) ? 'Concluir matrícula' : 'Concluir rematrícula'}</button>`
     : s.id === 'pagamento' ? `<button class="btn primary" type="button" id="stepGo">${feeRetry ? 'Voltar' : 'Continuar'} ${icon('arrow')}</button>`
     : s.id === 'termos' ? `<button class="btn primary" type="button" id="stepGo">Aceitar e continuar ${icon('arrow')}</button>`
     : keep ? `<button class="btn primary" type="button" id="stepGo">Salvar</button>` : `<button class="btn primary" type="button" id="stepGo">Salvar e continuar ${icon('arrow')}</button>`;
   setScreen('step', {
     push,
-    progress: { title: s.title, count: `Etapa ${ST.step + 1} de ${STEPS.length}`, pct: ((ST.step + 1) / STEPS.length) * 100 },
+    progress: { title: stepTitle(s, a), count: `Etapa ${ST.step + 1} de ${STEPS.length}`, pct: ((ST.step + 1) / STEPS.length) * 100 },
     actions: `<button class="btn back" type="button" id="stepBack" aria-label="Voltar">${icon('back')}</button>${keep}${primary}`,
   });
   bindMasks();
@@ -381,7 +460,7 @@ async function submitStep(btn) {
       const fresh = athlete();
       if (!paid || feeOf(fresh).status !== 'aprovado') {
         if (PAY.a) refreshPay(PAY.a, 'state', { quiet: true });
-        return showAlert(PAY.last?.state === 'pending' ? 'Ainda não recebemos a confirmação do Pix. Se já pagou, aguarde alguns segundos nesta tela: a confirmação é automática.' : 'Pague a taxa por Pix para continuar. A confirmação é automática.');
+        return showAlert(PAY.last?.state === 'pending' ? 'Ainda não recebemos a confirmação do Pix. Se já pagou, aguarde alguns segundos nesta tela: a confirmação é automática.' : isNew(a) ? 'Pague a primeira mensalidade por Pix para continuar. A confirmação é automática.' : 'Pague a taxa por Pix para continuar. A confirmação é automática.');
       }
       setBusy(btn, true);
       const res = await concludeAfterPay(a.id).catch(() => 'handled');
@@ -441,7 +520,7 @@ document.addEventListener('change', clearFieldError);
 
 /* Dados cadastrais */
 function cadastroFields(a) {
-  const d = a.data, m = a.minor;
+  const d = isNew(a) ? {} : a.data, m = a.minor;
   // Menores: o WhatsApp cadastrado pelo chatbot costuma ser do responsável
   const parentPhone = d.parent_phone || (m ? d.phone : '');
   const atleta = [
@@ -512,9 +591,10 @@ function stepCadastro(a) {
   const { atleta, resp, emerg } = cadastroFields(a);
   // Volta à etapa: mostra o que foi revisado nesta visita ou já salvo nesta rematrícula
   const sv = reen(a).cadastro;
-  const dr = draft('cadastro') || (sv ? { ...sv, birth_date: isoToBr(sv.birth_date), __ok: reen(a).confirmed || [] } : null);
+  const dr = draft('cadastro') || (sv ? { ...sv, birth_date: isoToBr(sv.birth_date), __ok: reen(a).confirmed || [] } : null)
+    || (isNew(a) ? Object.fromEntries(Object.entries({ ...a.data, birth_date: isoToBr(a.data.birth_date) }).filter(([, v]) => v)) : null);
   const oldEm = a.data.emergency_contact && !sv ? `<p class="small muted" style="margin:-4px 0 12px">No cadastro anterior: <b>${esc(a.data.emergency_contact)}</b></p>` : '';
-  return `<p class="lead">Confira cada dado. Se estiver certo, marque <b>Está correto</b>. Se algo mudou, é só corrigir no próprio campo.</p>
+  return `<p class="lead">${isNew(a) ? 'Preencha os dados do(a) atleta' + (a.minor ? ' e do(a) responsável, que assina o contrato' : '') + '.' : 'Confira cada dado. Se estiver certo, marque <b>Está correto</b>. Se algo mudou, é só corrigir no próprio campo.'}</p>
     <div class="card"><div class="card-head"><div><h2>Atleta</h2></div></div>${atleta.map(f => fieldHtml(f, dr)).join('')}${okAllBtn(atleta)}</div>
     ${resp.length ? `<div class="card"><div class="card-head"><div><h2>Responsável legal</h2><p>Quem responde pelo(a) atleta menor de idade e assina o contrato.</p></div></div>${resp.map(f => fieldHtml(f, dr)).join('')}${okAllBtn(resp)}</div>` : ''}
     <div class="card"><div class="card-head"><div><h2>Contato de emergência</h2><p>Quem avisamos se algo acontecer durante o treino${a.minor ? '' : ' (outra pessoa, não você)'}.</p></div></div>${oldEm}${emerg.map(f => fieldHtml(f, dr)).join('')}</div>`;
@@ -1197,6 +1277,13 @@ function stepPagamento(a) {
   stopPayPoll(); PAY.a = null; PAY.last = null; PAY.busyAt = 0;
   if (a?.exempt) return `<p class="lead">Você é um <b>membro isento</b> da Apollo: <b>não há taxa de rematrícula nem mensalidade a pagar</b>.</p>
     <div class="state ok">${icon('check')}<div><b>Taxa de rematrícula: isento.</b><br>É só continuar e concluir a rematrícula.</div></div>`;
+  if (isNew(a)) return `<p class="lead">Pague a primeira mensalidade por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a matrícula é concluída em seguida.</p>
+    <div class="card pix">
+      <div class="pix-amount"><span>Valor</span><b>${ctMoney(newFee(a))}</b><small>mensalidade de janeiro de 2027, com desconto de pontualidade. Não há taxa de matrícula</small></div>
+      <div id="payBox" aria-live="polite"><p class="small muted" style="margin:10px 0 0">Preparando o pagamento…</p></div>
+    </div>
+    <div class="section-note">${icon('info')}<div><b>Confirmação automática.</b> Assim que o banco avisar o pagamento, a matrícula é <b>confirmada</b> e o(a) atleta entra na turma escolhida. As mensalidades seguintes vencem a partir de fevereiro.</div></div>
+    <div class="section-note">${icon('info')}<div>Você pode desistir em até 7 dias da confirmação, com devolução integral do valor pago (contrato, item 2.7).</div></div>`;
   return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a rematrícula é concluída em seguida.</p>
     <div class="card pix">
       <div class="pix-amount"><span>Valor</span><b>R$ 40,00</b><small>antecipação da mensalidade de janeiro: é descontado dela</small></div>
@@ -1208,7 +1295,7 @@ function stepPagamento(a) {
 function payBoxHtml(p) {
   if (p.state === 'paid' || p.paid) {
     const ok = txt => `<div class="state ok" style="margin-top:12px">${icon('check')}<div><b>Pagamento confirmado!</b><br>${txt}</div></div>`;
-    if (p.finishing) return ok('Concluindo a rematrícula…') + '<div class="uploading"><i></i></div>';
+    if (p.finishing) return ok(p.is_new ? 'Concluindo a matrícula…' : 'Concluindo a rematrícula…') + '<div class="uploading"><i></i></div>';
     const x = p.open;
     if (x?.debt?.blocked) return ok('Para concluir a rematrícula, falta quitar as mensalidades de 2026.') + '<button class="btn primary block" type="button" id="payGoDebt">Quitar as mensalidades de 2026</button>';
     const miss = x ? missingOf(x).filter(s => s !== 'pagamento') : [];
@@ -1227,8 +1314,8 @@ function payBoxHtml(p) {
       <div class="uploading" style="margin-top:12px"><i></i></div>
       <p style="margin:12px 0 0"><button class="btn block" type="button" id="payCheck">Já paguei: conferir agora</button></p>`;
   }
-  return `<p class="small muted" style="margin:10px 0 12px">Vamos gerar um Pix exclusivo para esta rematrícula.</p>
-    <button class="btn primary block" type="button" id="payCreate">Gerar Pix de R$ 40,00 ${icon('arrow')}</button>`;
+  return `<p class="small muted" style="margin:10px 0 12px">Vamos gerar um Pix exclusivo para esta ${p.is_new ? 'matrícula' : 'rematrícula'}.</p>
+    <button class="btn primary block" type="button" id="payCreate">Gerar Pix de ${ctMoney(p.fee_cents || 4000)} ${icon('arrow')}</button>`;
 }
 async function refreshPay(a, action = 'state', { quiet = false } = {}) {
   const box = $('#payBox');
@@ -1277,12 +1364,12 @@ async function concludeAfterPay(id) {
   return 'error';
 }
 async function afterPaid(a) {
-  if ($('#payBox')) $('#payBox').innerHTML = payBoxHtml({ state: 'paid', finishing: true });
+  if ($('#payBox')) $('#payBox').innerHTML = payBoxHtml({ state: 'paid', finishing: true, is_new: isNew(a) });
   let res;
   try { res = await concludeAfterPay(a.id); } catch (e) { return; }   // sessão expirada: a identificação já está aberta
   if (res === 'done') {
     if (onPayStep() && ST.athleteId === a.id) renderDone();
-    toast('Pagamento confirmado e rematrícula concluída!');
+    toast(isNew(a) ? 'Pagamento confirmado e matrícula concluída!' : 'Pagamento confirmado e rematrícula concluída!');
     return;
   }
   if (!$('#payBox')) return;
@@ -1328,7 +1415,7 @@ function stepRevisao(a) {
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>
     <div class="card"><ul class="summary">${items.map(([k, t]) => `<li class="${ok(k) ? '' : 'miss'}">${ok(k) ? icon('check') : icon('x')}<span>${esc(t)}</span>
       <button class="go" type="button" data-edit-step="${k}">${ok(k) ? 'Editar' : 'Preencher'}</button></li>`).join('')}</ul></div>
-    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> ${a.exempt ? 'por você ser membro isento' : 'com a taxa paga'} e sem pendências de 2026.</p>`;
+    <p class="small muted">${isNew(a) ? 'Ao concluir, o cadastro do(a) atleta é criado e a matrícula fica <b>confirmada</b> com a primeira mensalidade paga.' : `Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> ${a.exempt ? 'por você ser membro isento' : 'com a taxa paga'} e sem pendências de 2026.`}</p>`;
 }
 function bindRevisao() {
   $$('[data-edit-step]').forEach(b => b.onclick = () => { ST.step = STEPS.findIndex(s => s.id === b.dataset.editStep); renderStep(); });
@@ -1348,15 +1435,19 @@ function renderDone() {
   const pending = ST.data.athletes.filter(x => !['concluida', 'declinada'].includes(reen(x).status) && x.id !== a.id);
   const moved = r.team_2027_id && r.team_2027_id !== a.team?.id;
   const confirmed = !!r.enrollment_confirmed, paid = fee.status === 'aprovado', bad = false, exempt = !!a.exempt;
-  const title = confirmed ? 'Rematrícula confirmada!' : paid ? 'Rematrícula enviada!' : 'Falta pagar a taxa';
-  const msg = confirmed ? `<b>${esc(titleName(a.data.full_name))}</b> está com a matrícula renovada para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}.`
+  const nv = isNew(a);
+  const title = nv ? (confirmed ? 'Matrícula confirmada!' : paid ? 'Matrícula enviada!' : 'Falta pagar a primeira mensalidade')
+    : confirmed ? 'Rematrícula confirmada!' : paid ? 'Rematrícula enviada!' : 'Falta pagar a taxa';
+  const msg = nv && confirmed ? `<b>${esc(titleName(a.data.full_name))}</b> está matriculado(a) para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}. Os treinos começam em ${TEMPORADA.retorno}.`
+    : nv && !paid ? `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a primeira mensalidade por Pix para a matrícula ser confirmada.`
+    : confirmed ? `<b>${esc(titleName(a.data.full_name))}</b> está com a matrícula renovada para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}.`
     : paid ? `Recebemos a rematrícula${exempt ? '' : ' e o pagamento da taxa'} de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}${exempt ? ', como membro isento (sem taxa de rematrícula)' : ''}. Ela fica <b>confirmada</b> depois que a administração conferir que não há pendências de 2026.${r.debt_status === 'pendente' && r.debt_note ? ` Pendência informada: <b>${esc(r.debt_note)}</b>.` : ''}${moved ? ' O pedido de mudança de turma também passa pela coordenação.' : ''}`
     : `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a taxa de R$ 40,00 por Pix para a rematrícula ser confirmada.`;
   $('#app').innerHTML = `<section class="screen done">
     <div class="seal${paid ? ' pop' : ''}">${paid ? icon('check') : icon('clock')}</div>
     <h1>${title}</h1>
     ${paid && r.status === 'concluida' ? `<ul class="done-checks" aria-label="Situação">
-      <li style="--d:1">${icon('check')}<span>${exempt ? 'Taxa de rematrícula: isento' : 'Pagamento da taxa confirmado'}</span></li>
+      <li style="--d:1">${icon('check')}<span>${exempt ? 'Taxa de rematrícula: isento' : nv ? 'Primeira mensalidade paga' : 'Pagamento da taxa confirmado'}</span></li>
       ${confirmed ? `<li style="--d:2">${icon('check')}<span>Matrícula 2027 confirmada</span></li>`
         : `<li class="wait" style="--d:2">${icon('clock')}<span>Rematrícula concluída · confirmação depois da conferência das pendências de 2026</span></li>`}
     </ul>` : ''}
@@ -1364,7 +1455,7 @@ function renderDone() {
     ${r.contract_version ? `<p><button class="btn" type="button" id="doneContract">${icon('file')} Baixar o contrato em PDF</button></p>` : ''}
     <p class="small muted">Para corrigir algum dado depois de concluir, fale com a secretaria.</p>
   </section>`;
-  const actions = !paid ? `<button class="btn primary block" type="button" id="doneFee">Pagar a taxa por Pix ${icon('arrow')}</button>`
+  const actions = !paid ? `<button class="btn primary block" type="button" id="doneFee">${nv ? 'Pagar a primeira mensalidade' : 'Pagar a taxa por Pix'} ${icon('arrow')}</button>`
     : pending.length ? `<button class="btn primary block" type="button" id="doneNext">Rematricular ${esc(firstName(titleName(pending[0].data.full_name)))} ${icon('arrow')}</button>`
     : ST.data.athletes.length > 1 || ST.others ? `<button class="btn dark block" type="button" id="doneHub">Voltar ao início</button>` : `<button class="btn block" type="button" id="doneExit">Sair</button>`;
   setScreen('done', { actions });
