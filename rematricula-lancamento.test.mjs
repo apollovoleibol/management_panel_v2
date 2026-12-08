@@ -45,7 +45,7 @@ test('textos sem "a administração confere": a confirmação é automática', (
 test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
   assert.doesNotMatch(js, /rematricula\.css\?v=3/);
   assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
-  assert.ok(html.includes('js/rematricula.js?v=26'));
+  assert.ok(html.includes('js/rematricula.js?v=28'));
 });
 
 test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido na tela estreita', () => {

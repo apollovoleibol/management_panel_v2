@@ -52,6 +52,8 @@ await db.exec(readFileSync('supabase/migrations/066_quadro_turmas_2027_comunicad
 // 071: chaves das ofertas viram {equipe}-{N}x-2027 (reaplicar é inofensivo)
 await db.exec(readFileSync('supabase/migrations/071_chaves_ofertas_2027.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/071_chaves_ofertas_2027.sql', 'utf8'));
+// 092: contrato-2027-v2 e 'isento' no Quadro-Resumo
+await db.exec(readFileSync('supabase/migrations/092_contrato_2027_v2.sql', 'utf8'));
 
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', KID = 'aaaaaaaa-0000-4000-8000-000000000002', SIB = 'aaaaaaaa-0000-4000-8000-000000000003', OLD = 'aaaaaaaa-0000-4000-8000-000000000004';
@@ -218,6 +220,7 @@ assert.equal(preview.data.minor, false);
 assert.equal(preview.data.contratante.name, 'Carla Souza');
 assert.equal(preview.data.contratante.phone, '(41) 999990000');
 assert.equal(preview.data.turma.fee_cents, 11090, 'contract carries the class fee');
+assert.equal(preview.data.isento, false, 'contract v2 (092) tells whether the athlete is exempt');
 assert.equal(preview.data.endereco, 'Rua Nova, 10 - Ap 2 - Centro - Curitiba/PR - CEP 80000-000');
 const HASH = 'a'.repeat(64), TERMS = { contrato: true, dados: true, declaracao: true, imagem: false, hash: HASH, version: CONTRATO_VERSION, ua: 'Teste' };
 await fails(call('reenroll_save', adultToken, ADULT, 'termos', { ...TERMS, contrato: false }), /contrato/);
@@ -270,7 +273,7 @@ row = (await q(`select * from public.reenrollments where athlete_id = $1`, [ADUL
 assert.equal(row.status, 'concluida');
 assert.equal(row.previous_data.address, 'Rua Antiga, 1', 'previous record is kept');
 assert.equal(row.team_2027_id, T2);
-assert.equal(row.regulation_version, 'regulamento-atleta-2027-v1');
+assert.equal(row.regulation_version, 'regulamento-atleta-2027-v2');
 assert.equal(row.contract_version, CONTRATO_VERSION);
 assert.equal(row.fee_status, 'enviado', 'receipt waits for validation');
 data = await call('reenroll_get', adultToken);

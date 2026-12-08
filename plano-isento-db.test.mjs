@@ -42,7 +42,7 @@ const mig = f => db.exec(readFileSync('supabase/migrations/' + f, 'utf8'));
 await mig('049_rematricula_2027.sql'); await mig('050_rematricula_sem_atestado.sql');
 const T1 = '11111111-1111-4111-8111-111111111111', T2 = '22222222-2222-4222-8222-222222222222';
 await db.exec(`insert into public.teams(id, name, category) values ('${T1}', 'Equipe Collins', 'Adulto'), ('${T2}', 'Escolinha B', 'Escolinha');`);
-for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql']) await mig(f);
+for (const f of ['051_rematricula_contrato_pix.sql', '052_rematricula_turma_armstrong.sql', '053_rematricula_armstrong_frequencias.sql', '055_rematricula_vagas_dias_rascunho.sql', '062_rematricula_posicao.sql', '069_rematricula_taxa_asaas.sql', '092_contrato_2027_v2.sql']) await mig(f);
 
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', KID = 'aaaaaaaa-0000-4000-8000-000000000002';
 const kidBirth = new Date(new Date().getFullYear() - 12, 4, 10).toISOString().slice(0, 10);
@@ -136,6 +136,9 @@ let row = (await q(`select fee_status, fee_name, fee_path, billing_status, confi
 assert.deepEqual([row.fee_status, row.fee_name, row.fee_path, row.billing_status], ['aprovado', 'Isento (equipe Apollo)', 'isento', 'manual']);
 data = await call('reenroll_get', token);
 assert.equal(ath(ADULT).reenrollment.fee.status, 'aprovado');
+// 4b) Contrato v2 (092): o Quadro-Resumo recebe 'isento' para mostrar "Isento(a)" no lugar da mensalidade e da taxa
+const isentoNoContrato = async () => (await q(`select private.reenroll_contract_data(r, true) ->> 'isento' as i from public.reenrollments r where athlete_id = $1`, [ADULT]))[0].i;
+assert.equal(await isentoNoContrato(), 'true');
 
 // 5) Quem não é isento segue pagando: a taxa continua pendente
 await db.exec(`update public.athletes set cpf = '11144477735' where id = '${KID}'`);
@@ -146,5 +149,6 @@ assert.notEqual(kd.athletes.find(a => a.id === KID).exempt, true);
 // 6) Desligar a isenção devolve a cobrança normal (nada é apagado)
 await call('billing_athlete_exempt_set', ADULT, false, null);
 assert.equal(await q(`select private.athlete_exempt($1) as e`, [ADULT]).then(x => x[0].e), false);
+assert.equal(await isentoNoContrato(), 'false', 'sem isenção, o contrato volta a mostrar mensalidade e taxa');
 await db.query(`insert into public.billing_subscriptions(athlete_id, status) values ($1, 'active')`, [ADULT]);
 console.log('plano-isento-db: ok');

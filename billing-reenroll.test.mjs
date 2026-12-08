@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createSeasonBilling, januaryDue, payerOf, REENROLL_FEE_CENTS } from './supabase/functions/_shared/billing-reenroll.mjs';
 import { revalidatePayment } from './supabase/functions/_shared/billing-payment.mjs';
+import { calculateQuote } from './supabase/functions/_shared/billing-rules.mjs';
+import { CONTRACT_VERSION } from './supabase/functions/_shared/enrollment.mjs';
 import { paymentKind, januaryReenrollmentId } from './supabase/functions/_shared/billing-kind.mjs';
 
 const RID = '11111111-2222-4333-8444-555555555555';
@@ -132,4 +134,29 @@ test('taxa abatida = taxa do contrato e da migração 069; função agendada e p
   assert.match(fn, /auto_reenroll_billing !== true\) return response\(200, \{ processed: 0, off: true, customers \}\)/, 'só gera mensalidade com o interruptor ligado (o pagador sincroniza sempre)');
   assert.match(fn, /\.is\('billing_status', null\)\.eq\('status', 'concluida'\)\.not\('confirmed_at', 'is', null\)/);
   assert.match(readFileSync('./supabase/migrations/073_mensalidades_huddle.sql', 'utf8'), /'auto_reenroll_billing', coalesce\(\(p_settings->>'auto_reenroll_billing'\)::boolean, false\)/, 'o interruptor sobrevive ao salvar Configurações');
+});
+
+test('contrato 2027 v2: mesma versão no texto, no servidor e na matrícula; janeiro e isento como no sistema', () => {
+  const { CONTRATO_VERSION, TEMPORADA, contratoHtml } = createRequire(import.meta.url)('./js/contrato-2027.js');
+  assert.equal(CONTRATO_VERSION, 'contrato-2027-v2');
+  assert.equal(CONTRACT_VERSION, CONTRATO_VERSION, 'a matrícula de atleta novo exige a mesma versão do contrato');
+  assert.match(readFileSync('./supabase/migrations/092_contrato_2027_v2.sql', 'utf8'), new RegExp(`select '${CONTRATO_VERSION}'::text`));
+  const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const brl = c => `R\\$\\s${(c / 100).toFixed(2).replace('.', ',')}`;
+  const blank = text(contratoHtml({}));
+  // Janeiro em atraso (item 2.2 e Anexo II) = o que o motor cobra: (plano − taxa) + pontualidade, sem multa nem juros no dia
+  const saldo = 10000 - TEMPORADA.taxa, late = calculateQuote(saldo, 'PIX', POLICY, 1).principalCents;
+  assert.match(blank, new RegExp(`saldo é de ${brl(saldo)} pago até o dia 10, ou ${brl(late)}`));
+  assert.equal(TEMPORADA.janeiroTardio, 3); assert.equal(januaryDue(2027, 10, '2027-01-20'), '2027-01-23', 'saldo de janeiro vence 3 dias depois da confirmação tardia');
+  assert.doesNotMatch(blank, /chave apollovoleibol|comprovante anexado/, 'a taxa é paga pelo Pix gerado no formulário');
+  assert.match(blank, /quando a CONTRATADA o disponibilizar, Pix Automático/);
+  assert.match(blank, /2\.7\. Matrícula de atleta novo/);
+  assert.doesNotMatch(blank, /abatido da mensalidade seguinte/, 'treino cancelado tem reposição, sem abatimento');
+  // Isento: o Quadro-Resumo não mostra taxa nem mensalidade a pagar
+  const turma = { label: 'Collins', location: 'PUC', days: 'Sexta', time: '20h–22h', freq: '1x por semana', fee_cents: 10490 };
+  const isento = text(contratoHtml({ minor: false, turma, isento: true }));
+  assert.match(isento, /Mensalidade Isento\(a\)/); assert.match(isento, /Taxa de rematrícula Isento\(a\)/);
+  assert.doesNotMatch(isento, /Pagamento até o vencimento R\$/, 'o Quadro-Resumo do isento não tem valor a pagar');
+  const pagante = text(contratoHtml({ minor: false, turma }));
+  assert.match(pagante, /Taxa de rematrícula R\$\s40,00 , por Pix gerado no formulário de rematrícula/); assert.match(pagante, /Pagamento até o vencimento R\$\s104,90/);
 });
