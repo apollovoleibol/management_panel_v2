@@ -44,7 +44,7 @@ function store(admin: any) {
   return {
     async claim(id: string) {
       const { data } = await admin.from('reenrollments').update({ billing_status: 'processando', billing_at: new Date().toISOString() })
-        .eq('id', id).is('billing_status', null).eq('status', 'concluida').not('confirmed_at', 'is', null).select('id,athlete_id,season,offer_key').maybeSingle().throwOnError();
+        .eq('id', id).is('billing_status', null).eq('status', 'concluida').not('confirmed_at', 'is', null).select('id,athlete_id,season,offer_key,fee_due_cents,is_new').maybeSingle().throwOnError();
       return data;
     },
     // deno-lint-ignore no-explicit-any
