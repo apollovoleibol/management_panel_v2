@@ -3,6 +3,14 @@
 
 const APOLLO_AUTH = { user: null, access: null, googleRequired: false };
 
+// Endereços. A Área do Atleta é um app à parte (/area-do-atleta/), no mesmo domínio do Huddle (/management_panel_v2/):
+// a sessão do Google vale nos dois. A página do app marca <html data-app="atleta">.
+const APOLLO_SITE = (() => {
+  const origin = (typeof location !== 'undefined' && location.origin && location.origin !== 'null') ? location.origin : 'https://apollovoleibol.github.io';
+  const athleteApp = typeof document !== 'undefined' && document.documentElement?.dataset?.app === 'atleta';
+  return { athlete: origin + '/area-do-atleta/', panel: origin + '/management_panel_v2/', athleteApp };
+})();
+
 function apolloGoogleSession(session) {
   try {
     const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');

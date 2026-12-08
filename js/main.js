@@ -20,7 +20,7 @@ function renderNav() {
   navFade();
   const u = me();
   const onSettings = S.page === 'settings';
-  $('#sideUser').innerHTML = `<span class="avatar">${initials(u.name)}</span><div class="side-who"><strong>${esc(displayName(u.name))}</strong><small>${esc(u.role)}</small></div><div class="side-actions">${!S.previewRole && apolloHasAthleteAccess() ? `<a class="side-act" href="area-do-atleta.html" title="Ir para a Área do atleta" aria-label="Ir para a Área do atleta">${icon('users')}</a>` : ''}${canView('settings') ? `<button class="side-act ${onSettings ? 'active' : ''}" data-page="settings" title="Configurações" aria-label="Configurações" ${onSettings ? 'aria-current="page"' : ''}>${icon('settings')}</button>` : ''}<button class="side-act" data-act="logout" title="Sair" aria-label="Sair">${icon('logout')}</button></div>`;
+  $('#sideUser').innerHTML = `<span class="avatar">${initials(u.name)}</span><div class="side-who"><strong>${esc(displayName(u.name))}</strong><small>${esc(u.role)}</small></div><div class="side-actions">${!S.previewRole && apolloHasAthleteAccess() ? `<a class="side-act" href="${APOLLO_SITE.athlete}" title="Ir para a Área do atleta" aria-label="Ir para a Área do atleta">${icon('users')}</a>` : ''}${canView('settings') ? `<button class="side-act ${onSettings ? 'active' : ''}" data-page="settings" title="Configurações" aria-label="Configurações" ${onSettings ? 'aria-current="page"' : ''}>${icon('settings')}</button>` : ''}<button class="side-act" data-act="logout" title="Sair" aria-label="Sair">${icon('logout')}</button></div>`;
   $('#crumb').textContent = PAGES.find(p => p.id === S.page).label;
 }
 // Menu sem altura para todos os itens: a lista rola por dentro e esmaece a borda onde há mais itens

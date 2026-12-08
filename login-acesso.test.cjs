@@ -8,7 +8,7 @@ const source = fs.readFileSync('js/login.js', 'utf8');
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde';
 const tick = () => new Promise(r => setImmediate(r));
 
-function harness({ user = { email: 'paula@example.test' }, route = 'inactive', hash = '', saved = null, status = null, confirm = null, identify = null, routeAfter = 'athlete' } = {}) {
+function harness({ user = { email: 'paula@example.test' }, route = 'inactive', hash = '', saved = null, status = null, confirm = null, identify = null, routeAfter = 'athlete', site = 'atleta' } = {}) {
   const store = new Map(saved ? [['apollo_access_link', JSON.stringify(saved)]] : []);
   const rpcCalls = [], redirects = [], replaced = [];
   let loads = 0;
@@ -39,6 +39,7 @@ function harness({ user = { email: 'paula@example.test' }, route = 'inactive', h
     window: { dispatchEvent() {} }, Event: class { constructor(t) { this.type = t; } },
     matchMedia: () => ({ matches: true }), URL, APOLLO_VERSION: 'v', JSON, Date, setTimeout: fn => { fn(); return 1; }, clearTimeout() {},
     APOLLO_AUTH: { user, googleRequired: false },
+    APOLLO_SITE: { athlete: 'https://x/area-do-atleta/', panel: 'https://x/management_panel_v2/', athleteApp: site !== 'huddle' },
     apolloLoadAccess: async () => { loads++; return {}; },
     apolloRoute: () => loads > 1 ? routeAfter : route,
     apolloSignOut() {}
@@ -78,7 +79,7 @@ test('na volta do Google, o link guardado vai para o servidor e o CPF é pedido 
   assert.deepEqual(h.rpcCalls[1], ['access_confirm', { p_cpf: '52998224725', p_link: TOKEN }]);
   assert.match(h.nodes.accessMsg.textContent, /^Acesso liberado: Bia e Caio Lima\.$/);
   assert.equal(h.store.has('apollo_access_link'), false, 'link termina no aparelho');
-  assert.deepEqual(h.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(h.redirects, ['index.html']);
 });
 
 test('CPF que não confere: mensagem do servidor, botão de volta e link mantido', async () => {
@@ -98,7 +99,7 @@ test('quem já tem acesso e abre um link novo confirma o CPF, podendo deixar par
   await tick();
   assert.match(h.card.innerHTML, /accessSkip/);
   h.nodes.accessSkip.onclick();
-  assert.deepEqual(h.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(h.redirects, ['index.html']);
 });
 
 test('e-mail do cadastro sem link: pede o CPF; com acesso e sem link, nem consulta', async () => {
@@ -108,7 +109,7 @@ test('e-mail do cadastro sem link: pede o CPF; com acesso e sem link, nem consul
   assert.match(h.card.innerHTML, /Confirme seu CPF/);
   const ok = harness({ route: 'athlete', status: { link: null, can_confirm: true, locked: false, linked: 1 } });
   await tick();
-  assert.deepEqual(ok.rpcCalls, []); assert.deepEqual(ok.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(ok.rpcCalls, []); assert.deepEqual(ok.redirects, ['index.html']);
 });
 
 test('link usado, expirado ou fora do ar: explica, apaga do aparelho e oferece outra conta', async () => {
@@ -122,7 +123,7 @@ test('link usado, expirado ou fora do ar: explica, apaga do aparelho e oferece o
   // Com acesso, o link encerrado só some e a pessoa segue
   const h = harness({ route: 'athlete', saved: { t: TOKEN, at: Date.now() }, status: { link: 'concluido', can_confirm: false, locked: false, linked: 2 } });
   await tick();
-  assert.equal(h.store.has('apollo_access_link'), false); assert.deepEqual(h.redirects, ['area-do-atleta.html']);
+  assert.equal(h.store.has('apollo_access_link'), false); assert.deepEqual(h.redirects, ['index.html']);
 });
 
 test('sem nada para confirmar: CPF + data de nascimento (rematrícula confirmada) e orientação, sem "família"', async () => {
@@ -149,7 +150,7 @@ test('sem nada para confirmar: CPF + data de nascimento (rematrícula confirmada
   assert.match(h.nodes.identifyMsg.textContent, /^Acesso liberado: Kaio\. Tem outro atleta\?/);
   assert.equal(h.nodes.identifyCpf.value, '', 'campos limpos para um irmão');
   await h.nodes.identifyNext.onclick(); await tick();
-  assert.deepEqual(h.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(h.redirects, ['index.html']);
   assert.doesNotMatch(source, /fam[ií]lia/i);
 });
 
@@ -171,7 +172,7 @@ test('muitas tentativas: trava com aviso; sem a migração, o login segue como a
   assert.match(h.card.innerHTML, /Muitas tentativas/);
   const old = harness({ route: 'athlete', saved: { t: TOKEN, at: Date.now() }, status: null });
   await tick();
-  assert.deepEqual(old.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(old.redirects, ['index.html']);
 });
 
 test('link guardado há mais de 8 dias é descartado', async () => {
@@ -191,5 +192,17 @@ test('irmão com outro CPF: libera o primeiro e deixa confirmar o outro ou conti
   assert.equal(h.store.has('apollo_access_link'), true);
   assert.equal(h.nodes.accessCpf.value, '');
   await h.nodes.accessNext.onclick(); await tick();
-  assert.deepEqual(h.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(h.redirects, ['index.html']);
+});
+
+test('link do WhatsApp aberto no login do Huddle segue para o login do app do atleta, com o link', async () => {
+  const h = harness({ user: null, hash: '#acesso=' + TOKEN, site: 'huddle' });
+  await tick();
+  assert.equal(h.redirects[0], 'https://x/area-do-atleta/login.html#acesso=' + TOKEN);
+});
+
+test('no app do atleta, quem é da equipe vai para o Huddle no outro endereço', async () => {
+  const h = harness({ route: 'panel' });
+  await tick();
+  assert.deepEqual(h.redirects, ['https://x/management_panel_v2/index.html']);
 });

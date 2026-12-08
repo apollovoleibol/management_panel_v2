@@ -42,7 +42,7 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(request);
-        if (fresh.ok && /area-do-atleta\.html$|login\.html$/.test(url.pathname)) {
+        if (fresh.ok && /\/$|index\.html$|login\.html$/.test(url.pathname)) {
           (await caches.open(SHELL)).put(pageKey(request.url), fresh.clone());
         }
         return fresh;
@@ -76,13 +76,13 @@ self.addEventListener('push', event => {
     icon: 'assets/icon-192.png',
     badge: 'assets/favicon-32.png',
     tag: data.tag || 'apollo',
-    data: { url: data.url || 'area-do-atleta.html?origem=push' }
+    data: { url: data.url || './?origem=push' }
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || 'area-do-atleta.html', self.registration.scope).href;
+  const target = new URL(event.notification.data?.url || './', self.registration.scope).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

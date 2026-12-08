@@ -25,8 +25,8 @@ test('adulto: fala com o próprio atleta; sem nome do contato, cumprimento neutr
   assert.match(ctx.acMessage({ contact: { name: null }, minor: true, athletes: ['Bia'] }, 'u'), /^Olá! Este é o link de acesso .* acompanhar Bia:/);
 });
 
-test('o token vai depois do # (não chega a servidores nem a logs de acesso)', () => {
-  assert.equal(ctx.acLinkUrl('TOK'), 'https://apollovoleibol.github.io/management_panel_v2/login.html#acesso=TOK');
+test('o link vai para o login do app do atleta e o token fica depois do # (não chega a servidores nem a logs)', () => {
+  assert.equal(ctx.acLinkUrl('TOK'), 'https://apollovoleibol.github.io/area-do-atleta/login.html#acesso=TOK');
 });
 
 test('botão só para administração, coordenação e atendimento, e nunca na prévia de perfil', () => {

@@ -43,7 +43,7 @@ test('Área do Atleta lê os formatos gravados pela rematrícula e pelo servidor
 });
 
 test('telas ligadas: aba Meus dados, aviso na Início e fila no Huddle', () => {
-  const live = readFileSync('js/athlete-live.js', 'utf8'), html = readFileSync('area-do-atleta.html', 'utf8'), idx = readFileSync('index.html', 'utf8');
+  const live = readFileSync('js/athlete-live.js', 'utf8'), html = readFileSync('app-atleta/index.html', 'utf8'), idx = readFileSync('index.html', 'utf8');
   assert.match(live, /\['cad','Meus dados'\]/);
   assert.match(live, /window\.PortalProfile \? window\.PortalProfile\.attention\(athlete\) : ''/);
   assert.ok(html.indexOf('js/portal-profile.js') < html.indexOf('js/athlete-live.js'), 'carrega antes do portal');

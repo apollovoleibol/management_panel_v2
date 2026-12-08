@@ -41,6 +41,7 @@ function harness(signInWithOAuth, user = null, route = 'unauthorized', reducedMo
     URL,
     APOLLO_VERSION: 'v2.5',
     APOLLO_AUTH: { user, googleRequired: false },
+    APOLLO_SITE: { athlete: 'https://x/area-do-atleta/', panel: 'https://x/management_panel_v2/', athleteApp: false },
     apolloLoadAccess: async () => ({}),
     apolloRoute: () => route,
     apolloSignOut() {},
@@ -92,7 +93,7 @@ test('authorized panel account triggers the star exit and navigates after its ea
 test('authorized athlete account uses the athlete destination, while reduced motion navigates immediately', async () => {
   const state = harness(async () => ({ error: null }), { email: 'athlete@example.test' }, 'athlete', true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(state.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(state.redirects, ['https://x/area-do-atleta/']);
   assert.deepEqual(state.dispatched, []);
 });
 
@@ -104,5 +105,5 @@ test('an account with both areas waits for the chosen destination before transit
   state.elements.athleteChoice.onclick();
   assert.deepEqual(state.dispatched, ['huddle:access-granted']);
   state.timers[0]();
-  assert.deepEqual(state.redirects, ['area-do-atleta.html']);
+  assert.deepEqual(state.redirects, ['https://x/area-do-atleta/']);
 });

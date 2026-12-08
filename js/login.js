@@ -5,6 +5,11 @@ const googleBtn = document.getElementById('googleBtn');
 const googleLabel = googleBtn.querySelector('.google-label');
 const loginClient = financeDbClient();
 const loginRedirect = new URL('login.html', location.href).href;
+// Onde cada área mora: no app do atleta, o painel é o Huddle (outro endereço); no Huddle, o atleta vai para o app.
+const LOGIN_TO = APOLLO_SITE.athleteApp ? { panel: APOLLO_SITE.panel + 'index.html', athlete: 'index.html' }
+  : { panel: 'index.html', athlete: APOLLO_SITE.athlete };
+// Link de acesso do WhatsApp aberto no login do Huddle (links antigos): segue para o login do app, com o link
+if (!APOLLO_SITE.athleteApp && /(?:^#|&)acesso=/.test(location.hash || '')) location.replace(APOLLO_SITE.athlete + 'login.html' + location.hash);
 const loginRoot = document.querySelector('.login');
 let loginPending = false;
 let navigating = false;
@@ -31,8 +36,8 @@ function loginChoice() {
   loginCard.innerHTML = `<div class="eyebrow">Escolha sua área</div><h2>Olá, ${name.replace(/[&<>"']/g, '')}</h2>
     <div class="choice"><button id="panelChoice">Painel de Gestão</button><button id="athleteChoice">Área do atleta</button></div>
     <button class="btn ghost mt" id="logoutChoice">Sair</button>`;
-  document.getElementById('panelChoice').onclick = () => navigateWithTransition('index.html');
-  document.getElementById('athleteChoice').onclick = () => navigateWithTransition('area-do-atleta.html');
+  document.getElementById('panelChoice').onclick = () => navigateWithTransition(LOGIN_TO.panel);
+  document.getElementById('athleteChoice').onclick = () => navigateWithTransition(LOGIN_TO.athlete);
   document.getElementById('logoutChoice').onclick = apolloSignOut;
 }
 // ─── Primeiro acesso de atleta ou responsável (migração 084) ───
@@ -105,8 +110,8 @@ function loginDenied(kind) {
 }
 function loginGo(route) {
   switch (route) {
-    case 'panel': navigateWithTransition('index.html'); break;
-    case 'athlete': navigateWithTransition('area-do-atleta.html'); break;
+    case 'panel': navigateWithTransition(LOGIN_TO.panel); break;
+    case 'athlete': navigateWithTransition(LOGIN_TO.athlete); break;
     case 'choice': loginChoice(); break;
     default: loginDenied();
   }

@@ -216,7 +216,7 @@ function billingShare(s, link, pay = null) {
   if (!s) return;
   const a = ATHLETES.find(x => x.id === s.athlete_id), c = BILL.customers.get(s.customer_id);
   const first = String(c?.name || '').split(' ')[0], who = a?.name || 'o atleta';
-  const portal = 'https://apollovoleibol.github.io/management_panel_v2/area-do-atleta.html';
+  const portal = 'https://apollovoleibol.github.io/area-do-atleta/';
   let text;
   if (pay && BILL_OPEN.has(pay.status) && pay.due_date < billToday()) text = `Olá, ${first}! Aqui é da Apollo Voleibol. A mensalidade de ${who} com vencimento em ${billDate(pay.due_date)} está em aberto (${money(billPayTotal(pay))}). Você pode pagar por aqui: ${pay.invoice_url || portal}`;
   else if (['awaiting_choice', 'choosing'].includes(s.status)) text = `Olá, ${first}! Aqui é da Apollo Voleibol. A mensalidade de ${who} já está disponível. Entre na Área do atleta e escolha como prefere pagar: cartão ou Pix Automático (não precisa entrar todo mês) ou Pix mensal. ${portal}`;
