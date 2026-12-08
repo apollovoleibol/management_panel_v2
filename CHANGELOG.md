@@ -10,7 +10,7 @@
 - **Login:** pede o CPF quando há o que liberar e explica quando não dá (link usado, expirado ou fora do ar). Sem a migração, o login segue como antes.
 - **Huddle → Atletas → "Acesso à Área do Atleta"** (administração, coordenação e atendimento): atletas sem acesso agrupados por WhatsApp (irmãos recebem um link só), aviso de CPF faltando, situação do último link e "Acessos novos" dos últimos 30 dias com **Desfazer** (tira o acesso e impede a mesma conta de voltar para aquele atleta).
 - A matrícula v2 continua ligando pelo e-mail digitado na matrícula paga (058), sem CPF.
-- Banco: migração 084. Testes: `acesso-db.test.mjs`, `login-acesso.test.cjs`, `acesso-huddle.test.cjs`.
+- Banco: migração 084 (`VERIFY_084.sql`, `ROLLBACK_084.sql`). Testes: `acesso-db.test.mjs`, `login-acesso.test.cjs`, `acesso-huddle.test.cjs`.
 
 ## Uniformes: nome automático do período (07/12/2026)
 

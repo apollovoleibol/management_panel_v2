@@ -52,7 +52,7 @@ test('link do WhatsApp: guardado no aparelho e tirado da barra só ao entrar com
   assert.equal(JSON.parse(h.store.get('apollo_access_link')).t, TOKEN);
   assert.deepEqual(h.replaced, [], 'até o clique, "Abrir no navegador" ainda leva o link');
   assert.match(h.nodes.loginMessage.textContent, /Primeiro acesso: entre com a conta Google/);
-  assert.match(h.nodes.loginMessage.textContent, /Abrir no navegador/);
+  assert.match(h.nodes.loginMessage.textContent, /abra o link no Chrome ou no Safari/);
   await h.forms.googleBtn.click();
   assert.deepEqual(h.replaced, ['/login.html']);
 });

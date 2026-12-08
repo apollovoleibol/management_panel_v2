@@ -7,7 +7,7 @@ const AC = { data: null, loading: false, error: '', missing: false, tab: 'pendin
 const AC_ROLES = ['admin', 'coordination', 'attendance'];
 const acCanManage = () => !S.previewRole && typeof APOLLO_AUTH !== 'undefined' && AC_ROLES.includes(APOLLO_AUTH.access?.role);
 
-// Texto do WhatsApp (aprovado pelo usuário antes de publicar). Sem valores e sem prazos além da validade do link.
+// Texto do WhatsApp: rascunho, aguardando aprovação antes de publicar. Sem valores e sem prazos além da validade do link.
 function acMessage({ contact, minor, athletes }, url) {
   const first = s => displayName(String(s || '').trim().split(/\s+/)[0] || '');
   const who = first(contact?.name);
@@ -17,7 +17,7 @@ function acMessage({ contact, minor, athletes }, url) {
   const intro = minor ? `${hello} Este é o link de acesso à Área do Atleta da Apollo Voleibol para acompanhar ${names}:`
     : `${hello} Este é o seu link de acesso à Área do Atleta da Apollo Voleibol:`;
   const cpf = minor ? 'confirme o seu CPF (o mesmo do cadastro do atleta)' : 'confirme o seu CPF';
-  return `${intro}\n${url}\n\nEntre com a sua conta Google e, no primeiro acesso, ${cpf}. O link é pessoal, vale por 7 dias e só pode ser usado por uma conta Google.\n\nSe o Google não abrir, toque em ⋮ e escolha "Abrir no navegador".`;
+  return `${intro}\n${url}\n\nEntre com a sua conta Google e, no primeiro acesso, ${cpf}. O link é pessoal, vale por 7 dias e só pode ser usado por uma conta Google.\n\nSe o Google não abrir, abra o link no Chrome ou no Safari.`;
 }
 const acLinkUrl = token => new URL('login.html', location.href).href.split('#')[0] + '#acesso=' + token;
 
@@ -58,7 +58,7 @@ function acGroupCard(g) {
   return `<article class="ac-card">
     <div class="ac-top"><div><strong>${g.items.map(a => esc(displayName(a.name))).join(', ')}</strong>
       <div class="muted small">${g.minor ? `Resp.: ${esc(displayName(g.name) || 'não informado')}` : 'Atleta maior de idade'} · ${g.phone ? esc(fmtPhone(g.phone)) : 'sem WhatsApp'} · ${esc([...new Set(g.items.map(a => a.team).filter(Boolean))].join(', ') || 'sem equipe')}</div></div>
-      <button class="btn sm ${blocked ? '' : 'primary'}" data-act="ac-send" data-key="${esc(g.key)}" ${blocked || AC.sending ? 'disabled' : ''}>${icon('whatsapp')} ${AC.sending === g.key ? 'Abrindo…' : last ? 'Enviar link novo' : 'Enviar link'}</button></div>
+      <button class="btn sm ${blocked ? '' : 'wa'}" data-act="ac-send" data-key="${esc(g.key)}" ${blocked || AC.sending ? 'disabled' : ''}>${icon('whatsapp')} ${AC.sending === g.key ? 'Abrindo…' : last ? 'Enviar link novo' : 'Enviar link'}</button></div>
     ${st ? `<div class="small ac-last"><span class="tag ${st[1]}">${esc(st[0])}</span> <span class="muted">${esc(acWhen(last.at))} por ${esc(displayName(last.by || 'Equipe'))}</span></div>` : ''}
     ${why ? `<div class="small ac-warn">${icon('alert')} ${esc(why)}</div>` : noCpf.length ? `<div class="small ac-warn">${icon('alert')} ${esc(noCpf.map(a => displayName(a.name)).join(', '))}: sem CPF no cadastro, não conseguirá confirmar.</div>` : ''}
   </article>`;

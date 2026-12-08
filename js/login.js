@@ -135,7 +135,8 @@ function accessForm(route) {
     say(freed);
     setTimeout(loginAfterAccess, 900);
   });
-  input.focus();
+  // No celular o teclado só abre quando a pessoa toca no campo (não cobre o texto de ajuda)
+  if (!matchMedia('(pointer: coarse)').matches) input.focus();
 }
 async function loginAfterAccess() {
   try { loginGo(apolloRoute(await apolloLoadAccess())); }
@@ -147,7 +148,7 @@ async function loginRoute() {
   if (!APOLLO_AUTH.user) {
     if (APOLLO_AUTH.googleRequired) loginStatus('Esta sessão não foi criada com Google. Entre com a conta Google cadastrada na Apollo.', true);
     else if (accessLink && !loginMessage.textContent)
-      loginStatus('Primeiro acesso: entre com a conta Google que vai usar na Área do Atleta. Se o Google não abrir, toque em ⋮ e escolha "Abrir no navegador".');
+      loginStatus('Primeiro acesso: entre com a conta Google que vai usar na Área do Atleta. Se o Google não abrir, abra o link no Chrome ou no Safari.');
     return;
   }
   accessHashClear();

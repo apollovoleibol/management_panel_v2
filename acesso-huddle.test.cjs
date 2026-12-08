@@ -15,7 +15,7 @@ test('menor: fala com o responsável, cita os atletas, o CPF do responsável e a
   const m = ctx.acMessage({ contact: { name: 'PAULA LIMA' }, minor: true, athletes: ['BIA', 'CAIO', 'DUDA'] }, 'https://x/login.html#acesso=abc');
   assert.match(m, /^Olá, Paula! Este é o link de acesso à Área do Atleta da Apollo Voleibol para acompanhar Bia, Caio e Duda:\nhttps:\/\/x\/login\.html#acesso=abc\n/);
   assert.match(m, /confirme o seu CPF \(o mesmo do cadastro do atleta\)\. O link é pessoal, vale por 7 dias e só pode ser usado por uma conta Google\./);
-  assert.match(m, /Abrir no navegador/);
+  assert.match(m, /abra o link no Chrome ou no Safari/);
   assert.doesNotMatch(m, /R\$|fam[ií]lia/i);
 });
 

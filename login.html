@@ -28,7 +28,8 @@
 .access-more{display:flex;flex-direction:column;gap:6px;align-items:center;margin-top:14px}
 .access-more .btn.ghost{color:#dfe1ec}
 .login.access-step .login-lockup{visibility:hidden}
-.login.access-step .login-side{top:52%;width:min(360px,calc(100% - 40px))}
+.login.access-step{overflow-y:auto}
+.login.access-step .login-side{position:relative;top:auto;left:auto;transform:none;margin:0 auto;width:min(360px,calc(100% - 40px));padding:max(150px,calc(50vh - 190px)) 0 56px}
 .login.access-step .login-card{width:100%}
 .login.access-step .login-card h2{font-size:26px}
 </style>
@@ -62,6 +63,6 @@
 <script src="js/auth.js?v=26"></script>
 <script src="js/version.js?v=2.9.7"></script>
 <script src="js/login-stars.js?v=2.7"></script>
-<script src="js/login.js?v=2.7"></script>
+<script src="js/login.js?v=2.8"></script>
 </body>
 </html>
