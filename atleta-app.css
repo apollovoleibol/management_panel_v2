@@ -16,7 +16,8 @@ html[data-app="atleta"]{
   --bg:#08091C;--surface:#151a38;--surface-2:#191f42;--surface-3:#212850;--ink:#fff;--ink-2:rgba(255,255,255,.8);--muted:rgba(255,255,255,.66);--faint:rgba(255,255,255,.5);
   --line:#2a3055;--line-2:#20264a;--brand:#EE4036;--brand-ink:#ff8a82;--brand-soft:rgba(238,64,54,.16);
   --ok:#5be39a;--ok-soft:rgba(52,211,153,.14);--warn:#fbbf5a;--warn-soft:rgba(251,191,36,.14);--info:#8ab8ff;--info-soft:rgba(96,165,250,.14);
-  --nav:#0F1332;--nav-2:#1b2048;--nav-3:#2a3160;--radius:16px;--font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --nav:#0F1332;--nav-2:#1b2048;--nav-3:#2a3160;--nav-line:#1a1f45;--violet:#b096ea;--violet-soft:#281f3d;--teal:#4fc6c8;--teal-soft:#123233;
+  --n-centro:#6c9ff0;--n-centro-soft:#18283f;--n-sul:#b58ae6;--n-sul-soft:#271d38;--n-norte:#e2a64a;--n-norte-soft:#33271a;--radius:16px;--font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
   --shadow:var(--aa-shadow);--shadow-lg:0 24px 64px -8px rgba(0,0,0,.7);
   color-scheme:dark;-webkit-text-size-adjust:100%;scroll-padding-top:80px
 }
