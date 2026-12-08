@@ -7,7 +7,7 @@ const AC = { data: null, loading: false, error: '', missing: false, tab: 'pendin
 const AC_ROLES = ['admin', 'coordination', 'attendance'];
 const acCanManage = () => !S.previewRole && typeof APOLLO_AUTH !== 'undefined' && AC_ROLES.includes(APOLLO_AUTH.access?.role);
 
-// Texto do WhatsApp: rascunho, aguardando aprovação antes de publicar. Sem valores e sem prazos além da validade do link.
+// Texto do WhatsApp aprovado pelo usuário em 07/12/2026: mudar só com nova aprovação. Sem valores e sem prazos além da validade do link.
 function acMessage({ contact, minor, athletes }, url) {
   const first = s => displayName(String(s || '').trim().split(/\s+/)[0] || '');
   const who = first(contact?.name);
