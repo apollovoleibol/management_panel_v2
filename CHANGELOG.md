@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## Acesso à Área do Atleta com CPF (07/12/2026)
+
+- **Dois caminhos, os dois com CPF no primeiro acesso:**
+  - quem entra com a conta Google do e-mail do cadastro (atleta maior de idade: e-mail do atleta; menor: e-mail do responsável);
+  - link pessoal enviado pela secretaria no WhatsApp (vale 7 dias e só para uma conta Google).
+  - CPF que libera: atleta maior de idade, o próprio; menor (ou sem data de nascimento), o do responsável. CPF ausente no cadastro nunca confere. Nada do cadastro aparece antes de o CPF conferir.
+  - Limites: 5 erros em 30 minutos travam a conta; 5 erros no mesmo link tiram o link do ar.
+- **Login:** pede o CPF quando há o que liberar e explica quando não dá (link usado, expirado ou fora do ar). Sem a migração, o login segue como antes.
+- **Huddle → Atletas → "Acesso à Área do Atleta"** (administração, coordenação e atendimento): atletas sem acesso agrupados por WhatsApp (irmãos recebem um link só), aviso de CPF faltando, situação do último link e "Acessos novos" dos últimos 30 dias com **Desfazer** (tira o acesso e impede a mesma conta de voltar para aquele atleta).
+- A matrícula v2 continua ligando pelo e-mail digitado na matrícula paga (058), sem CPF.
+- Banco: migração 084 (`VERIFY_084.sql`, `ROLLBACK_084.sql`). Testes: `acesso-db.test.mjs`, `login-acesso.test.cjs`, `acesso-huddle.test.cjs`.
+
 ## Uniformes: nome automático do período (07/12/2026)
 
 - **Nome do período** deixa de ser digitado: é sempre "Uniformes Apollo | MÊS ANO" (ex.: "Uniformes Apollo | JAN 2027"), pelo mês de Brasília em que as encomendas abrem. Um rascunho criado num mês e aberto no outro ganha o nome do mês da abertura; um segundo período no mesmo mês ganha "(2)".
