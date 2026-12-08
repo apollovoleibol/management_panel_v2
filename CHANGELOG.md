@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Uniformes: nome automático do período (07/12/2026)
+
+- **Nome do período** deixa de ser digitado: é sempre "Uniformes Apollo | MÊS ANO" (ex.: "Uniformes Apollo | JAN 2027"), pelo mês de Brasília em que as encomendas abrem. Um rascunho criado num mês e aberto no outro ganha o nome do mês da abertura; um segundo período no mesmo mês ganha "(2)".
+- **"Prazo de produção" (dias) vira "Previsão de entrega" (data):** a administração informa a data prevista de entrega do período, que não pode ser antes do encerramento. A Área do Atleta mostra essa data no cartão, na compra e no pedido pago. Migração 082 (coluna `delivery_on`; `production_days` fica sem uso).
+- **Equipes que podem comprar:** a lista não tem mais rolagem própria; aparece inteira no painel, que rola como um todo.
+- A cobrança no Asaas usa o nome do período sem repetir "Uniformes Apollo" (função `uniform-order`).
+
 ## Pedido de uniformes (07/12/2026)
 
 - **Huddle → Uniformes** (Finanças; mesma permissão de Mensalidades, o técnico não vê):

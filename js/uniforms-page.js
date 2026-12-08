@@ -20,6 +20,15 @@ const uniPeriod = () => (UNI.periods || []).find(p => p.id === UNI.sel) || null;
 const uniEdit = () => canEdit('uniformes');
 const uniOpenNow = p => p?.status === 'aberto' && p.closes_on >= uniToday();
 const uniPhoto = path => { if (!path) return ''; try { return uniDb().storage.from('uniformes').getPublicUrl(path).data.publicUrl || ''; } catch { return ''; } };
+// Nome padrão "Uniformes Apollo | JAN 2027": mês (de Brasília) em que as encomendas abrem; se o mês já tiver período, ganha "(2)", "(3)"…
+const UNI_MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+function uniAutoTitle(exceptId = null, day = uniToday()) {
+  const base = `Uniformes Apollo | ${UNI_MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
+  const taken = new Set((UNI.periods || []).filter(p => p.id !== exceptId).map(p => p.title));
+  let title = base;
+  for (let n = 2; taken.has(title); n++) title = `${base} (${n})`;
+  return title;
+}
 const uniTeams = ids => !ids?.length ? 'Todas as equipes' : ids.map(id => TEAMS.find(t => t.id === id)?.name || 'Equipe removida').join(', ');
 
 async function uniLoad(keepSel = true) {
@@ -70,7 +79,7 @@ function uniPeriodPanel(p) {
     : `<button class="btn sm primary" data-uni="period-status" data-v="aberto">${icon('check')} ${p.status === 'encerrado' ? 'Reabrir' : 'Abrir'} encomendas</button>`}`;
   return `<section class="panel panel-pad mb uni-period"><div class="uni-period-head"><div><h2>${esc(p.title)} <span class="tag ${cls}">${esc(label)}</span></h2>
       <p class="muted small">Encerramento em ${uniDate(p.closes_on)} · ${esc(uniTeams(p.team_ids))}</p></div><div class="uni-actions">${actions}</div></div>
-    <dl class="uni-facts"><div><dt>Fornecedor</dt><dd>${esc(p.supplier || '—')}</dd></div><div><dt>Prazo de produção</dt><dd>${p.production_days ? `${p.production_days} dias após o pagamento` : '—'}</dd></div>
+    <dl class="uni-facts"><div><dt>Fornecedor</dt><dd>${esc(p.supplier || '—')}</dd></div><div><dt>Previsão de entrega</dt><dd>${p.delivery_on ? uniDate(p.delivery_on) : '—'}</dd></div>
       <div><dt>Retirada</dt><dd>${esc(p.pickup_note || 'No clube')}</dd></div></dl></section>`;
 }
 function uniKpis() {
@@ -117,23 +126,24 @@ function uniOrdersPanel() {
 function uniPeriodDialog(p = null) {
   const teams = TEAMS.filter(t => t.active !== false || p?.team_ids?.includes(t.id)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   openDialog(dHead('Uniformes', p ? 'Editar período' : 'Novo período de encomenda', 'O atleta ou responsável só compra enquanto o período estiver aberto e antes da data de encerramento.') + `<form id="uniPForm" class="d-body" novalidate>
-    <div class="field"><label for="uniPTitle">Nome do período *</label><input class="input" id="uniPTitle" maxlength="80" value="${esc(p?.title || '')}" placeholder="Ex.: Uniformes 2027"></div>
+    <div class="field"><label for="uniPTitle">Nome do período</label><input class="input" id="uniPTitle" value="${esc(p?.title || uniAutoTitle())}" readonly aria-describedby="uniPTitleHint"><span class="hint" id="uniPTitleHint">Automático, pelo mês em que as encomendas abrem.</span></div>
     <div class="row2"><div class="field"><label for="uniPClose">Encerramento das encomendas *</label><input class="input" id="uniPClose" type="date" value="${esc(p?.closes_on || '')}"></div>
-      <div class="field"><label for="uniPDays">Prazo de produção (dias)</label><input class="input" id="uniPDays" type="number" min="1" max="365" value="${esc(p?.production_days ?? '')}"><span class="hint">Mostrado na Área do Atleta como previsão depois do pagamento.</span></div></div>
+      <div class="field"><label for="uniPDelivery">Previsão de entrega</label><input class="input" id="uniPDelivery" type="date" value="${esc(p?.delivery_on || '')}"><span class="hint">Data prevista para a entrega. Aparece na Área do Atleta.</span></div></div>
     <div class="field"><label for="uniPSupplier">Fornecedor</label><input class="input" id="uniPSupplier" maxlength="120" value="${esc(p?.supplier || '')}"><span class="hint">Só a administração vê.</span></div>
     <div class="field"><label for="uniPPickup">Retirada</label><input class="input" id="uniPPickup" maxlength="300" value="${esc(p?.pickup_note || '')}" placeholder="Ex.: na secretaria do núcleo, de segunda a sexta"></div>
     <fieldset class="uni-teams"><legend>Equipes que podem comprar</legend><p class="hint">Nenhuma marcada = todos os atletas ativos.</p>
-      ${teams.map(t => `<label class="check-row"><input type="checkbox" value="${esc(t.id)}" ${p?.team_ids?.includes(t.id) ? 'checked' : ''}> ${esc(t.name)}${t.competitive ? ' <span class="tag">competitiva</span>' : ''}</label>`).join('')}</fieldset>
+      <div class="uni-team-list">${teams.map(t => `<label class="check-row"><input type="checkbox" value="${esc(t.id)}" ${p?.team_ids?.includes(t.id) ? 'checked' : ''}> ${esc(t.name)}${t.competitive ? ' <span class="tag">competitiva</span>' : ''}</label>`).join('')}</div></fieldset>
     <div class="err" id="uniPErr" role="alert"></div></form>
     <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-uni="period-save" data-id="${esc(p?.id || '')}" data-edit>${icon('check')} Salvar</button></div>`, 'drawer');
 }
 async function uniPeriodSave(id) {
-  const err = $('#uniPErr'), title = $('#uniPTitle').value.trim(), closes = $('#uniPClose').value, days = $('#uniPDays').value.trim();
-  if (title.length < 3) { err.textContent = 'Dê um nome ao período (pelo menos 3 letras).'; return; }
+  const err = $('#uniPErr'), closes = $('#uniPClose').value, delivery = $('#uniPDelivery').value;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closes)) { err.textContent = 'Informe a data de encerramento.'; return; }
-  if (days && !(Number(days) >= 1 && Number(days) <= 365)) { err.textContent = 'Prazo de produção entre 1 e 365 dias.'; return; }
-  const row = { title, closes_on: closes, production_days: days ? Number(days) : null, supplier: $('#uniPSupplier').value.trim() || null,
+  if (delivery && !/^\d{4}-\d{2}-\d{2}$/.test(delivery)) { err.textContent = 'Data de previsão de entrega inválida.'; return; }
+  if (delivery && delivery < closes) { err.textContent = 'A previsão de entrega não pode ser antes do encerramento das encomendas.'; return; }
+  const row = { closes_on: closes, delivery_on: delivery || null, supplier: $('#uniPSupplier').value.trim() || null,
     pickup_note: $('#uniPPickup').value.trim() || null, team_ids: [...document.querySelectorAll('.uni-teams input:checked')].map(i => i.value) };
+  if (!id) row.title = uniAutoTitle();
   const q = id ? uniDb().from('uniform_periods').update(row).eq('id', id).select('id').single() : uniDb().from('uniform_periods').insert(row).select('id').single();
   const { data, error } = await q;
   if (error) { err.textContent = error.message; return; }
@@ -198,7 +208,9 @@ async function uniSetPeriodStatus(v) {
     text: opening ? `Atletas e responsáveis de ${esc(uniTeams(p.team_ids).toLowerCase())} passam a ver as peças na Área do Atleta e podem comprar até ${uniDate(p.closes_on)}.`
       : 'A Área do Atleta volta a mostrar “Aguarde a abertura das encomendas”. Pedidos já feitos continuam valendo; os não pagos podem ser cancelados aqui.' });
   if (!ok) return;
-  const { error } = await uniDb().from('uniform_periods').update({ status: v }).eq('id', p.id);
+  // Primeira abertura: o nome passa a ser o do mês em que as encomendas abriram (o rascunho pode ter sido criado antes)
+  const change = opening && !p.opened_at ? { status: v, title: uniAutoTitle(p.id) } : { status: v };
+  const { error } = await uniDb().from('uniform_periods').update(change).eq('id', p.id);
   if (error) { toast(error.message, true); return; }
   toast(opening ? 'Encomendas abertas.' : 'Encomendas encerradas.'); await uniLoad();
 }
