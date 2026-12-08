@@ -156,6 +156,10 @@ async function liveLoadPanel(forceHeavy = true) {
     trainingChanges = trainingChanges.filter(c => inCycle(c.training_date)); trainingSubs = trainingSubs.filter(x => inCycle(x.training_date));
     competitions = competitions.filter(c => inCycle(c.scheduled_at));
     tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at));
+    // Matrícula do zero em andamento (migração 095): rascunho na equipe técnica interna, fora das listas até a conclusão
+    const DRAFT_TEAM = '00000000-0000-4000-8000-000000002027';
+    teams = teams.filter(t => t.id !== DRAFT_TEAM);
+    athletes = athletes.filter(a => a.team_id !== DRAFT_TEAM);
     const user = APOLLO_AUTH.user;
     LIVE.teamCoachIds = new Map();
     for (const link of links) LIVE.teamCoachIds.set(link.team_id,
