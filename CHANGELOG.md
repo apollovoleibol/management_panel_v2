@@ -12,6 +12,7 @@
 - **Área do Atleta:** Avaliação Mensal da equipe (profissionalismo, qualidade do treino, comunicação, de 0 a 5, e comentário). Abre no dia configurado e fecha no último dia do mês. Enquanto não responder, cada acesso mostra um aviso com os dias que faltam.
 - **Manager App 0.30.0:** página Bonificação com missões, nível, escudo das substituições e sequência de meses; chamada feita sem internet informa o horário do aparelho.
 - Migração **085** (não aplicada). Regras e decisões em `docs/2026-12-07-bonificacao-tecnicos.md`.
+- **Avaliação Mensal só a partir de fevereiro de 2027** (os treinos de janeiro começam no dia 16): migração **086**, parâmetro `eval_first_month`. Em janeiro a avaliação não abre na Área do Atleta e o bônus considera só chamadas e presença. Manager App 0.30.1.
 
 ## Central de avisos (07/12/2026)
 

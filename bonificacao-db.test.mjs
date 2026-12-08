@@ -50,7 +50,8 @@ insert into public.profiles values ('${ADMIN}', 'Admin', 'admin'), ('${C1}', 'T�
 `);
 await db.exec(readFileSync(new URL('./supabase/migrations/085_bonificacao_tecnicos.sql', import.meta.url), 'utf8'));
 // Antes do período de 2027, para testar com meses de 2026
-await db.exec(`insert into public.v2_bonus_settings(singleton, settings) values (true, '{"effective_from":"2026-01-01"}')`);
+await db.exec(readFileSync(new URL('./supabase/migrations/086_avaliacao_mensal_fevereiro.sql', import.meta.url), 'utf8'));
+await db.exec(`insert into public.v2_bonus_settings(singleton, settings) values (true, '{"effective_from":"2026-01-01","eval_first_month":"2026-01-01"}')`);
 
 const as = uid => db.exec(`update public.app_user set uid = ${uid ? `'${uid}'` : 'null'}`);
 const q = async (sql, ...p) => (await db.query(sql, p)).rows;
@@ -237,7 +238,7 @@ const mkCoach = async (name, scores, extra = {}) => {
   await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2027-01-01"}'`);
   const t = await team('Antiga', [C2]); await training(t, days[0]); await item(C2, 10000);
   const b = await bonus(C2, '2026-10-01'); assert.equal(b.applies, false); assert.equal(b.final_pct, 0); assert.equal(b.bonus_cents, 0);
-  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01"}'`);
+  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01","eval_first_month":"2026-01-01"}'`);
   await q(`update public.stub_today set d = '2026-10-20'`);
   const open = await bonus(C2, '2026-10-01'); assert.equal(open.closed, false); assert.equal(open.bonus_cents, 0);
   await q(`update public.stub_today set d = '2026-12-01'`);
@@ -246,7 +247,7 @@ const mkCoach = async (name, scores, extra = {}) => {
 
 // ── 10. Avaliação Mensal: janela, elegibilidade, duplicidade e privacidade ──
 {
-  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01"}'`);
+  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01","eval_first_month":"2026-01-01"}'`);
   const t = await team('Avaliada', [C1]);
   const [{ id: ath }] = await q(`insert into public.athletes(team_id, full_name) values ($1, 'Maria') returning id`, t);
   const [{ id: other }] = await q(`insert into public.athletes(team_id, full_name) values ($1, 'Faltosa') returning id`, t);
@@ -306,7 +307,7 @@ const mkCoach = async (name, scores, extra = {}) => {
 
 // ── 12. Mês aberto a partir de 2027 não pode ser pago (fecharia sem bônus para sempre) ──
 {
-  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01"}'`);
+  await q(`update public.v2_bonus_settings set settings = '{"effective_from":"2026-01-01","eval_first_month":"2026-01-01"}'`);
   const t = await team('Aberta', [C1]); const u = (await q(`select id from public.profiles where full_name = 'Pago'`))[0].id;
   await q(`update public.stub_today set d = '2026-11-20'`);
   await q(`insert into public.v2_coach_items(coach_id, item_date, kind, amount_cents, hours) values ($1, '2026-11-05', 'training', 5000, 1)`, C1);
@@ -318,5 +319,28 @@ const mkCoach = async (name, scores, extra = {}) => {
   assert.equal((await q(`select public.v2_record_coach_payout($1, '2026-11-01') t`, C1))[0].t, 5000);
   assert.equal((await q(`select count(*)::int n from public.v2_coach_bonus_snapshots where coach_id = $1 and month = '2026-11-01'`, C1))[0].n, 0);
   console.log('ok 12 · pagar mês aberto é recusado só quando a bonificação vale');
+}
+// ── 13. A primeira Avaliação Mensal é a de fevereiro de 2027 (padrão): janeiro só vale chamadas e presença ──
+{
+  await db.exec('reset role');
+  await q(`delete from public.v2_bonus_settings`);
+  const t = await team('Janeiro', [C2]);
+  const [{ id: ath }] = await q(`insert into public.athletes(team_id, full_name) values ($1, 'Joana') returning id`, t);
+  await q(`insert into public.stub_links values ($1, $2)`, PARENT, ath);
+  const [{ id: lg }] = await q(`insert into public.training_logs(team_id, coach_id, started_at) values ($1, $2, '2027-01-20T22:00:00Z') returning id`, t, C2);
+  await q(`insert into public.attendance(log_id, athlete_id, team_id, status) values ($1, $2, $3, 'present')`, lg, ath, t);
+  await q(`update public.stub_today set d = '2027-01-25'`);
+  const jan = await bonus(C2, '2027-01-01');
+  assert.equal(jan.applies, true); assert.equal(jan.evaluation.status, 'off'); assert.equal(jan.evaluation.met, false);
+  assert.equal(jan.rules.eval_first_month, '2027-02-01'); assert.equal(jan.potential_pct, 15, 'janeiro: máximo sem a avaliação');
+  await as(PARENT);
+  const w = (await q(`select public.my_eval_status() s`))[0].s;
+  assert.equal(w.enabled, false); assert.equal(w.open, false); assert.equal(w.items.length, 0, 'nada para avaliar em janeiro');
+  await fails(() => q(`select public.eval_submit($1, 5, 5, 5, null)`, ath), /começa em 02\/2027/);
+  await q(`update public.stub_today set d = '2027-02-21'`);
+  const fw = (await q(`select public.my_eval_status() s`))[0].s;
+  assert.equal(fw.enabled, true); assert.equal(fw.open, true);
+  const feb = await bonus(C2, '2027-02-01'); assert.equal(feb.evaluation.status, 'insufficient'); assert.equal(feb.potential_pct, 20);
+  console.log('ok 13 · avaliação só a partir de fevereiro de 2027; janeiro não abre nem conta');
 }
 console.log('bonificação: tudo certo');
