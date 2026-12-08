@@ -14,7 +14,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=Inter:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=22">
 <link rel="stylesheet" href="atleta.css?v=2.7">
-<style>#logoutBtn[hidden]{display:none}</style>
+<style>#logoutBtn[hidden]{display:none}
+.access-help{margin:4px 0 14px;color:#c3c6d9;font-size:12.5px;line-height:1.5}
+.access-form{display:flex;gap:8px}
+.access-form input{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;padding:0 12px;font-size:16px;letter-spacing:.5px}
+.access-form input:focus{outline:2px solid #fff;outline-offset:1px}
+.access-form .btn{min-height:44px}
+.access-msg{margin:12px 0 0;color:#c3c6d9;font-size:12.5px;line-height:1.45}
+.access-msg:empty{display:none}
+.access-msg.is-error{color:#ff9b94}
+.access-more{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+.access-more .btn.ghost{color:#dfe1ec}
+.login-side:has(.access-form){top:62%}</style>
 </head>
 <body>
 <div class="login">
@@ -45,6 +56,6 @@
 <script src="js/auth.js?v=26"></script>
 <script src="js/version.js?v=2.9.7"></script>
 <script src="js/login-stars.js?v=2.7"></script>
-<script src="js/login.js?v=2.6"></script>
+<script src="js/login.js?v=2.7"></script>
 </body>
 </html>
