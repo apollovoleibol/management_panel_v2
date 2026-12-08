@@ -8,7 +8,7 @@ const source = fs.readFileSync('js/login.js', 'utf8');
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_abcde';
 const tick = () => new Promise(r => setImmediate(r));
 
-function harness({ user = { email: 'paula@example.test' }, route = 'inactive', hash = '', saved = null, status = null, confirm = null, routeAfter = 'athlete' } = {}) {
+function harness({ user = { email: 'paula@example.test' }, route = 'inactive', hash = '', saved = null, status = null, confirm = null, identify = null, routeAfter = 'athlete' } = {}) {
   const store = new Map(saved ? [['apollo_access_link', JSON.stringify(saved)]] : []);
   const rpcCalls = [], redirects = [], replaced = [];
   let loads = 0;
@@ -26,6 +26,7 @@ function harness({ user = { email: 'paula@example.test' }, route = 'inactive', h
       rpcCalls.push(JSON.parse(JSON.stringify([name, args])));
       if (name === 'access_status') return typeof status === 'function' ? status(args) : { data: status, error: status ? null : { message: 'x' } };
       if (name === 'access_confirm') return { data: confirm(args), error: null };
+      if (name === 'access_identify') return { data: identify(args), error: null };
       return { data: null, error: null };
     }
   };
@@ -43,7 +44,8 @@ function harness({ user = { email: 'paula@example.test' }, route = 'inactive', h
     apolloSignOut() {}
   });
   vm.runInContext(source, context);
-  return { context, store, rpcCalls, redirects, replaced, nodes, card, root, forms, submit: async () => { await forms.accessForm.submit({ preventDefault() {} }); await tick(); } };
+  return { context, store, rpcCalls, redirects, replaced, nodes, card, root, forms, submit: async () => { await forms.accessForm.submit({ preventDefault() {} }); await tick(); },
+    submitId: async () => { await forms.identifyForm.submit({ preventDefault() {} }); await tick(); } };
 }
 
 test('link do WhatsApp: guardado no aparelho e tirado da barra só ao entrar com Google', async () => {
@@ -123,13 +125,44 @@ test('link usado, expirado ou fora do ar: explica, apaga do aparelho e oferece o
   assert.equal(h.store.has('apollo_access_link'), false); assert.deepEqual(h.redirects, ['area-do-atleta.html']);
 });
 
-test('sem nada para confirmar: orienta atleta ou responsável e equipe, sem "família"', async () => {
-  const h = harness({ status: { link: null, can_confirm: false, locked: false, linked: 0 } });
+test('sem nada para confirmar: CPF + data de nascimento (rematrícula confirmada) e orientação, sem "família"', async () => {
+  const h = harness({ status: { link: null, can_confirm: false, locked: false, linked: 0 },
+    identify: a => a.p_birth === '2014-05-10' ? { ok: true, linked: 1, names: ['KAIO'] } : { ok: false, error: 'Não encontramos rematrícula confirmada com esse CPF e essa data de nascimento.' } });
   await tick();
-  assert.match(h.card.innerHTML, /Esta conta ainda não tem acesso/);
-  assert.match(h.card.innerHTML, /<dt>Atleta ou responsável<\/dt><dd>Peça à secretaria da Apollo o link de acesso pelo WhatsApp/);
+  assert.match(h.card.innerHTML, /Primeiro acesso/);
+  assert.match(h.card.innerHTML, /rematrícula 2027 confirmada/);
+  assert.match(h.card.innerHTML, /<dt>Atleta menor de idade<\/dt><dd>CPF do responsável e data de nascimento do atleta<\/dd>/);
+  assert.match(h.card.innerHTML, /<dt>Ainda não rematriculou\?<\/dt><dd>Peça à secretaria da Apollo o link de acesso pelo WhatsApp/);
   assert.match(h.card.innerHTML, /<dt>Equipe Apollo<\/dt><dd>Peça à administração para ativar seu perfil/);
+  assert.match(h.card.innerHTML, /id="identifyGo" type="submit" disabled/);
+  // Data inválida nem vai ao servidor
+  h.nodes.identifyCpf.value = '390.533.447-05'; h.nodes.identifyBirth.value = '31/02/2014';
+  await h.submitId();
+  assert.match(h.nodes.identifyMsg.textContent, /dd\/mm\/aaaa/);
+  assert.equal(h.rpcCalls.filter(c => c[0] === 'access_identify').length, 0);
+  h.nodes.identifyBirth.value = '11/05/2014';
+  await h.submitId();
+  assert.deepEqual(h.rpcCalls.at(-1), ['access_identify', { p_cpf: '39053344705', p_birth: '2014-05-11' }]);
+  assert.match(h.nodes.identifyMsg.textContent, /Não encontramos/);
+  h.nodes.identifyCpf.value = '390.533.447-05'; h.nodes.identifyBirth.value = '10/05/2014';
+  await h.submitId();
+  assert.match(h.nodes.identifyMsg.textContent, /^Acesso liberado: Kaio\. Tem outro atleta\?/);
+  assert.equal(h.nodes.identifyCpf.value, '', 'campos limpos para um irmão');
+  await h.nodes.identifyNext.onclick(); await tick();
+  assert.deepEqual(h.redirects, ['area-do-atleta.html']);
   assert.doesNotMatch(source, /fam[ií]lia/i);
+});
+
+test('link encerrado: oferece entrar com CPF e data de nascimento', async () => {
+  const h = harness({ saved: { t: TOKEN, at: Date.now() }, status: { link: 'expirado', can_confirm: false, locked: false, linked: 0 } });
+  await tick();
+  assert.match(h.card.innerHTML, /expirou/);
+  assert.match(h.card.innerHTML, /id="accessIdentifyBtn"/);
+  h.nodes.accessIdentifyBtn.onclick();
+  assert.match(h.card.innerHTML, /id="identifyForm"/);
+  const lk = harness({ status: { link: null, can_confirm: true, locked: true, linked: 0 } });
+  await tick();
+  assert.doesNotMatch(lk.card.innerHTML, /accessIdentifyBtn/, 'travado não oferece outro caminho');
 });
 
 test('muitas tentativas: trava com aviso; sem a migração, o login segue como antes', async () => {

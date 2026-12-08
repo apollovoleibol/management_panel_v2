@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## Rematrícula confirmada libera a Área do Atleta sozinha (08/12/2026)
+
+- Quem tem a **rematrícula 2027 confirmada** (taxa paga e sem débito de 2026) já está liberado na Área do Atleta, sem link da secretaria. O vínculo nasce no primeiro login com Google:
+  - **Com o e-mail Google do cadastro** (do atleta adulto; do responsável, se menor): entra direto, sem CPF.
+  - **Com outra conta Google:** CPF e data de nascimento do atleta (menor: CPF do responsável). Irmãos, um de cada vez. Nada aparece antes de conferir; 5 erros em 30 minutos travam a conta.
+- Fora da rematrícula confirmada nada muda: link do WhatsApp e e-mail do cadastro continuam pedindo o CPF.
+- Huddle, Atletas → Acesso à Área do Atleta: cada cartão mostra "Rematrícula confirmada" (entra sozinho) e os acessos novos dizem como a pessoa entrou. "Desfazer" bloqueia também os caminhos novos.
+- Migração **094** (`ROLLBACK_094.sql`). Ainda não aplicada em produção.
+
 ## Rematrícula 2027: Pix confirmado na tela sem recarregar (08/12/2026)
 
 - **Pago = concluído, sem tocar em nada:** quando o Pix da taxa é confirmado, a tela mostra "Pagamento confirmado! Concluindo a rematrícula…" e abre sozinha a tela final. Antes, quando o servidor já tinha concluído a rematrícula ao receber o aviso do banco, a tela parava em "Pode continuar" e pedia um toque a mais.

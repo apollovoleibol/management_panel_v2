@@ -1,7 +1,8 @@
 /* Huddle · Acesso à Área do Atleta (migração 084), na página Atletas.
    Administração, coordenação e atendimento enviam pelo WhatsApp um link pessoal (7 dias, uma conta Google só)
    e acompanham cada acesso novo, com "Desfazer". No primeiro acesso a pessoa confirma o CPF:
-   atleta maior de idade, o próprio; menor, o do responsável. Quem pode vem do servidor (papel). */
+   atleta maior de idade, o próprio; menor, o do responsável. Quem pode vem do servidor (papel).
+   Rematrícula 2027 confirmada (094) entra sozinha: e-mail Google do cadastro direto, ou CPF + data de nascimento. */
 'use strict';
 const AC = { data: null, loading: false, error: '', missing: false, tab: 'pending', q: '', sending: '' };
 const AC_ROLES = ['admin', 'coordination', 'attendance'];
@@ -33,6 +34,8 @@ function acLoad() {
 }
 
 const acWhen = at => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const AC_METHOD = { link: r => `pelo link enviado por ${esc(displayName(r.sent_by || 'Equipe'))}`, email: () => 'pelo e-mail do cadastro',
+  rematricula: () => 'automático: rematrícula confirmada e e-mail do cadastro', cpf_nascimento: () => 'rematrícula confirmada, com CPF e data de nascimento' };
 const AC_LINK = { enviado: ['Link enviado', 'st-agendado'], usado: ['Link usado', 'st-agendado'], expirado: ['Link expirou', 'st-cancelado'],
   bloqueado: ['Link bloqueado: CPF errado 5 vezes', 'st-cancelado'], trocado: ['Link substituído', ''] };
 
@@ -55,11 +58,13 @@ function acGroupCard(g) {
   const why = !g.phone ? 'Sem WhatsApp válido no cadastro.' : noCpf.length === g.items.length
     ? `Sem o CPF ${g.minor ? 'do responsável' : 'do atleta'} no cadastro: complete antes de enviar.` : tooMany ? 'Mais de 10 atletas no mesmo WhatsApp.' : '';
   const st = last ? AC_LINK[last.state] || [last.state, ''] : null;
+  const reen = g.items.filter(a => a.reenrolled);
+  const self = reen.length ? `<div class="small ac-last"><span class="tag st-agendado">${reen.length === g.items.length ? 'Rematrícula confirmada' : esc(reen.map(a => displayName(a.name)).join(', ')) + ': rematrícula confirmada'}</span> <span class="muted">entra sozinho(a) com o e-mail do cadastro ou com CPF e data de nascimento${reen.some(a => !a.birth_ok) ? ' (falta a data de nascimento no cadastro)' : ''}</span></div>` : '';
   return `<article class="ac-card">
     <div class="ac-top"><div><strong>${g.items.map(a => esc(displayName(a.name))).join(', ')}</strong>
       <div class="muted small">${g.minor ? `Resp.: ${esc(displayName(g.name) || 'não informado')}` : 'Atleta maior de idade'} · ${g.phone ? esc(fmtPhone(g.phone)) : 'sem WhatsApp'} · ${esc([...new Set(g.items.map(a => a.team).filter(Boolean))].join(', ') || 'sem equipe')}</div></div>
       <button class="btn sm ${blocked ? '' : 'wa'}" data-act="ac-send" data-key="${esc(g.key)}" ${blocked || AC.sending ? 'disabled' : ''}>${icon('whatsapp')} ${AC.sending === g.key ? 'Abrindo…' : last ? 'Enviar link novo' : 'Enviar link'}</button></div>
-    ${st ? `<div class="small ac-last"><span class="tag ${st[1]}">${esc(st[0])}</span> <span class="muted">${esc(acWhen(last.at))} por ${esc(displayName(last.by || 'Equipe'))}</span></div>` : ''}
+    ${self}${st ? `<div class="small ac-last"><span class="tag ${st[1]}">${esc(st[0])}</span> <span class="muted">${esc(acWhen(last.at))} por ${esc(displayName(last.by || 'Equipe'))}</span></div>` : ''}
     ${why ? `<div class="small ac-warn">${icon('alert')} ${esc(why)}</div>` : noCpf.length ? `<div class="small ac-warn">${icon('alert')} ${esc(noCpf.map(a => displayName(a.name)).join(', '))}: sem CPF no cadastro, não conseguirá confirmar.</div>` : ''}
   </article>`;
 }
@@ -69,7 +74,7 @@ function acRecent() {
   if (!list.length) return emptyState('Nenhum acesso nos últimos 30 dias', 'Cada acesso liberado aparece aqui: quem entrou, com qual conta Google e quando.');
   return `<div class="ac-list">${list.map(r => `<article class="ac-card ${r.undone ? 'is-off' : ''}"><div class="ac-top"><div>
       <strong>${esc(displayName(r.name))}</strong>
-      <div class="muted small">${esc(r.email || 'conta sem e-mail')} · ${esc(acWhen(r.at))} · ${r.method === 'link' ? `pelo link enviado por ${esc(displayName(r.sent_by || 'Equipe'))}` : 'pelo e-mail do cadastro'}</div></div>
+      <div class="muted small">${esc(r.email || 'conta sem e-mail')} · ${esc(acWhen(r.at))} · ${(AC_METHOD[r.method] || AC_METHOD.email)(r)}</div></div>
       ${r.undone ? '<span class="tag nodot">Desfeito</span>' : `<button class="btn sm" data-act="ac-undo" data-id="${r.id}">Desfazer</button>`}</div></article>`).join('')}</div>`;
 }
 
@@ -79,7 +84,7 @@ function acBody() {
   const groups = acGroups(), pend = (AC.data.pending || []).length, rec = (AC.data.recent || []).filter(r => !r.undone).length;
   const tabs = `<div class="seg" role="tablist"><button class="${AC.tab === 'pending' ? 'on' : ''}" data-act="ac-tab" data-tab="pending" role="tab" aria-selected="${AC.tab === 'pending'}">Sem acesso (${pend})</button><button class="${AC.tab === 'recent' ? 'on' : ''}" data-act="ac-tab" data-tab="recent" role="tab" aria-selected="${AC.tab === 'recent'}">Acessos novos (${rec})</button></div>`;
   if (AC.tab === 'recent') return tabs + `<p class="muted small mt">"Desfazer" tira o acesso e impede que a mesma conta Google volte para esse atleta, pelo link ou pelo e-mail.</p>` + acRecent();
-  return `${tabs}<p class="muted small mt">O link vale 7 dias e só para uma conta Google. No primeiro acesso a pessoa confirma o CPF: atleta maior de idade, o próprio; menor, o do responsável. Quem entra com o e-mail do cadastro também confirma o CPF, sem precisar de link.</p>
+  return `${tabs}<p class="muted small mt">O link vale 7 dias e só para uma conta Google. No primeiro acesso a pessoa confirma o CPF: atleta maior de idade, o próprio; menor, o do responsável. Quem entra com o e-mail do cadastro também confirma o CPF, sem precisar de link. Com a rematrícula 2027 confirmada, a pessoa entra sozinha: com o e-mail Google do cadastro, direto; com outra conta Google, com CPF e data de nascimento.</p>
     <div class="search mt">${icon('search')}<input class="input" id="acQ" type="search" placeholder="Buscar por atleta, responsável ou WhatsApp..." value="${esc(AC.q)}" aria-label="Buscar"></div>
     <div class="ac-list" id="acList">${groups.length ? groups.map(acGroupCard).join('') : emptyState('Ninguém aqui', AC.q ? 'Tente outra busca.' : 'Todos os atletas ativos já têm acesso.')}</div>`;
 }
