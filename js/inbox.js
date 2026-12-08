@@ -131,7 +131,9 @@ function inboxSparkline(series, label) {
   const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), span = hi - lo || 1, W = 120, H = 30, step = W / (series.length - 1);
   const xy = ([i, v]) => `${(i * step).toFixed(1)},${(H - 3 - ((v - lo) / span) * (H - 6)).toFixed(1)}`, last = pts[pts.length - 1];
   const [lx, ly] = xy(last).split(',');
-  return `<svg class="inbox-spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><polyline points="${pts.map(xy).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="2.6" fill="currentColor"/></svg>`;
+  // Linha com uma área suave por baixo; o último ponto ganha um halo (é o valor da semana que acabou)
+  const line = pts.map(xy).join(' '), area = `M${xy(pts[0])} L${line.split(' ').join(' L')} L${xy(last).split(',')[0]},${H} L${xy(pts[0]).split(',')[0]},${H} Z`;
+  return `<svg class="inbox-spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><path d="${area}" fill="currentColor" opacity=".1"/><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lx}" cy="${ly}" r="5" fill="currentColor" opacity=".18"/><circle cx="${lx}" cy="${ly}" r="2.6" fill="currentColor"/></svg>`;
 }
 // Oito semanas fechadas, da mais antiga para a mais recente; a última termina hoje (hoje fica de fora)
 function inboxWeeks(count = 8, end = TODAY) {
@@ -145,7 +147,7 @@ function inboxTrendItem({ key, title, series, goodWhen, abs, rel, fmt, unit, hin
   if (!t) return null;
   const d = unit ? Math.round(t.delta * 10) / 10 : Math.round(t.delta);
   const word = { good: 'melhorando', bad: 'piorando', flat: 'estável' }[t.verdict];
-  return { key, level: 'tendencia', tone: t.verdict === 'bad' ? 'bad' : t.verdict === 'good' ? 'ok' : '', home: false, title, series, verdict: t.verdict, word,
+  return { key, level: 'tendencia', tone: t.verdict === 'bad' ? 'bad' : t.verdict === 'good' ? 'ok' : '', home: false, title, series, verdict: t.verdict, dir: t.dir, word,
     value: fmt(t.current), delta: t.verdict === 'flat' ? 'sem mudança relevante' : `${inboxSigned(d, unit)} vs. média das 4 semanas anteriores (${fmt(t.baseline)})`,
     hint, btn, attrs };
 }
