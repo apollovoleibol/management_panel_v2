@@ -96,8 +96,12 @@ const ACCESS_NONE = axRows([['Atleta ou responsável', 'Peça à secretaria da A
 function loginDenied(kind) {
   loginRoot.classList.add('access-denied');
   const known = ACCESS_DENIED[kind];
+  // Link encerrado: quem já tem a rematrícula 2027 confirmada ainda entra com CPF e data de nascimento (094)
+  const alt = known && kind !== 'locked' ? '<button class="ax-btn ghost" id="accessIdentifyBtn" type="button">Rematrícula 2027 confirmada? Entre com CPF e data de nascimento</button>' : '';
   axShell(kind === 'locked' || kind === 'expirado' ? 'clock' : 'info', known ? known[0] : 'Esta conta ainda não tem acesso',
-    `<div class="ax-text" id="loginMessage" role="status">${known ? `<p>${known[1]}</p>` : ACCESS_NONE}</div>`);
+    `<div class="ax-text" id="loginMessage" role="status">${known ? `<p>${known[1]}</p>` : ACCESS_NONE}</div>${alt}`);
+  const btn = document.getElementById('accessIdentifyBtn');
+  if (btn) btn.onclick = () => accessIdentify();
 }
 function loginGo(route) {
   switch (route) {
@@ -154,6 +158,56 @@ function accessForm(route) {
   // No celular o teclado só abre quando a pessoa toca no campo (não cobre a explicação)
   if (!matchMedia('(pointer: coarse)').matches) input.focus();
 }
+// Rematrícula 2027 confirmada, com uma conta Google qualquer: CPF + data de nascimento do atleta (094).
+// Quem entra com o e-mail do cadastro nem passa por aqui: o login já liga sozinho. Nada do cadastro aparece antes de conferir.
+const accessBirthMask = v => { const d = String(v || '').replace(/\D/g, '').slice(0, 8);
+  return d.replace(/^(\d{2})(\d)/, '$1/$2').replace(/^(\d{2})\/(\d{2})(\d)/, '$1/$2/$3'); };
+const accessBirthIso = v => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v || '')); if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`, d = new Date(iso + 'T12:00:00');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso && d <= new Date() && +m[3] >= 1900 ? iso : null; };
+function accessIdentify() {
+  loginRoot.classList.remove('access-denied');
+  axShell('shield', 'Primeiro acesso', `<p class="ax-sub">Para quem já tem a rematrícula 2027 confirmada.</p>
+    ${axRows([['Atleta com 18 anos ou mais', 'CPF e data de nascimento do atleta'], ['Atleta menor de idade', 'CPF do responsável e data de nascimento do atleta']])}
+    <form class="ax-form" id="identifyForm" novalidate>
+      <label class="ax-label" for="identifyCpf">CPF</label>
+      <input class="ax-input" id="identifyCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+      <label class="ax-label ax-gap" for="identifyBirth">Data de nascimento do atleta</label>
+      <input class="ax-input" id="identifyBirth" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10">
+      <p class="ax-msg" id="identifyMsg" role="status" aria-live="polite"></p>
+      <button class="ax-btn" id="identifyGo" type="submit" disabled>Entrar</button>
+      <div class="ax-more" id="identifyMore"></div>
+    </form>
+    <div class="ax-text">${axRows([['Ainda não rematriculou?', 'Peça à secretaria da Apollo o link de acesso pelo WhatsApp.'], ['Equipe Apollo', 'Peça à administração para ativar seu perfil.']])}</div>`);
+  const cpf = document.getElementById('identifyCpf'), birth = document.getElementById('identifyBirth');
+  const go = document.getElementById('identifyGo'), msg = document.getElementById('identifyMsg');
+  const ready = () => cpf.value.replace(/\D/g, '').length === 11 && birth.value.replace(/\D/g, '').length === 8;
+  const say = (text, tone) => { msg.textContent = text; msg.classList.toggle('is-error', tone === 'error'); msg.classList.toggle('is-ok', tone === 'ok'); };
+  cpf.addEventListener('input', () => { cpf.value = accessCpfMask(cpf.value); go.disabled = !ready(); if (msg.classList.contains('is-error')) say(''); });
+  birth.addEventListener('input', () => { birth.value = accessBirthMask(birth.value); go.disabled = !ready(); if (msg.classList.contains('is-error')) say(''); });
+  document.getElementById('identifyForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const d = cpf.value.replace(/\D/g, ''), iso = accessBirthIso(birth.value);
+    if (d.length !== 11) { say('Digite os 11 números do CPF.', 'error'); cpf.focus(); return; }
+    if (!iso) { say('Digite a data de nascimento no formato dd/mm/aaaa.', 'error'); birth.focus(); return; }
+    go.disabled = true; go.textContent = 'Conferindo…'; say('');
+    let data = null;
+    try {
+      const res = await loginClient.rpc('access_identify', { p_cpf: d, p_birth: iso });
+      if (res.error) throw res.error;
+      data = res.data;
+    } catch { go.disabled = !ready(); go.textContent = 'Entrar'; say('Não foi possível conferir agora. Confira a conexão e tente de novo.', 'error'); return; }
+    go.textContent = 'Entrar';
+    if (!data?.ok) { go.disabled = !ready(); say(data?.error || 'Não encontramos rematrícula confirmada com esses dados.', 'error'); return; }
+    // Irmão com outra data de nascimento: pode liberar agora ou seguir
+    cpf.value = ''; birth.value = ''; go.disabled = true;
+    say('Acesso liberado: ' + accessList(data.names) + '. Tem outro atleta? Digite os dados dele também.', 'ok');
+    const more = document.getElementById('identifyMore');
+    if (more && !document.getElementById('identifyNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="identifyNext" type="button">Continuar para a Área do Atleta</button>');
+    document.getElementById('identifyNext').onclick = () => loginAfterAccess();
+  });
+  if (!matchMedia('(pointer: coarse)').matches) cpf.focus();
+}
 async function loginAfterAccess() {
   try { loginGo(apolloRoute(await apolloLoadAccess())); }
   catch { location.replace('login.html'); }
@@ -180,7 +234,8 @@ async function loginRoute() {
           if (route === 'inactive') return loginDenied('locked');
         } else return accessForm(route);
       }
-      if (route === 'inactive') return loginDenied(linkState);
+      // Sem nada para confirmar: link encerrado explica; o resto entra com CPF e data de nascimento (rematrícula confirmada)
+      if (route === 'inactive') return linkState && linkState !== 'ok' ? loginDenied(linkState) : accessIdentify();
     }
   }
   loginGo(route);
