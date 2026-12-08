@@ -467,3 +467,10 @@ body.modal-open{overflow:hidden}
 @media (max-width:400px){.pay-opt{gap:10px;padding:10px 12px}.pay-brand{width:36px;height:36px}.pay-v{font-size:16px}.dm-offer,.dm-due{gap:10px;padding:10px 12px}.of-ico{width:38px;height:38px}.dm-offer b,.dm-due b{font-size:14.5px}.dm-offer p,.dm-due p{font-size:13px}}
 .pay-in b{white-space:nowrap}
 @media (max-width:400px){.pay-in b{font-size:15px}.pay-in small{font-size:12.5px}}
+.done-checks{list-style:none;padding:0;margin:0 auto 16px;max-width:380px;text-align:left;display:grid;gap:8px}
+.done-checks li{display:flex;gap:10px;align-items:center;background:var(--ok-soft);color:#14583d;border-radius:12px;padding:11px 14px;font-weight:600;font-size:15px;animation:rise .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 140ms + 120ms)}
+.done-checks li svg{width:20px;height:20px;flex:none;stroke-width:2.6}
+.done-checks li.wait{background:var(--surface-2);color:var(--ink-2);font-weight:500;font-size:14px}
+.done .seal.pop{animation:sealPop .5s cubic-bezier(.2,.8,.3,1.3) both}
+@keyframes sealPop{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.done .seal.pop,.done-checks li{animation:none!important}}

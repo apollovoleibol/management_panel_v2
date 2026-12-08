@@ -22,7 +22,14 @@ test('taxa paga e nada faltando: a rematrícula é concluída sozinha, uma vez p
 });
 
 test('a conclusão automática roda ao confirmar o Pix, ao abrir a etapa já paga e ao voltar ao formulário', () => {
-  assert.match(fnBody('refreshPay'), /await autoFinish\(athlete\(\)\)/);
+  assert.match(fnBody('refreshPay'), /await afterPaid\(a\)/);
+  // pago: conclui sem pedir nada (o servidor costuma ter concluído antes) e abre a tela final
+  const conc = fnBody('concludeAfterPay');
+  assert.match(conc, /if \(reen\(x\)\.status === 'concluida'\) return 'done';/);
+  assert.match(conc, /rpc\('reenroll_finish'/);
+  assert.match(fnBody('afterPaid'), /if \(res === 'done'\) \{\s*if \(onPayStep\(\) && ST\.athleteId === a\.id\) renderDone\(\);/);
+  assert.match(fnBody('renderDone'), /Pagamento da taxa confirmado/);
+  assert.match(fnBody('renderDone'), /Matrícula 2027 confirmada/);
   assert.match(fnBody('bindPagamento'), /autoFinish\(a\)\.then/);
   const enter = fnBody('enter');
   assert.match(enter, /for \(const x of ST\.data\.athletes\) await autoFinish\(x\)/);
@@ -45,7 +52,7 @@ test('textos sem "a administração confere": a confirmação é automática', (
 test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
   assert.doesNotMatch(js, /rematricula\.css\?v=3/);
   assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
-  assert.ok(html.includes('js/rematricula.js?v=28'));
+  assert.ok(html.includes('js/rematricula.js?v=30'));
 });
 
 test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido na tela estreita', () => {
@@ -53,7 +60,7 @@ test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido n
   assert.ok(pay.indexOf('data-copy=') < pay.indexOf('${qr}'), 'copiar antes do QR');
   assert.match(pay, /matchMedia\('\(min-width: 720px\)'\)\.matches \? img/);
   assert.match(pay, /<details class="pix-qr"><summary>Vai pagar por outro aparelho\? Mostrar QR Code<\/summary>/);
-  assert.match(html, /rematricula\.css\?v=18/);
+  assert.match(html, /rematricula\.css\?v=19/);
 });
 
 test('identificação: o formulário vem antes da lista "Tenha em mãos"', () => {

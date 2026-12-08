@@ -372,7 +372,23 @@ async function submitStep(btn) {
   if (s === 'revisao') return finish(btn);
   if (s === 'pagamento') {
     if (reen(a).status === 'concluida') return renderDone();
-    if (feeOf(a).status !== 'aprovado') return showAlert('Pague a taxa por Pix para continuar. A confirmação é automática.');
+    if (feeOf(a).status !== 'aprovado') {
+      // A tela pode estar atrasada (voltou do app do banco): pergunta ao servidor antes de dizer que falta pagar
+      setBusy(btn, true);
+      let paid = false;
+      try { const p = await payCall('state', a); paid = p.state === 'paid' || !!p.paid; if (paid) await reload(); } catch (e) { /* segue com a mensagem abaixo */ }
+      setBusy(btn, false);
+      const fresh = athlete();
+      if (!paid || feeOf(fresh).status !== 'aprovado') {
+        if (PAY.a) refreshPay(PAY.a, 'state', { quiet: true });
+        return showAlert(PAY.last?.state === 'pending' ? 'Ainda não recebemos a confirmação do Pix. Se já pagou, aguarde alguns segundos nesta tela: a confirmação é automática.' : 'Pague a taxa por Pix para continuar. A confirmação é automática.');
+      }
+      setBusy(btn, true);
+      const res = await concludeAfterPay(a.id).catch(() => 'handled');
+      setBusy(btn, false);
+      if (res === 'handled') return;
+      if (res === 'done') return renderDone();
+    }
     ST.step++; return renderStep();
   }
   setBusy(btn, true);
@@ -1092,7 +1108,7 @@ function debtApply(a, p) {
     setBtn('waiting', p.method === 'CARD' ? 'Aguardando o cartão…' : 'Aguardando o Pix…', 'Confirmamos sozinhos, é só pagar');
     sw.hidden = false; sw.textContent = `Prefiro pagar com ${methodName(p.method === 'CARD' ? 'PIX' : 'CARD')}`; sw.dataset.method = p.method === 'CARD' ? 'PIX' : 'CARD';
     sw.onclick = () => debtCreate(a, sw.dataset.method);
-    if (!PAY_TIMER) PAY_TIMER = setInterval(() => debtSync(a, true), 5000);
+    startPoll(() => debtSync(a, true));
     return;
   }
   // nenhuma cobrança ainda: escolher a forma
@@ -1134,6 +1150,8 @@ async function debtSync(a, quiet = false) {
   if (!DEBT || !$('#debtPay') || DEBT.busy) return;
   try { debtApply(a, await payCall('debt_state', a)); }
   catch (e) {
+    // Consulta automática que falhou com o Pix ou o cartão em andamento: segue conferindo (falha comum ao voltar do app do banco)
+    if (quiet && !e.handled && $('#debtPay') && DEBT.p?.state === 'pending') return;
     stopPayPoll(); if (e.handled || !$('#debtPay')) return;
     if (!DEBT.p) { setBtn('error', 'Tentar de novo', 'Não foi possível carregar o pagamento'); const b = $('#debtBtn'); b.disabled = false; b.onclick = () => { setBtn('working', 'Preparando…'); debtSync(a); }; }
     if (!quiet) showAlert(friendlyError(e));
@@ -1152,9 +1170,20 @@ const feeOf = a => a.exempt ? { status: 'aprovado', exempt: true } : (reen(a).fe
 const confirmedOf = a => !!reen(a).enrollment_confirmed;
 const debtOf = a => reen(a).debt_status || 'pendente';
 
-/* Taxa de rematrícula por Pix do Asaas (função reenroll-pay). A confirmação é automática: a tela confere o pagamento a cada poucos segundos. */
+/* Taxa de rematrícula por Pix do Asaas (função reenroll-pay). A confirmação é automática: a tela confere o pagamento a cada poucos segundos
+   e, na hora, quando a pessoa volta do app do banco. Uma consulta que falha (rede, aba congelada em segundo plano) não interrompe a conferência. */
 let PAY_TIMER = null;
+const PAY = { a: null, last: null, busyAt: 0 };
+const PAY_EVERY = 4000;
 function stopPayPoll() { if (PAY_TIMER) { clearInterval(PAY_TIMER); PAY_TIMER = null; } }
+const POLL_MAX = 30 * 60 * 1000; // aba esquecida com o Pix aberto: para de conferir sozinha depois de 30 min (volta a conferir quando a pessoa retorna)
+function startPoll(tick) {
+  if (PAY_TIMER) return;
+  const from = Date.now();
+  PAY_TIMER = setInterval(() => { if (Date.now() - from > POLL_MAX) stopPayPoll(); else tick(); }, PAY_EVERY);
+}
+function startPayPoll(a) { startPoll(() => refreshPay(a, 'state', { quiet: true })); }
+const onPayStep = () => ST.screen === 'step' && STEPS[ST.step]?.id === 'pagamento' && !!$('#payBox');
 async function payCall(action, a, extra = {}) {
   const { data, error } = await sb.functions.invoke('reenroll-pay', { body: { action, token: ST.token, athleteId: a.id, ...extra } });
   if (error) {
@@ -1165,7 +1194,7 @@ async function payCall(action, a, extra = {}) {
   return data;
 }
 function stepPagamento(a) {
-  stopPayPoll();
+  stopPayPoll(); PAY.a = null; PAY.last = null; PAY.busyAt = 0;
   if (a?.exempt) return `<p class="lead">Você é um <b>membro isento</b> da Apollo: <b>não há taxa de rematrícula nem mensalidade a pagar</b>.</p>
     <div class="state ok">${icon('check')}<div><b>Taxa de rematrícula: isento.</b><br>É só continuar e concluir a rematrícula.</div></div>`;
   return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a rematrícula é concluída em seguida.</p>
@@ -1177,7 +1206,15 @@ function stepPagamento(a) {
     <div class="section-note">${icon('info')}<div>Os R$ 40,00 são parte da mensalidade de janeiro paga antecipadamente: em janeiro você paga só o saldo. Em caso de desistência antes de janeiro, o valor não é devolvido, exceto nos 7 dias seguintes à confirmação ou se a turma não for formada (contrato, itens 2.4 e 2.5).</div></div>`;
 }
 function payBoxHtml(p) {
-  if (p.state === 'paid' || p.paid) return `<div class="state ok" style="margin-top:12px">${icon('check')}<div><b>Pagamento confirmado!</b><br>Pode continuar.</div></div>`;
+  if (p.state === 'paid' || p.paid) {
+    const ok = txt => `<div class="state ok" style="margin-top:12px">${icon('check')}<div><b>Pagamento confirmado!</b><br>${txt}</div></div>`;
+    if (p.finishing) return ok('Concluindo a rematrícula…') + '<div class="uploading"><i></i></div>';
+    const x = p.open;
+    if (x?.debt?.blocked) return ok('Para concluir a rematrícula, falta quitar as mensalidades de 2026.') + '<button class="btn primary block" type="button" id="payGoDebt">Quitar as mensalidades de 2026</button>';
+    const miss = x ? missingOf(x).filter(s => s !== 'pagamento') : [];
+    if (miss.length) return ok(`Para concluir a rematrícula, falta: <b>${miss.map(s => MISSING_LABEL[s]).join(', ')}</b>.`) + '<button class="btn primary block" type="button" id="payGoOpen">Completar agora</button>';
+    return ok('Toque em <b>Continuar</b> para concluir a rematrícula.');
+  }
   if (p.state === 'pending' && p.pix) {
     // Quem paga no próprio celular não lê QR Code: o "copia e cola" vem primeiro e o QR fica recolhido.
     // Na tela larga (computador), o QR aparece aberto para ser lido com o celular.
@@ -1196,25 +1233,80 @@ function payBoxHtml(p) {
 async function refreshPay(a, action = 'state', { quiet = false } = {}) {
   const box = $('#payBox');
   if (!box) { stopPayPoll(); return; }
-  try {
-    const p = await payCall(action, a);
-    if (!$('#payBox')) return;
-    box.innerHTML = payBoxHtml(p);
-    bindPayBox(a);
-    if (p.state === 'paid' || p.paid) {
-      stopPayPoll(); await reload();
-      if (await autoFinish(athlete())) { if (ST.screen === 'step' && STEPS[ST.step]?.id === 'pagamento') renderDone(); toast('Pagamento confirmado e rematrícula concluída!'); return; }
-      if (!quiet) toast('Pagamento confirmado!');
-    }
-    else if (p.state === 'pending' && !PAY_TIMER) PAY_TIMER = setInterval(() => refreshPay(a, 'state', { quiet: true }), 5000);
-  } catch (e) { stopPayPoll(); box.innerHTML = payBoxHtml({ state: 'none' }); bindPayBox(a); if (!e.handled) showAlert(friendlyError(e)); }
+  // Uma consulta automática por vez; se a anterior ficou presa (aba congelada), passa por cima depois de 15 s
+  if (quiet && PAY.busyAt && Date.now() - PAY.busyAt < 15000) return;
+  PAY.a = a; PAY.busyAt = Date.now();
+  let p;
+  try { p = await payCall(action, a); }
+  catch (e) {
+    PAY.busyAt = 0;
+    if (e.handled || !$('#payBox')) { stopPayPoll(); return; }
+    // Pix já gerado: a tela continua com o código e segue conferindo (falha comum ao voltar do app do banco)
+    if (PAY.last?.state === 'pending') { startPayPoll(a); if (!quiet) showAlert(friendlyError(e)); return; }
+    stopPayPoll(); box.innerHTML = payBoxHtml({ state: 'none' }); bindPayBox(a); showAlert(friendlyError(e)); return;
+  }
+  PAY.busyAt = 0;
+  if (!$('#payBox')) return;
+  PAY.last = p;
+  box.innerHTML = payBoxHtml(p);
+  bindPayBox(a);
+  if (p.state === 'pending') { startPayPoll(a); return; }
+  stopPayPoll();
+  if (p.state !== 'paid' && !p.paid) return;
+  showAlert('');
+  await afterPaid(a);
 }
+/* Taxa confirmada: a rematrícula é concluída na hora, sem a pessoa tocar em nada. Normalmente o servidor já concluiu ao
+   receber o aviso do banco (076); se não, a tela conclui aqui. Só para se faltar alguma etapa ou houver débito de 2026. */
+async function concludeAfterPay(id) {
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(r => setTimeout(r, 1500 * i));
+    try {
+      await reload();
+      const x = athleteById(id); if (!x) return 'error';
+      if (reen(x).status === 'concluida') return 'done';
+      if (feeOf(x).status === 'aprovado') {
+        if (x.debt?.blocked || missingOf(x).some(s => s !== 'pagamento')) return 'open';
+        AUTO_FINISH.add(id);
+        await rpc('reenroll_finish', { p_token: ST.token, p_athlete: id });
+        await reload();
+        if (reen(athleteById(id)).status === 'concluida') return 'done';
+      }
+    } catch (e) { if (e.handled) throw e; }
+  }
+  return 'error';
+}
+async function afterPaid(a) {
+  if ($('#payBox')) $('#payBox').innerHTML = payBoxHtml({ state: 'paid', finishing: true });
+  let res;
+  try { res = await concludeAfterPay(a.id); } catch (e) { return; }   // sessão expirada: a identificação já está aberta
+  if (res === 'done') {
+    if (onPayStep() && ST.athleteId === a.id) renderDone();
+    toast('Pagamento confirmado e rematrícula concluída!');
+    return;
+  }
+  if (!$('#payBox')) return;
+  $('#payBox').innerHTML = payBoxHtml({ state: 'paid', open: res === 'open' ? athleteById(a.id) : null });
+  bindPayBox(a);
+}
+// Voltou do app do banco (ou a rede voltou): confere na hora, sem esperar o próximo ciclo
+const payRecheck = () => {
+  if (document.hidden) return;
+  if (PAY.a && onPayStep() && PAY.last?.state !== 'paid') return refreshPay(PAY.a, 'state', { quiet: true });
+  if (DEBT?.a && $('#debtPay') && DEBT.p?.state === 'pending') debtSync(DEBT.a, true);
+};
+document.addEventListener('visibilitychange', payRecheck);
+window.addEventListener('focus', payRecheck);
+window.addEventListener('pageshow', payRecheck);
+window.addEventListener('online', payRecheck);
 function bindPayBox(a) {
   $$('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast('Copiado!'); } catch (e) { toast('Não foi possível copiar. Selecione e copie manualmente.'); }
   });
   const create = $('#payCreate'); if (create) create.onclick = async () => { setBusy(create, true); showAlert(''); await refreshPay(a, 'create'); };
   const check = $('#payCheck'); if (check) check.onclick = async () => { setBusy(check, true); await refreshPay(a, 'state'); setBusy($('#payCheck'), false); };
+  const goDebt = $('#payGoDebt'); if (goDebt) goDebt.onclick = () => renderDebtGate(a.id);
+  const goOpen = $('#payGoOpen'); if (goOpen) goOpen.onclick = () => { const x = athleteById(a.id); ST.athleteId = a.id; ST.step = firstOpenStep(x); renderStep(); };
 }
 function bindPagamento(a) {
   if (a.exempt) return;
@@ -1261,8 +1353,13 @@ function renderDone() {
     : paid ? `Recebemos a rematrícula${exempt ? '' : ' e o pagamento da taxa'} de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}${exempt ? ', como membro isento (sem taxa de rematrícula)' : ''}. Ela fica <b>confirmada</b> depois que a administração conferir que não há pendências de 2026.${r.debt_status === 'pendente' && r.debt_note ? ` Pendência informada: <b>${esc(r.debt_note)}</b>.` : ''}${moved ? ' O pedido de mudança de turma também passa pela coordenação.' : ''}`
     : `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a taxa de R$ 40,00 por Pix para a rematrícula ser confirmada.`;
   $('#app').innerHTML = `<section class="screen done">
-    <div class="seal">${paid ? icon('check') : icon('clock')}</div>
+    <div class="seal${paid ? ' pop' : ''}">${paid ? icon('check') : icon('clock')}</div>
     <h1>${title}</h1>
+    ${paid && r.status === 'concluida' ? `<ul class="done-checks" aria-label="Situação">
+      <li style="--d:1">${icon('check')}<span>${exempt ? 'Taxa de rematrícula: isento' : 'Pagamento da taxa confirmado'}</span></li>
+      ${confirmed ? `<li style="--d:2">${icon('check')}<span>Matrícula 2027 confirmada</span></li>`
+        : `<li class="wait" style="--d:2">${icon('clock')}<span>Rematrícula concluída · confirmação depois da conferência das pendências de 2026</span></li>`}
+    </ul>` : ''}
     <p class="lead">${msg} Os avisos sobre o início dos treinos chegam pelos canais oficiais da Apollo.</p>
     ${r.contract_version ? `<p><button class="btn" type="button" id="doneContract">${icon('file')} Baixar o contrato em PDF</button></p>` : ''}
     <p class="small muted">Para corrigir algum dado depois de concluir, fale com a secretaria.</p>
