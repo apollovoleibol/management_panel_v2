@@ -8,12 +8,40 @@
 - **Manager App 0.30.0:** página Bonificação com missões, nível, escudo das substituições e sequência de meses; chamada feita sem internet informa o horário do aparelho.
 - Migração **085** (não aplicada). Regras e decisões em `docs/2026-12-07-bonificacao-tecnicos.md`.
 
+## Central de avisos (07/12/2026)
+
+- O sino da barra superior virou a **Central de avisos**, para toda a equipe: três abas e um contador (vermelho quando há algo urgente).
+  - **Urgente**: exige ação imediata e não pode ser adiado (presença restrita por mensalidade, falhas do servidor, folha atrasada, reposição antiga).
+  - **Pendências**: o que depende de você, com **Adiar** por 1 ou 7 dias; volta sozinha no prazo ou se o número de casos aumentar.
+  - **Tendências** (só leitura): presença nos treinos, treinos cancelados, atletas em risco de evasão e novos agendamentos, última semana contra a média das 4 anteriores, com gráfico das 8 semanas.
+- **Ações sem sair do painel**: marcar aviso de mensalidade como lido, dar baixa em falha do servidor, dispensar reposição, registrar se o atleta compareceu ou faltou no teste, abrir o WhatsApp (atletas em risco e aprovados sem cadastro).
+- **Rematrículas 2027** (administração, financeiro, coordenação e atendimento): comprovantes de taxa para validar, taxa paga com pendência de 2026 por liberar (botão **Liberar** no próprio painel), pedidos de exclusão de dados e contatos para lembrar (botão **WhatsApp**), mais a tendência de conclusões por semana.
+- Fonte única: a Visão geral ("O que fazer agora") e o sino leem a mesma lista (`js/inbox.js`), então não discordam.
+- Migração 083 (opcional): guarda o adiamento por pessoa no servidor. Sem ela, o adiamento fica no navegador. Não aplicada ainda.
+
+## Acesso à Área do Atleta com CPF (07/12/2026)
+
+- **Dois caminhos, os dois com CPF no primeiro acesso:**
+  - quem entra com a conta Google do e-mail do cadastro (atleta maior de idade: e-mail do atleta; menor: e-mail do responsável);
+  - link pessoal enviado pela secretaria no WhatsApp (vale 7 dias e só para uma conta Google).
+  - CPF que libera: atleta maior de idade, o próprio; menor (ou sem data de nascimento), o do responsável. CPF ausente no cadastro nunca confere. Nada do cadastro aparece antes de o CPF conferir.
+  - Limites: 5 erros em 30 minutos travam a conta; 5 erros no mesmo link tiram o link do ar.
+- **Login:** pede o CPF quando há o que liberar e explica quando não dá (link usado, expirado ou fora do ar). Sem a migração, o login segue como antes.
+- **Huddle → Atletas → "Acesso à Área do Atleta"** (administração, coordenação e atendimento): atletas sem acesso agrupados por WhatsApp (irmãos recebem um link só), aviso de CPF faltando, situação do último link e "Acessos novos" dos últimos 30 dias com **Desfazer** (tira o acesso e impede a mesma conta de voltar para aquele atleta).
+- A matrícula v2 continua ligando pelo e-mail digitado na matrícula paga (058), sem CPF.
+- Banco: migração 084 (`VERIFY_084.sql`, `ROLLBACK_084.sql`). Testes: `acesso-db.test.mjs`, `login-acesso.test.cjs`, `acesso-huddle.test.cjs`.
+
 ## Uniformes: nome automático do período (07/12/2026)
 
 - **Nome do período** deixa de ser digitado: é sempre "Uniformes Apollo | MÊS ANO" (ex.: "Uniformes Apollo | JAN 2027"), pelo mês de Brasília em que as encomendas abrem. Um rascunho criado num mês e aberto no outro ganha o nome do mês da abertura; um segundo período no mesmo mês ganha "(2)".
 - **"Prazo de produção" (dias) vira "Previsão de entrega" (data):** a administração informa a data prevista de entrega do período, que não pode ser antes do encerramento. A Área do Atleta mostra essa data no cartão, na compra e no pedido pago. Migração 082 (coluna `delivery_on`; `production_days` fica sem uso).
 - **Equipes que podem comprar:** a lista não tem mais rolagem própria; aparece inteira no painel, que rola como um todo.
 - A cobrança no Asaas usa o nome do período sem repetir "Uniformes Apollo" (função `uniform-order`).
+
+## Sem "família" nas telas (07/12/2026)
+
+- Huddle, Área do Atleta e mensagens do servidor falam de atleta, responsável, contato ou Área do Atleta. Quem acessa é o atleta (adulto) ou o responsável.
+- Migração 081 troca só o texto das mensagens do servidor (aprovação de dados, lembretes e recusa do Pix da taxa).
 
 ## Pedido de uniformes (07/12/2026)
 
@@ -25,23 +53,23 @@
 - O pagamento é uma cobrança avulsa no Asaas (`uniforme:<pedido>`), com o preço refeito no servidor. O aviso do Asaas marca o pedido como pago sem consultar o Pix Automático.
 - Banco: migração 079 (tabelas com RLS, funções da Área do Atleta e do servidor). Função nova: `uniform-order`.
 
-## Comunicados para a família (07/12/2026)
+## Comunicados para atletas e responsáveis (07/12/2026)
 
 - **Huddle → Comunicados** (menu Operação): aviso escrito para todos os atletas ativos, um núcleo ou uma equipe, com quantos já leram e a lista de quem ainda não leu.
   - Administração e coordenação enviam para qualquer público; o técnico só para as próprias equipes e vê a leitura só dos atletas delas. Atendimento e financeiro acompanham.
-  - Depois de enviado o texto não muda; "Tirar do ar" esconde da família e mantém o registro.
-- **Área do Atleta → Início**: comunicados novos aparecem no topo, juntando todos os atletas da conta; abrir marca como lido para a família.
-- Regras no servidor (migração 080), texto simples sempre escapado. Aviso no celular para a família fica para a próxima etapa.
+  - Depois de enviado o texto não muda; "Tirar do ar" esconde da Área do Atleta e mantém o registro.
+- **Área do Atleta → Início**: comunicados novos aparecem no topo, juntando todos os atletas da conta; abrir marca como lido para o atleta.
+- Regras no servidor (migração 080), texto simples sempre escapado. Aviso no celular fica para a próxima etapa.
 
 ## Meus dados na Área do Atleta (07/12/2026)
 
-- **Aba "Meus dados"** (antes "Cadastro"): a família atualiza sozinha, com registro de quem mudou, o quê e quando:
+- **Aba "Meus dados"** (antes "Cadastro"): atleta ou responsável atualiza sozinho, com registro de quem mudou, o quê e quando:
   - na hora: WhatsApp e e-mail, endereço (com busca do CEP), contato de emergência e ficha de saúde;
   - com aprovação da secretaria: nome, data de nascimento, CPF do atleta e troca de responsável (nome e CPF).
 - Mesmas regras e formatos da rematrícula, validados no servidor (migração 078): CPF válido, menor sempre com responsável, telefone com DDD.
 - Enquanto a rematrícula 2027 está em andamento, o cadastro muda só por ela (a conclusão gravaria por cima). A aba mostra o atalho para continuar a rematrícula.
 - **Ficha de saúde com validade**: 12 meses depois da última revisão (por aqui ou pela rematrícula), a Início pede para revisar.
-- **Huddle → Visão geral → "Dados para aprovar"**: administração, coordenação e atendimento conferem o pedido (de → para) e aprovam ou recusam com uma resposta que a família vê. O técnico não vê o histórico (CPF e saúde).
+- **Huddle → Visão geral → "Dados para aprovar"**: administração, coordenação e atendimento conferem o pedido (de → para) e aprovam ou recusam com uma resposta que aparece na Área do Atleta. O técnico não vê o histórico (CPF e saúde).
 - **Pagador acompanha**: mudou o contato ou o nome de quem paga, o cadastro de cobrança é atualizado e o Asaas recebe os dados novos (billing-reenroll, a cada 5 minutos, mesmo com a geração desligada). CPF de quem paga trocado com mensalidade ativa vira falha registrada para o financeiro trocar o pagador.
 
 ## Marca Huddle no menu lateral (07/12/2026)

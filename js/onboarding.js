@@ -19,7 +19,7 @@ const GUIDE_PAGES = {
   rematricula: [
     ['Rematrículas 2027', 'Acompanhe quem já renovou, quem está no meio do caminho e quem não vai continuar. Os indicadores filtram a lista.', '.page-head'],
     ['O que falta', 'A barra mostra o andamento geral. Abra o progresso por equipe ou toque em um item de “O que mais falta” para ver só quem precisa dele.', '.re-progress'],
-    ['Lembrete e atestado', 'Use o WhatsApp para mandar o link do formulário com o que falta. O ícone de arquivo abre o atestado enviado. Abra a linha para ver detalhes ou registrar que a família não vai continuar.', '#reTable']
+    ['Lembrete e atestado', 'Use o WhatsApp para mandar o link do formulário com o que falta. O ícone de arquivo abre o atestado enviado. Abra a linha para ver detalhes ou registrar que o atleta não vai continuar.', '#reTable']
   ],
   teams: [
     ['Núcleos', 'Núcleos são locais de treino. Os números mostram equipes, atletas ativos e horários semanais.', '.ngrid'],

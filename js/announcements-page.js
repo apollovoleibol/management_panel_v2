@@ -1,4 +1,4 @@
-/* Huddle · Comunicados (migração 080).
+/* Huddle · Comunicados (migração 080), para atletas e responsáveis.
    Administração e coordenação enviam para todos, um núcleo ou uma equipe; o técnico só para as próprias equipes.
    Atendimento e financeiro acompanham a leitura. Quem pode enviar vem do servidor (papel), não da permissão de página:
    o técnico tem só "ver" em Atletas e mesmo assim envia para a equipe dele. Texto simples, sempre escapado. */
@@ -31,20 +31,20 @@ function anCompose() {
   const scopes = d.can_send_all ? ['all', 'location', 'team'] : ['team'];
   if (!scopes.includes(AN.scope)) AN.scope = scopes[0];
   if (AN.scope === 'team' && !(d.teams || []).length) return `<section class="panel mb"><div class="panel-pad muted">Nenhuma equipe ativa vinculada ao seu perfil para enviar comunicados.</div></section>`;
-  return `<section class="panel mb an-compose"><div class="panel-head"><div><h2>Novo comunicado</h2><div class="sub">A família vê na Início da Área do Atleta. Texto simples, sem formatação.</div></div></div>
+  return `<section class="panel mb an-compose"><div class="panel-head"><div><h2>Novo comunicado</h2><div class="sub">Atletas e responsáveis veem na Início da Área do Atleta. Texto simples, sem formatação.</div></div></div>
     <div class="panel-pad">
       <div class="grid g2">
         <div class="field"><label for="anScope">Para quem</label><select class="select" id="anScope" ${scopes.length === 1 ? 'disabled' : ''}>${scopes.map(s => `<option value="${s}" ${AN.scope === s ? 'selected' : ''}>${AN_SCOPE[s]}</option>`).join('')}</select></div>
         <div class="field" id="anTargetField" ${AN.scope === 'all' ? 'hidden' : ''}><label for="anTarget">${AN.scope === 'location' ? 'Núcleo' : 'Equipe'}</label><select class="select" id="anTarget">${anTargets(AN.scope)}</select></div>
       </div>
       <div class="field"><label for="anTitle">Título</label><input class="input" id="anTitle" maxlength="120" placeholder="Ex.: Recesso de fim de ano"></div>
-      <div class="field"><label for="anBody">Texto</label><textarea class="input" id="anBody" rows="5" maxlength="2000" placeholder="Escreva como falaria com a família."></textarea><div class="hint"><span id="anCount">0</span>/2000</div></div>
+      <div class="field"><label for="anBody">Texto</label><textarea class="input" id="anBody" rows="5" maxlength="2000" placeholder="Escreva como falaria com atletas e responsáveis."></textarea><div class="hint"><span id="anCount">0</span>/2000</div></div>
       <div class="an-actions"><button class="btn primary" data-act="an-send" ${AN.sending ? 'disabled' : ''}>${icon('bell')} ${AN.sending ? 'Enviando…' : 'Enviar comunicado'}</button></div>
     </div></section>`;
 }
 
 function anCard(x) {
-  // Leitura conta só quem tem conta de família ligada; os outros não têm como abrir
+  // Leitura conta só quem tem conta de atleta ou responsável ligada; os outros não têm como abrir
   const reach = x.reachable ?? x.total, off = x.total - reach;
   const pct = reach ? Math.round((x.read / reach) * 100) : 0;
   return `<article class="an-card ${x.archived ? 'is-off' : ''}">
@@ -60,14 +60,14 @@ function anCard(x) {
 
 function renderAnnouncements() {
   if (!AN.data && !AN.loading && !AN.error) setTimeout(anLoad, 0);
-  const head = `<div class="page-head"><div><div class="eyebrow">Operação · família</div><h1>Comunicados</h1>
-    <p>Avisos escritos para a família, com confirmação de leitura. Administração e coordenação enviam para todos, um núcleo ou uma equipe; o técnico, para as próprias equipes.</p></div></div>`;
+  const head = `<div class="page-head"><div><div class="eyebrow">Operação · atletas</div><h1>Comunicados</h1>
+    <p>Avisos escritos para atletas e responsáveis, com confirmação de leitura. Administração e coordenação enviam para todos, um núcleo ou uma equipe; o técnico, para as próprias equipes.</p></div></div>`;
   if (AN.error) return `${head}<section class="panel">${emptyState('Comunicados indisponíveis', esc(AN.error), AN.missing ? '' : `<button class="btn sm" data-act="an-reload">${icon('refresh')} Tentar de novo</button>`)}</section>`;
   if (!AN.data) return `${head}<section class="panel"><div class="empty">${icon('bell')}<h3>Carregando comunicados…</h3></div></section>`;
   const items = AN.data.items || [];
   const compose = AN.data.can_send && !S.previewRole ? anCompose() : '';
   return `${head}${compose}<section class="panel"><div class="panel-head"><div><h2>Enviados</h2><div class="sub">Últimos 6 meses${AN.data.role === 'coach' ? ' · leitura só dos atletas das suas equipes' : ''}</div></div></div>
-    ${items.length ? `<div class="an-list">${items.map(anCard).join('')}</div>` : emptyState('Nenhum comunicado ainda', 'Os comunicados enviados aparecem aqui, com quantas famílias já leram.')}</section>`;
+    ${items.length ? `<div class="an-list">${items.map(anCard).join('')}</div>` : emptyState('Nenhum comunicado ainda', 'Os comunicados enviados aparecem aqui, com quantos já leram.')}</section>`;
 }
 
 async function anSend() {
@@ -104,7 +104,7 @@ async function anDetail(id) {
     openDialog(`${dHead('Comunicado', esc(x?.title || 'Leitura'), `${read.length} de ${data.length - noAccess.length} leram`)}<div class="d-body">
       <h3>Ainda não leram (${unread.length})</h3>${unread.length ? `<ul class="health-list">${unread.map(li).join('')}</ul>` : '<p class="muted">Todos com acesso já leram.</p>'}
       ${read.length ? `<h3 class="mt">Leram (${read.length})</h3><ul class="health-list">${read.map(li).join('')}</ul>` : ''}
-      ${noAccess.length ? `<h3 class="mt">Sem acesso à Área do Atleta (${noAccess.length})</h3><p class="muted small">Sem conta de família ligada: não têm como abrir. Para estes, avise pelo WhatsApp.</p><ul class="health-list">${noAccess.map(li).join('')}</ul>` : ''}</div>`);
+      ${noAccess.length ? `<h3 class="mt">Sem acesso à Área do Atleta (${noAccess.length})</h3><p class="muted small">Sem conta de atleta ou responsável ligada: não têm como abrir. Para estes, avise pelo WhatsApp.</p><ul class="health-list">${noAccess.map(li).join('')}</ul>` : ''}</div>`);
   } catch (e) { toast(`Não foi possível consultar: ${e.message || e}`, true); }
 }
 

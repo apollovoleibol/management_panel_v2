@@ -65,7 +65,7 @@ window.PortalPackages = (() => {
       <div class="pb-auto-actions"><button class="btn" data-billing-return>Já paguei · atualizar</button><button class="btn ghost" data-pkg-open="${esc(pkg.athlete_id)}">Escolher outro</button></div></div></section>`;
     if (pkg.status === 'exit_requested') return `<section class="pk-card is-wait"><span class="pk-icon" aria-hidden="true">…</span><div><strong>Pedido de saída em análise</strong>
       <p>A administração confere e confirma a devolução${pkg.exit ? ` de ${portalMoney(pkg.exit.refund_cents)}` : ''}. Você será avisado.</p></div></section>`;
-    // Aviso a 30 dias do fim: depois do último mês a família volta à mensalidade e escolhe como pagar.
+    // Aviso a 30 dias do fim: depois do último mês o atleta volta à mensalidade e escolhe como pagar.
     const endsIn = Math.ceil((Date.UTC(Number(String(pkg.start_month).slice(0, 4)), Number(String(pkg.start_month).slice(5, 7)) - 1 + pkg.months, 1) - Date.parse(`${ui().today()}T00:00:00Z`)) / 86400000);
     const ending = pkg.status === 'active' && endsIn > 0 && endsIn <= 30
       ? `<p class="pk-ending" role="status"><b>Seu pacote termina em ${endsIn} ${endsIn === 1 ? 'dia' : 'dias'}.</b> Depois disso você volta a pagar a mensalidade e escolhe a forma de pagamento. Nada é cobrado sem a sua escolha.</p>` : '';

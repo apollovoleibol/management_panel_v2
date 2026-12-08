@@ -70,9 +70,9 @@ test('Google sign-in blocks duplicate clicks and restores the button after failu
 });
 
 test('unauthorized account receives a recovery step and a way to switch accounts', async () => {
-  const { message, logout, rootClasses, redirects, dispatched } = harness(async () => ({ error: null }), { email: 'athlete@example.test' });
+  const { elements, logout, rootClasses, redirects, dispatched } = harness(async () => ({ error: null }), { email: 'athlete@example.test' });
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(message.textContent, /administra.+ativar seu perfil/i);
+  assert.match(elements.card.innerHTML, /administra.+ativar seu perfil/i);
   assert.equal(logout.hidden, false);
   assert.equal(rootClasses.has('access-denied'), true);
   assert.deepEqual(redirects, []);

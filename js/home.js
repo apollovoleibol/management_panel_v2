@@ -2,7 +2,6 @@
 'use strict';
 if (!S.ov.tab) S.ov.tab = 'agenda';
 
-const OV_TONE = { bad: 0, warn: 1, '': 2 };
 const ovDaysSince = iso => iso ? Math.max(0, Math.floor((Date.now() - new Date(iso.length <= 16 ? iso + (iso.length === 10 ? 'T12:00' : '') : iso).getTime()) / 864e5)) : null;
 // Dias desde a última importação do Tecnofit (null quando nunca houve)
 function finImportAgeDays() {
@@ -17,13 +16,13 @@ const tecnofitAtivo = () => ymd(TODAY) < TECNOFIT_ATE;
 /* Saúde do sistema (migração 076): o que o sistema não resolve sozinho, só para administração e financeiro */
 const seesHealth = () => !S.previewRole && typeof APOLLO_AUTH !== 'undefined' && ['admin', 'finance'].includes(APOLLO_AUTH.access?.role);
 function ovHealthLoad(force = false) {
-  if (!seesHealth() || S.ov.healthLoading || typeof financeDbClient !== 'function') return;
-  if (!force && S.ov.healthAt && Date.now() - S.ov.healthAt < 60000) return;
+  if (!seesHealth() || S.ov.healthLoading || typeof financeDbClient !== 'function') return Promise.resolve();
+  if (!force && S.ov.healthAt && Date.now() - S.ov.healthAt < 60000) return Promise.resolve();
   S.ov.healthLoading = true;
-  Promise.resolve().then(() => financeDbClient().rpc('ops_health'))
+  return Promise.resolve().then(() => financeDbClient().rpc('ops_health'))
     .then(({ data, error }) => { S.ov.health = error ? { error: error.message || 'Falha ao consultar' } : data; },
       e => { S.ov.health = { error: e?.message || 'Falha ao consultar' }; })
-    .finally(() => { S.ov.healthLoading = false; S.ov.healthAt = Date.now(); if (S.page === 'overview') render(); });
+    .finally(() => { S.ov.healthLoading = false; S.ov.healthAt = Date.now(); if (S.page === 'overview') render(); if (typeof inboxSchedule === 'function') inboxSchedule(); });
 }
 // Função ainda não publicada no banco: não é um problema do sistema, só não há o que mostrar
 const healthMissing = h => /Could not find the function|does not exist|PGRST202/i.test(h?.error || '');
@@ -40,14 +39,6 @@ function healthProblems(h) {
   return out;
 }
 const healthExceptions = h => (h && !h.error ? h.exceptions || [] : []).filter(e => e.count > 0);
-function healthTasks() {
-  if (!seesHealth()) return [];
-  ovHealthLoad();
-  const h = S.ov.health, probs = healthProblems(h), tasks = [];
-  if (probs.length) tasks.push({ n: probs.length, title: 'Saúde do sistema', hint: probs.join(' · '), tone: 'bad', btn: 'Ver', attrs: 'data-act="ov-health"' });
-  healthExceptions(h).forEach(e => tasks.push({ n: e.count, title: e.title, hint: `${e.hint} · ${e.owner}`, tone: e.severity === 'bad' ? 'bad' : 'warn', btn: 'Ver lista', attrs: `data-act="ov-health" data-k="${esc(e.key)}"` }));
-  return tasks;
-}
 const healthAgo = iso => { if (!iso) return 'nunca'; const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4)); return m < 60 ? `há ${m} min` : m < 2880 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} dias`; };
 function ovHealthDialog(key = '') {
   const h = S.ov.health;
@@ -70,44 +61,9 @@ async function opsResolve(id) {
   } catch (e) { toast(`Não foi possível marcar: ${e.message || e}`, true); }
 }
 
-// Todas as tarefas do dia num lugar só; cada uma leva direto à lista ou à página certa
-function ovTasks() {
-  const tasks = [], mine = myTeamIds();
-  const add = t => { if (t.n) tasks.push(t); };
-  healthTasks().forEach(add);
-  if (typeof profileReviewTasks === 'function') profileReviewTasks().forEach(add);
-  if (showsLeadCards()) {
-    [['stale', 'Registrar resultado de testes', 'Compareceu, faltou, aprovado ou reprovado', b => b.date, 'Registrar', d => d >= 3 ? 'bad' : 'warn'],
-     ['guardian', 'Completar dados do responsável', 'Menores agendados sem o WhatsApp do responsável legal', b => b.createdAt || b.date, 'Completar', () => 'warn'],
-     ['approved', 'Aprovados sem cadastro', 'Enviar o link do cadastro e acompanhar', b => b.approvedAt || b.date, 'Ver lista', d => d >= 14 ? 'warn' : ''],
-     ...(tecnofitAtivo() ? [['registered', 'Inserir no Tecnofit', 'Cadastro concluído, falta a inserção manual', b => b.approvedAt || b.date, 'Ver lista', d => d >= 7 ? 'warn' : '']] : [])]
-      .forEach(([k, title, hint, since, btn, tone]) => {
-        const list = BOOKINGS.filter(b => mine.includes(b.teamId) && BOOKING_FILTERS[k][1](b));
-        const oldest = list.reduce((m, b) => Math.max(m, ovDaysSince(since(b)) ?? 0), 0);
-        add({ n: list.length, title, hint: `${hint}${oldest ? ` · o mais antigo há ${oldest} dia${oldest === 1 ? '' : 's'}` : ''}`, tone: tone(oldest), btn, attrs: `data-act="pending-go" data-k="${k}"` });
-      });
-  }
-  if (dropoutVisible(me()?.role, canView('overview'))) {
-    const rows = calculateDropoutRisk(ATHLETES, SESSIONS, new Date(), mine), risk = rows.filter(a => a.streak <= 5).length;
-    add({ n: rows.length, title: 'Atletas em risco de evasão', hint: `${risk} com 2 a 5 faltas seguidas${rows.length - risk ? ` · ${rows.length - risk} para conferir (6 ou mais)` : ''}`, tone: risk ? 'bad' : 'warn', btn: S.ov.riskOpen ? 'Fechar lista' : 'Ver atletas', attrs: 'data-act="ov-risk"' });
-  }
-  if (canView('payments') && typeof payCoach === 'function') {
-    const prev = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1), open = COACHES.map(c => payCoach(c.id, monthKey(prev))).filter(r => r.state === 'review' || r.state === 'ready');
-    const toReview = open.reduce((n, r) => n + r.pending.length, 0);
-    add({ n: open.length, title: `Fechar a folha de ${MONTHS[prev.getMonth()]}`, hint: `${toReview ? `${toReview} lançamento${toReview === 1 ? '' : 's'} para revisar · ` : ''}${money(open.reduce((n, r) => n + r.total, 0))} a pagar`, tone: TODAY.getDate() > 10 ? 'bad' : 'warn', btn: 'Abrir folha', attrs: 'data-page="payments"' });
-  }
-  if (seesFinance() && tecnofitAtivo()) {
-    const age = finImportAgeDays();
-    if (age === null || age > 10) add({ n: icon('upload'), title: 'Importar relatórios do Tecnofit', hint: age === null ? 'Nenhum relatório importado ainda' : `Última importação há ${age} dias: o Financeiro está desatualizado`, tone: age === null || age > 35 ? 'bad' : 'warn', btn: 'Importar', attrs: 'data-act="ov-finance" data-tab="imports"' });
-  }
-  if (canView('overview') && typeof pendingMakeups === 'function') {
-    const mk = pendingMakeups(), old = mk.filter(m => parseYmd(m.date) < addDays(TODAY, -7)).length;
-    add({ n: mk.length, title: 'Reposições pendentes', hint: `Treinos cancelados em cima da hora ainda sem reposição${mk[0] ? ` · o mais antigo em ${trDM(mk[0].date)}` : ''}`,
-      tone: old ? 'bad' : 'warn', btn: 'Ver lista', attrs: 'data-act="ov-makeups"' });
-  }
-  pendingItems().forEach(i => add({ n: i.n, title: i.label[0].toUpperCase() + i.label.slice(1), hint: i.hint, tone: '', btn: 'Ver lista', attrs: `data-act="pending-go" data-k="${i.k}"` }));
-  return tasks.map((t, i) => ({ ...t, i })).sort((a, b) => OV_TONE[a.tone] - OV_TONE[b.tone] || a.i - b.i);
-}
+// Todas as tarefas do dia num lugar só; cada uma leva direto à lista ou à página certa.
+// A lista vem da central de avisos (inbox.js), a mesma do sino da barra superior.
+function ovTasks() { return inboxTasks(); }
 function ovTasksHTML(tasks) {
   const tip = t => esc(String(t.hint || '').replace(/<[^>]+>/g, ''));
   const [first, ...others] = tasks, tiles = others.slice(0, 3), rest = others.slice(3);

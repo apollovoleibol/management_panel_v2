@@ -49,7 +49,7 @@ function billPackagesBody() {
       <td><strong>${billPkName(p)}</strong></td><td>${p.months} meses<div class="hint">${esc(billPkRange(p))}</div></td>
       <td class="num"><b>${money(p.total_cents)}</b><div class="hint">${esc(String(p.discount_percent).replace('.', ','))}% de desconto</div></td>
       <td>${p.method === 'CREDIT_CARD' ? 'Cartão' : 'Pix'}${p.paid_at ? `<div class="hint">pago em ${billDate(p.paid_at)}</div>` : ''}</td><td>${billPkTag(BILLPK_STATUS[p.status] || [p.status, ''])}</td></tr>`).join('')}</tbody></table></div></div>`
-    : emptyState('Nenhum pacote contratado', 'Quando uma família contratar um pacote na Área do atleta, ele aparece aqui.');
+    : emptyState('Nenhum pacote contratado', 'Quando um atleta ou responsável contratar um pacote na Área do atleta, ele aparece aqui.');
   return `${BILLPK.error ? `<div class="banner warn">${icon('alert')}<span>${esc(BILLPK.error)}</span></div>` : ''}${exits}${refunds}${all}`;
 }
 
@@ -79,14 +79,14 @@ function billPkReview(exitId) {
   openDialog(dHead('Pacotes', 'Pedido de saída', `${billPkName(pkg)} · ${pkg.months} meses (${esc(billPkRange(pkg))})`) + `<div class="d-body" id="pkReview">
     ${line('Pago no pacote', money(pkg.total_cents))}${line(`Meses já usados (${ex.months_used}), a preço de pontualidade`, money(ex.used_cents))}${line('Saldo não usado', money(ex.balance_cents))}
     ${ex.exemption === 'arrependimento' ? '<p class="hint">Dentro do prazo de arrependimento: devolução integral, sem taxa.</p>' : ''}
-    ${claimed ? `<div class="banner warn">${icon('alert')}<span>A família informou <b>${esc(BILLPK_EXEMPT[ex.exemption])}</b>${ex.reason ? ` · “${esc(ex.reason)}”` : ''}. Confira o comprovante antes de isentar a taxa.</span></div>
+    ${claimed ? `<div class="banner warn">${icon('alert')}<span>Na Área do atleta, foi informado <b>${esc(BILLPK_EXEMPT[ex.exemption])}</b>${ex.reason ? ` · “${esc(ex.reason)}”` : ''}. Confira o comprovante antes de isentar a taxa.</span></div>
       <label class="check"><input type="checkbox" id="pkExempt"> Conferi o comprovante e aceito a isenção da taxa</label>` : `${ex.reason ? `<p class="hint">Motivo: ${esc(ex.reason)}</p>` : ''}`}
-    <div id="pkTotals">${line(`Taxa de saída (${esc(String((claimed ? amt.withFee : { percent: ex.fee_percent }).percent).replace('.', ','))}%)`, money(claimed ? amt.withFee.fee : ex.fee_cents))}${line('Devolver à família', money(claimed ? amt.withFee.refund : ex.refund_cents), true)}</div>
+    <div id="pkTotals">${line(`Taxa de saída (${esc(String((claimed ? amt.withFee : { percent: ex.fee_percent }).percent).replace('.', ','))}%)`, money(claimed ? amt.withFee.fee : ex.fee_cents))}${line('Devolver a quem pagou', money(claimed ? amt.withFee.refund : ex.refund_cents), true)}</div>
     <p class="hint">A devolução é feita pelo Asaas, na mesma forma de pagamento da compra. Não dá para desfazer.</p><div class="err" id="pkErr" role="alert"></div></div>
     <div class="d-foot"><button class="btn" data-act="close-dialog">Fechar</button><button class="btn danger" id="pkReject" data-edit>Recusar pedido</button><button class="btn primary" id="pkApprove" data-edit>${icon('check')} Aprovar e devolver</button></div>`, 'drawer');
   const refresh = () => {
     const ok = claimed && $('#pkExempt')?.checked, pick = ok ? amt.withoutFee : amt.withFee;
-    if (claimed) { $('#pkTotals').innerHTML = `${line(`Taxa de saída (${String(pick.percent).replace('.', ',')}%)`, money(pick.fee))}${line('Devolver à família', money(pick.refund), true)}`; $('#pkApprove').lastChild.textContent = ` Aprovar e devolver ${money(pick.refund)}`; }
+    if (claimed) { $('#pkTotals').innerHTML = `${line(`Taxa de saída (${String(pick.percent).replace('.', ',')}%)`, money(pick.fee))}${line('Devolver a quem pagou', money(pick.refund), true)}`; $('#pkApprove').lastChild.textContent = ` Aprovar e devolver ${money(pick.refund)}`; }
   };
   $('#pkExempt')?.addEventListener('change', refresh); refresh();
   const decide = async (action, button, busyText) => {
@@ -102,7 +102,7 @@ function billPkReview(exitId) {
     await decide('exit_approve', $('#pkApprove'), 'Aprovando…');
   };
   $('#pkReject').onclick = async () => {
-    if (!(await confirmBox({ title: 'Recusar o pedido?', text: 'O pacote continua ativo e a família não recebe a devolução.', ok: 'Recusar pedido', danger: true }))) return;
+    if (!(await confirmBox({ title: 'Recusar o pedido?', text: 'O pacote continua ativo e não há devolução.', ok: 'Recusar pedido', danger: true }))) return;
     await decide('exit_reject', $('#pkReject'), 'Recusando…');
   };
 }

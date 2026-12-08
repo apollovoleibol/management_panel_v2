@@ -114,7 +114,7 @@ function portalRender() {
   }
   const team = portalTeam(athlete);
   const name = APOLLO_AUTH.user?.user_metadata?.full_name || APOLLO_AUTH.user?.email || '';
-  portal$('#hello').innerHTML = `<div class="eyebrow">${PORTAL.athletes.length > 1 ? 'Família Apollo' : 'Área do atleta'}</div><h1>Olá, ${portalEsc(name.split(' ')[0])}</h1><p>${portalEsc(athlete.full_name)}${team ? ` · ${portalEsc(team.name)}` : ''}</p>`;
+  portal$('#hello').innerHTML = `<div class="eyebrow">Área do atleta</div><h1>Olá, ${portalEsc(name.split(' ')[0])}</h1><p>${portalEsc(athlete.full_name)}${team ? ` · ${portalEsc(team.name)}` : ''}</p>`;
   portal$('#topRight').innerHTML = `${apolloHasStaffAccess() ? '<a class="btn sm" href="index.html">Painel de Gestão</a>' : ''}<button class="icon-btn" id="portalLogout" title="Sair" aria-label="Sair">Sair</button>`;
   portal$('#portalLogout').onclick = apolloSignOut;
   portal$('#deps').innerHTML = PORTAL.athletes.length > 1 ? PORTAL.athletes.map(a =>
@@ -220,7 +220,7 @@ function portalPaymentHistory(athlete) {
 function portalRegistration(athlete, team) {
   const loc = portalLocation(team), minor = portalMinor(athlete);
   const consent = PORTAL.notices.filter(n => n.athlete_id === athlete.id && n.kind === 'image_consent').sort((a,b) => b.created_at.localeCompare(a.created_at))[0];
-  // Meus dados (078): a família atualiza contato, endereço, emergência e saúde; correções de identificação vão para a secretaria
+  // Meus dados (078): atleta ou responsável atualiza contato, endereço, emergência e saúde; correções de identificação vão para a secretaria
   const mine = window.PortalProfile ? window.PortalProfile.section(athlete) : '';
   return `${mine}<section class="panel panel-pad${mine ? ' mt' : ''}"><h2>Equipe e autorizações</h2>
     ${mine ? '' : `<div class="stat-line"><span>Atleta</span><b>${portalEsc(athlete.full_name)}</b></div><div class="stat-line"><span>Nascimento</span><b>${portalDate(athlete.birth_date)}</b></div>`}
@@ -252,7 +252,7 @@ document.addEventListener('click', async event => {
       const { result, value } = await portalSheet({ title: `Avisar ausência em ${portalDate(target.dataset.absence)}`,
         body: 'O técnico verá a falta como justificada na chamada.', field: 'Motivo (opcional)', yes: 'Avisar ausência', no: 'Voltar' });
       if (result !== 'yes') return;
-      await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) || 'Ausência avisada pela família' });
+      await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) || 'Ausência avisada na Área do atleta' });
       portalToast('Ausência avisada.');
     } else if (target.dataset.event) {
       const { result } = await portalSheet({ title: 'Você vai participar desta competição?', yes: 'Vou participar', third: 'Não vou', no: 'Voltar' });

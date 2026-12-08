@@ -284,7 +284,7 @@ function portalLinkForm() {
   openDialog(dHead('Vincular conta existente', 'Área do atleta') + `<div class="d-body">
     <div class="field"><label for="plUser">Conta autenticada</label><select class="select" id="plUser"><option value="">Selecione...</option>${USERS.map(u => `<option value="${u.id}">${esc(u.name)} · ${esc(u.email)}</option>`).join('')}</select></div>
     <div class="field"><label for="plAthlete">Atleta</label><select class="select" id="plAthlete"><option value="">Selecione...</option>${portalAthleteOptions()}</select></div>
-    <p class="hint">Confira a identidade da conta e o vínculo familiar antes de conceder acesso aos dados do atleta.</p>
+    <p class="hint">Confira a identidade da conta e o vínculo com o atleta antes de conceder acesso aos dados dele.</p>
     <div class="err" id="plError" role="alert"></div></div><div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="portal-link-save" data-edit>Vincular</button></div>`, 'drawer');
 }
 async function portalLinkSave() {

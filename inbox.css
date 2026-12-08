@@ -1,0 +1,50 @@
+/* Central de avisos (sino da barra superior + painel lateral) */
+.notif-count.is-warn{background:var(--warn)}
+.notif-btn.has-urgent .icon{color:var(--brand-ink)}
+#dlg.drawer .d-body#inboxBody{display:flex;flex-direction:column;gap:12px;background:var(--surface-2)}
+.inbox-tabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:-20px;z-index:1;margin-top:-20px;padding:20px 0 8px;background:var(--surface-2)}
+.inbox-tab{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.inbox-tab b{min-width:20px;padding:0 6px;border-radius:999px;background:var(--surface-3);color:var(--ink-2);font-size:11.5px;line-height:20px;text-align:center;font-variant-numeric:tabular-nums}
+.inbox-tab[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.inbox-tab[aria-pressed="true"] b{background:rgba(255,255,255,.2);color:inherit}
+.inbox-tab.is-urgent:not([aria-pressed="true"]) b{background:var(--brand);color:#fff}
+.inbox-tab:focus-visible,.inbox-snooze summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.inbox-intro{margin:0;font-size:12.5px;color:var(--muted)}
+.inbox-item{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:14px 14px 12px}
+.inbox-item.tone-bad{border-left-color:var(--brand)}
+.inbox-item.tone-warn{border-left-color:var(--warn)}
+.inbox-item.tone-ok{border-left-color:var(--ok)}
+.inbox-item header{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center}
+.inbox-n{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;background:var(--surface-3);color:var(--ink-2)}
+.tone-bad>header .inbox-n{background:var(--brand-soft);color:var(--brand-ink)}
+.tone-warn>header .inbox-n{background:var(--warn-soft);color:var(--warn)}
+.inbox-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.inbox-title b{font-size:14.5px}
+.inbox-title small,.inbox-row small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.inbox-rows{list-style:none;margin:10px 0 0;padding:0;border-top:1px solid var(--line-2)}
+.inbox-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line-2)}
+.inbox-row:last-child{border-bottom:0}
+.inbox-row-main{display:flex;flex-direction:column;gap:1px;min-width:0}
+.inbox-row-main b{font-size:13.5px}
+.inbox-note{font-style:italic}
+.inbox-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0}
+.inbox-more summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink-2);padding:8px 0 0}
+.inbox-more .inbox-rows{margin-top:4px}
+.inbox-cap{margin:6px 0 0;font-size:12px;color:var(--muted)}
+.inbox-item footer{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.inbox-snooze{position:relative}
+.inbox-snooze summary{list-style:none;cursor:pointer}
+.inbox-snooze summary::-webkit-details-marker{display:none}
+.inbox-snooze div{position:absolute;right:0;bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-lg);z-index:2}
+.inbox-trend-top{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.inbox-spark{width:120px;height:30px;flex-shrink:0;color:var(--ink-2)}
+.tone-bad .inbox-spark{color:var(--brand-ink)}
+.tone-ok .inbox-spark{color:var(--ok)}
+.inbox-trend-val{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px}
+.inbox-trend-val strong{font-size:22px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.inbox-trend-val small{color:var(--muted);font-size:12.5px}
+.inbox-empty{display:flex;gap:12px;align-items:flex-start;padding:18px;background:var(--surface);border:1px dashed var(--line);border-radius:12px;color:var(--ink-2)}
+.inbox-empty .icon{width:20px;height:20px;color:var(--ok);flex-shrink:0;margin-top:1px}
+.inbox-empty div{display:flex;flex-direction:column;gap:2px}
+.inbox-empty small{color:var(--muted);font-size:12.5px}
+@media (max-width:520px){.inbox-row{flex-direction:column;align-items:stretch}.inbox-row-actions{justify-content:flex-start}.inbox-trend-top{flex-direction:column}}

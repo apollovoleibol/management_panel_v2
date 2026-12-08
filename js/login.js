@@ -35,21 +35,155 @@ function loginChoice() {
   document.getElementById('athleteChoice').onclick = () => navigateWithTransition('area-do-atleta.html');
   document.getElementById('logoutChoice').onclick = apolloSignOut;
 }
+// ─── Primeiro acesso de atleta ou responsável (migração 084) ───
+// Link pessoal enviado pela secretaria no WhatsApp: login.html#acesso=TOKEN. Fica guardado neste aparelho
+// (o Google volta para login.html sem o #) e sai quando o link termina. O CPF confirma o cadastro antes de liberar.
+const ACCESS_KEY = 'apollo_access_link', ACCESS_KEEP_MS = 8 * 864e5;
+const accessStore = () => { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } };
+function accessLinkClear() { accessLink = null; try { accessStore()?.removeItem(ACCESS_KEY); } catch { /* sem armazenamento */ } }
+function accessLinkRead() {
+  const store = accessStore();
+  const found = /(?:^#|&)acesso=([A-Za-z0-9_-]{20,})/.exec(location.hash || '');
+  if (found) try { store?.setItem(ACCESS_KEY, JSON.stringify({ t: found[1], at: Date.now() })); } catch { return found[1]; }
+  try {
+    const saved = JSON.parse(store?.getItem(ACCESS_KEY) || 'null');
+    if (saved?.t && Date.now() - saved.at < ACCESS_KEEP_MS) return saved.t;
+    if (saved) store.removeItem(ACCESS_KEY);
+  } catch { /* valor estragado: ignora */ }
+  return found ? found[1] : null;
+}
+// O # sai da barra de endereço antes do Google e depois de entrar (até lá, "Abrir no navegador" ainda leva o link)
+function accessHashClear() {
+  if (!/acesso=/.test(location.hash || '')) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* navegador antigo */ }
+}
+let accessLink = accessLinkRead();
+
+const accessEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const accessName = s => String(s || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+const accessList = names => { const n = (names || []).map(accessName); return n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1] : (n[0] || ''); };
+const accessCpfMask = v => { const d = String(v || '').replace(/\D/g, '').slice(0, 11);
+  return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2'); };
+
+async function accessStatus() {
+  try {
+    const { data, error } = await loginClient.rpc('access_status', { p_link: accessLink });
+    return error ? null : data;
+  } catch { return null; }
+}
+// Telas do primeiro acesso: um painel só, com ícone, título, explicação curta e a conta Google em uso
+const AX_ICON = {
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+  info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+const axAccount = () => `<p class="ax-account">Conectado como <b>${accessEsc(APOLLO_AUTH.user?.email || 'conta Google')}</b><button class="ax-link" id="logoutBtn" type="button">Trocar conta</button></p>`;
+function axShell(icon, title, body) {
+  loginRoot.classList.add('access-step');
+  loginCard.innerHTML = `<div class="ax"><div class="ax-icon">${AX_ICON[icon]}</div><h2 class="ax-title">${title}</h2>${body}${axAccount()}</div>`;
+  const out = document.getElementById('logoutBtn');
+  if (out) { out.hidden = false; out.onclick = apolloSignOut; }
+}
+const axRows = rows => `<dl class="ax-rows">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const ACCESS_DENIED = {
+  usado: ['Link já usado', 'Este link de acesso já foi usado por outra conta Google. Entre com a conta usada no primeiro acesso ou peça um link novo à secretaria da Apollo.'],
+  expirado: ['Link expirado', 'Este link de acesso expirou. Peça um link novo à secretaria da Apollo pelo WhatsApp.'],
+  invalido: ['Link fora do ar', 'Este link de acesso não vale mais. Peça um link novo à secretaria da Apollo pelo WhatsApp.'],
+  locked: ['Muitas tentativas', 'Muitas tentativas sem sucesso. Aguarde 30 minutos e tente de novo, ou fale com a secretaria da Apollo.']
+};
+const ACCESS_NONE = axRows([['Atleta ou responsável', 'Peça à secretaria da Apollo o link de acesso pelo WhatsApp e abra o link neste aparelho.'],
+  ['Equipe Apollo', 'Peça à administração para ativar seu perfil.']]);
+function loginDenied(kind) {
+  loginRoot.classList.add('access-denied');
+  const known = ACCESS_DENIED[kind];
+  axShell(kind === 'locked' || kind === 'expirado' ? 'clock' : 'info', known ? known[0] : 'Esta conta ainda não tem acesso',
+    `<div class="ax-text" id="loginMessage" role="status">${known ? `<p>${known[1]}</p>` : ACCESS_NONE}</div>`);
+}
+function loginGo(route) {
+  switch (route) {
+    case 'panel': navigateWithTransition('index.html'); break;
+    case 'athlete': navigateWithTransition('area-do-atleta.html'); break;
+    case 'choice': loginChoice(); break;
+    default: loginDenied();
+  }
+}
+// Pede o CPF. Nada do cadastro aparece antes de o CPF conferir.
+function accessForm(route) {
+  axShell('shield', 'Confirme seu CPF', `<p class="ax-sub">É só no primeiro acesso, para garantir que é você.</p>
+    ${axRows([['Atleta com 18 anos ou mais', 'CPF do atleta'], ['Atleta menor de idade', 'CPF do responsável']])}
+    <form class="ax-form" id="accessForm" novalidate>
+      <label class="ax-label" for="accessCpf">CPF</label>
+      <input class="ax-input" id="accessCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+      <p class="ax-msg" id="accessMsg" role="status" aria-live="polite"></p>
+      <button class="ax-btn" id="accessGo" type="submit" disabled>Confirmar</button>
+      <div class="ax-more" id="accessMore">${route !== 'inactive' ? '<button class="ax-btn ghost" id="accessSkip" type="button">Agora não</button>' : ''}</div>
+    </form>`);
+  const input = document.getElementById('accessCpf'), go = document.getElementById('accessGo'), msg = document.getElementById('accessMsg');
+  const ready = () => input.value.replace(/\D/g, '').length === 11;
+  const say = (text, tone) => { msg.textContent = text; msg.classList.toggle('is-error', tone === 'error'); msg.classList.toggle('is-ok', tone === 'ok'); };
+  input.addEventListener('input', () => { input.value = accessCpfMask(input.value); go.disabled = !ready(); if (msg.classList.contains('is-error')) say(''); });
+  const skip = document.getElementById('accessSkip');
+  if (skip) skip.onclick = () => loginGo(route);
+  document.getElementById('accessForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const cpf = input.value.replace(/\D/g, '');
+    if (cpf.length !== 11) { say('Digite os 11 números do CPF.', 'error'); input.focus(); return; }
+    go.disabled = true; go.textContent = 'Conferindo…'; say('');
+    let data = null;
+    try {
+      const res = await loginClient.rpc('access_confirm', { p_cpf: cpf, p_link: accessLink });
+      if (res.error) throw res.error;
+      data = res.data;
+    } catch { go.disabled = !ready(); go.textContent = 'Confirmar'; say('Não foi possível conferir agora. Confira a conexão e tente de novo.', 'error'); return; }
+    go.textContent = 'Confirmar';
+    if (!data?.ok) { go.disabled = !ready(); say(data?.error || 'O CPF não confere com o cadastro.', 'error'); return; }
+    const freed = 'Acesso liberado: ' + accessList(data.names) + '.';
+    if (data.pending > 0) {
+      // Outro atleta ligado a esta conta tem outro CPF no cadastro: pode confirmar agora ou depois
+      input.value = ''; go.disabled = true;
+      say(freed + ' Se houver outro atleta com outro CPF no cadastro, confirme também.', 'ok');
+      const more = document.getElementById('accessMore');
+      if (more && !document.getElementById('accessNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="accessNext" type="button">Continuar para a Área do Atleta</button>');
+      document.getElementById('accessNext').onclick = () => loginAfterAccess();
+      return;
+    }
+    accessLinkClear();
+    say(freed, 'ok');
+    setTimeout(loginAfterAccess, 900);
+  });
+  // No celular o teclado só abre quando a pessoa toca no campo (não cobre a explicação)
+  if (!matchMedia('(pointer: coarse)').matches) input.focus();
+}
+async function loginAfterAccess() {
+  try { loginGo(apolloRoute(await apolloLoadAccess())); }
+  catch { location.replace('login.html'); }
+}
+
 async function loginRoute() {
   const access = await apolloLoadAccess();
   if (!APOLLO_AUTH.user) {
     if (APOLLO_AUTH.googleRequired) loginStatus('Esta sessão não foi criada com Google. Entre com a conta Google cadastrada na Apollo.', true);
+    else if (accessLink && !loginMessage.textContent)
+      loginStatus('Primeiro acesso: entre com a conta Google que vai usar na Área do Atleta. Se o Google não abrir, abra o link no Chrome ou no Safari.');
     return;
   }
-  switch (apolloRoute(access)) {
-    case 'panel': navigateWithTransition('index.html'); break;
-    case 'athlete': navigateWithTransition('area-do-atleta.html'); break;
-    case 'choice': loginChoice(); break;
-    default:
-      loginRoot.classList.add('access-denied');
-      loginStatus('Esta conta Google ainda não tem acesso ao Huddle. Peça à administração para ativar seu perfil ou vínculo de atleta. Depois, entre novamente.', true);
-      document.getElementById('logoutBtn').hidden = false;
+  accessHashClear();
+  const route = apolloRoute(access);
+  // Link guardado vem antes da rota, mesmo para quem já tem acesso (ex.: um irmão novo)
+  if (accessLink || route === 'inactive') {
+    const st = await accessStatus();
+    if (st) {
+      const linkState = accessLink ? st.link : null;
+      if (!st.can_confirm || (linkState && linkState !== 'ok')) accessLinkClear();
+      if (st.can_confirm && (route === 'inactive' || linkState === 'ok')) {
+        if (st.locked) {
+          if (route === 'inactive') return loginDenied('locked');
+        } else return accessForm(route);
+      }
+      if (route === 'inactive') return loginDenied(linkState);
+    }
   }
+  loginGo(route);
 }
 
 function setGooglePending(pending) {
@@ -64,6 +198,7 @@ googleBtn.addEventListener('click', async () => {
   loginRoot.classList.remove('access-denied');
   setGooglePending(true);
   loginStatus('');
+  accessHashClear();
   const timeout = setTimeout(() => {
     if (!loginPending) return;
     setGooglePending(false);

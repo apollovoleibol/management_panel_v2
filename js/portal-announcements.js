@@ -1,6 +1,6 @@
 /* Área do Atleta · Comunicados (migração 080).
-   Na Início: comunicados não lidos de todos os atletas da família, e os últimos já lidos.
-   Abrir marca como lido para a família inteira. Texto simples, sempre escapado. */
+   Na Início: comunicados não lidos de todos os atletas da conta, e os últimos já lidos.
+   Abrir marca como lido para o atleta (vale para todas as contas ligadas a ele). Texto simples, sempre escapado. */
 (function () {
   'use strict';
   const PA = { data: null, loading: false, failed: false };

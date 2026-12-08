@@ -240,13 +240,13 @@ window.PortalBilling = (() => {
       ${strip}</section>`;
   }
   // Cartão grande de uma mensalidade (as atrasadas vêm primeiro e têm prioridade de pagamento)
-  // step: posição entre as atrasadas que a família paga à mão (débito automático não entra na fila)
+  // step: posição entre as atrasadas que o responsável paga à mão (débito automático não entra na fila)
   function bigCard(row, step=0, count=1, order=0) {
     const late=isOverdue(row), first=step===0, manual=!automaticPayment(row);
     const badge=late && manual && count>1 ? `<span class="pb-step${first ? '' : ' is-later'}">${first ? `${ico('flag','pb-i pb-i-xs')}Pague primeiro` : `${step+1} de ${count}`}</span>` : '';
     return `<section class="pb-hero ${late ? 'is-bad' : 'is-open'}${late && manual && !first ? ' is-next' : ''}" style="--d:${order}" data-pb-month="${esc(monthKey(row))}"><div class="pb-hero-top"><span>${ico('calendar','pb-i pb-i-sm')}Mensalidade | ${esc(monthOnly(monthKey(row)))}</span>${badge || chipHtml(row)}</div><div class="pb-hero-amount" ${amount(total(row)) ? `data-count="${Number(total(row))}"` : ''}>${amount(total(row)) ? portalMoney(total(row)) : 'A confirmar'}</div><p class="pb-hero-sub">${ico(late ? 'alertCircle' : 'clock','pb-i pb-i-sm')}${esc(dueNote(row))}</p>${payButton(row, false, late && manual && !first)}<details class="pb-hero-more"><summary>Ver detalhes do valor${ico('chevron','pb-i pb-i-xs pb-chev')}</summary>${paymentDetail(row)}</details></section>`;
   }
-  // Situação do pagamento automático do atleta (o que a família já ativou ou pode ativar)
+  // Situação do pagamento automático do atleta (o que já foi ativado ou pode ser ativado)
   function autoState(athlete) {
     const subs=state.subscriptions.filter(s=>s.athlete_id===athlete.id && ['pending','active'].includes(s.status));
     const pix=subs.find(s=>s.automatic_mode==='PIX_AUTOMATIC');
@@ -458,7 +458,7 @@ window.PortalBilling = (() => {
     } catch (error) { message(error.message); }
     finally { state.busy = false; loading(trigger, false); if (!opened) trigger.disabled = false; }
   }
-  // ─── Escolha da forma de pagamento pela família ───
+  // ─── Escolha da forma de pagamento na Área do Atleta ───
   const choiceLabel = { PIX_AUTOMATIC: ['Pix Automático', 'Você autoriza uma vez no app do banco e o débito é automático todo mês.', 'Recomendado'],
     CREDIT_CARD: ['Cartão de crédito', 'Cadastre o cartão uma vez numa página segura. Cobrança automática todo mês.', ''],
     PIX: ['Pix mensal', 'Todo mês você recebe um Pix para pagar por aqui.', ''] };
