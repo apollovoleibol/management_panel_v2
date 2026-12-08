@@ -38,8 +38,9 @@ function payCoach(cid, key) {
   const sum = list => list.reduce((n, i) => n + value(i), 0);
   const of = t => live.filter(i => i.type === t);
   const pending = live.filter(i => i.status === 'pendente');
-  const total = paid ? paid.amount : sum(live);
-  return { c, key, all, live, pending, value, sum, paid, total,
+  const bn = typeof payBonusOf === 'function' ? payBonusOf(cid, key, sum(of('treino')), paid) : null;
+  const total = paid ? paid.amount : sum(live) + (bn ? bn.cents : 0);
+  return { c, key, all, live, pending, value, sum, paid, total, bonus: bn,
     waitingDaily: pending.filter(i => i.type === 'competicao' && !(c.daily > 0)),
     trainings: of('treino'), comps: of('competicao'), extras: of('extra'),
     hours: of('treino').reduce((n, i) => n + (i.hours || 0), 0), rejected: all.length - live.length,
@@ -56,6 +57,7 @@ const PAY_MIN_MONTH = () => monthKey(new Date(TODAY.getFullYear(), TODAY.getMont
 function renderPayments() {
   if (S.pay.auto !== false && LIVE.ready) { S.pay.month = payDefaultMonth(); S.pay.auto = false; }
   const key = S.pay.month, ed = canEdit('payments');
+  if (typeof payBonusEnsure === 'function') payBonusEnsure(key);
   const order = { review: 0, ready: 1, paid: 2, idle: 3 };
   const rows = COACHES.map(c => payCoach(c.id, key)).sort((a, b) => order[a.state] - order[b.state] || b.total - a.total);
   const act = rows.filter(r => r.state !== 'idle'), idle = rows.filter(r => r.state === 'idle');
@@ -74,6 +76,7 @@ function renderPayments() {
     if (r.trainings.length) parts.push(`${payPlural(r.trainings.length, 'treino', 'treinos')} · ${payHours(r.hours)}`);
     if (r.comps.length) parts.push(payPlural(r.comps.length, 'diária', 'diárias'));
     if (r.extras.length) parts.push(payPlural(r.extras.length, 'extra', 'extras'));
+    if (r.bonus?.cents > 0) parts.push(`bonificação ${money(r.bonus.cents)}`);
     if (r.rejected) parts.push(payPlural(r.rejected, 'reprovado', 'reprovados'));
     const tag = r.state === 'review' ? `<span class="tag st-warn nodot">${r.waitingDaily.length === r.pending.length ? 'Falta o valor da diária' : `${r.pending.length} para revisar`}</span>`
       : r.state === 'ready' ? '<span class="tag st-info nodot">Pronto para pagar</span>'
@@ -93,6 +96,7 @@ function renderPayments() {
         <select class="select" id="payMonth" aria-label="Mês da folha">${monthOptions(key, 12)}</select>
         <button class="btn ghost" data-act="pay-month" data-d="1" aria-label="Próximo mês" ${key >= CUR_MONTH ? 'disabled' : ''}>${icon('right')}</button></div>
       <button class="btn" data-act="pay-rates-open">${icon('settings')} Valores e PIX</button>
+      <button class="btn" data-act="pay-bonus-open">${icon('star')} Bonificação</button>
       <button class="btn" data-act="pay-add" data-edit>${icon('plus')} Lançar diária ou extra</button>
       <button class="btn" data-act="pay-export" aria-label="Exportar a folha do mês (CSV)" title="Exportar a folha do mês (CSV)">${icon('download')}</button></div></div>
   <section class="panel pr-summary">
@@ -137,7 +141,7 @@ function payReview(cid) {
   };
   const section = (title, list, hint = '') => list.length ? `<h3 class="pr-sec">${title} <span class="muted">· ${list.length}</span></h3>${hint ? `<p class="hint" style="margin:-4px 0 6px">${hint}</p>` : ''}<div class="pr-items">${list.map(line).join('')}</div>` : '';
   const ofType = t => r.all.filter(i => i.type === t);
-  const kv = [['Treinos', r.trainings.length ? `${r.trainings.length} · ${payHours(r.hours)}` : '—', r.sum(r.trainings)], ['Diárias', r.comps.length || '—', r.sum(r.comps)], ['Extras', r.extras.length || '—', r.sum(r.extras)]].filter(([l, n]) => l === 'Treinos' || n !== '—');
+  const kv = [['Treinos', r.trainings.length ? `${r.trainings.length} · ${payHours(r.hours)}` : '—', r.sum(r.trainings)], ['Diárias', r.comps.length || '—', r.sum(r.comps)], ['Extras', r.extras.length || '—', r.sum(r.extras)], ['Bonificação', r.bonus?.cents > 0 ? pbPct(r.bonus.pct) : '—', r.bonus?.cents || 0]].filter(([l, n]) => l === 'Treinos' || n !== '—');
   const banners = [
     r.paid ? `<div class="banner note">${icon('check')}<span>Pagamento de <b>${money(r.paid.amount)}</b> registrado em ${fmtDate(parseYmd(r.paid.paidAt))}. Os lançamentos ficam só para consulta.${r.late ? ` ${payPlural(r.late, 'treino registrado', 'treinos registrados')} no app depois do pagamento não ${r.late === 1 ? 'entrou' : 'entraram'} nesta folha.` : ''}</span></div>` : '',
     !r.paid && r.waitingDaily.length ? `<div class="banner warn">${icon('alert')}<span>A diária de competição de ${esc(payFirst(c.name))} está sem valor, então ${payPlural(r.waitingDaily.length, 'diária fica', 'diárias ficam')} aguardando. ${canEdit('payments') ? `<button class="btn sm" data-act="pay-rates-open" data-id="${cid}" style="margin-left:4px">Definir valor da diária</button>` : 'Peça a um administrador para definir o valor.'}</span></div>` : '',
@@ -148,7 +152,7 @@ function payReview(cid) {
     : emptyState('Nenhum lançamento no mês', 'Os treinos aparecem aqui quando o técnico faz a chamada ou confirma o treino no Manager App.');
   const foot = `${ed ? `<button class="btn left" data-act="pay-add" data-id="${cid}">${icon('plus')} Lançar diária ou extra</button>` : ''}<button class="btn" data-act="close-dialog">Fechar</button>${items.length ? `<button class="btn primary" id="prSave" data-act="pay-review-save" data-id="${cid}">Aprovar</button>` : !r.paid && r.state === 'ready' && ed ? `<button class="btn primary" data-act="pay-pay" data-id="${cid}">${icon('money')} Pagar ${money(r.total)}</button>` : ''}`;
   openDialog(dHead(`${r.paid ? 'Folha' : 'Revisar'} · ${monthLabel(key)}`, esc(c.name), `Hora-aula ${money(c.rate)} · diária ${c.daily > 0 ? money(c.daily) : 'não definida'}${c.pix ? ' · PIX cadastrado' : ''}`)
-    + `<div class="d-body"><div class="pr-kv">${kv.map(([l, n, v]) => `<div><small>${l}</small><strong>${n}</strong><span>${money(v)}</span></div>`).join('')}<div class="tot"><small>${r.paid ? 'Pago' : 'Total do mês'}</small><strong>${money(r.total)}</strong><span>${r.rejected ? payPlural(r.rejected, 'reprovado fora', 'reprovados fora') : '&nbsp;'}</span></div></div>${banners}${body}</div>
+    + `<div class="d-body"><div class="pr-kv">${kv.map(([l, n, v]) => `<div><small>${l}</small><strong>${n}</strong><span>${money(v)}</span></div>`).join('')}<div class="tot"><small>${r.paid ? 'Pago' : 'Total do mês'}</small><strong>${money(r.total)}</strong><span>${r.rejected ? payPlural(r.rejected, 'reprovado fora', 'reprovados fora') : '&nbsp;'}</span></div></div>${banners}<div id="pbSlot">${typeof payBonusPanel === 'function' ? payBonusPanel(r) : ''}</div>${body}</div>
     <div class="d-foot">${foot}</div>`, 'drawer wide');
   const dlg = $('#dlg');
   dlg._pr = { cid, items: new Map(items.map(i => [i.id, i])), value: r.value };
@@ -193,28 +197,39 @@ async function payReviewSave(cid) {
 }
 
 /* ─── Pagamento (passo 2) ─── */
-function payPay(cid) {
-  const key = S.pay.month, r = payCoach(cid, key), c = r.c;
-  if (r.state !== 'ready') return payReview(cid);
+async function payPay(cid) {
+  const key = S.pay.month;
+  if (payCoach(cid, key).state !== 'ready') return payReview(cid);
+  // Lê o bônus de novo antes de mostrar o valor do PIX: o que a tela mostra é o que o servidor vai registrar
+  let known = false;
+  if (typeof payBonusFresh === 'function') {
+    const f = await payBonusFresh(cid, key);
+    if (!f.ok) return toast('Não foi possível conferir a bonificação agora. Tente de novo em instantes.', true);
+    known = f.known;
+  }
+  const r = payCoach(cid, key), c = r.c, blocked = r.bonus?.b?.applies && !r.bonus.b.closed;
   const parts = [r.trainings.length && `${payPlural(r.trainings.length, 'treino', 'treinos')} (${payHours(r.hours)}) ${money(r.sum(r.trainings))}`,
-    r.comps.length && `${payPlural(r.comps.length, 'diária', 'diárias')} ${money(r.sum(r.comps))}`, r.extras.length && `${payPlural(r.extras.length, 'extra', 'extras')} ${money(r.sum(r.extras))}`].filter(Boolean);
+    r.comps.length && `${payPlural(r.comps.length, 'diária', 'diárias')} ${money(r.sum(r.comps))}`, r.extras.length && `${payPlural(r.extras.length, 'extra', 'extras')} ${money(r.sum(r.extras))}`,
+    r.bonus?.cents > 0 && `bonificação ${pbPct(r.bonus.pct)} ${money(r.bonus.cents)}`].filter(Boolean);
   openDialog(dHead(`Pagar · ${monthLabel(key)}`, esc(c.name), 'Passo 2 de 2: fazer o PIX e registrar') + `<div class="d-body">
     <div class="pr-amount"><small>Valor a pagar</small><strong>${money(r.total)}</strong><span>${parts.join(' · ')}</span></div>
     <div class="field"><label for="ppPix">Chave PIX de ${esc(payFirst(c.name))}</label>${c.pix
       ? `<div class="pr-pix"><code id="ppPix">${esc(c.pix)}</code><button type="button" class="btn sm" data-act="pay-copy-pix" data-id="${cid}">${icon('copy')} Copiar</button></div>`
       : `<input class="input" id="ppPix" placeholder="CPF, e-mail, telefone ou chave aleatória" autocomplete="off"><span class="hint">Fica salva para os próximos meses. Se pagar de outra forma, deixe em branco.</span>`}</div>
     <ol class="pr-howto"><li>Faça o PIX de <b>${money(r.total)}</b> no app do banco.</li><li>Volte aqui e confirme. A saída “Folha técnica” entra no Financeiro na mesma hora.</li></ol>
-    ${key === CUR_MONTH ? `<div class="banner warn">${icon('alert')}<span>${payMonthName(key)} ainda não terminou. Treinos registrados depois do pagamento não entram nesta folha.</span></div>` : ''}
+    ${blocked ? `<div class="banner warn">${icon('alert')}<span>A bonificação só é calculada depois do último dia do mês. O pagamento de ${payMonthName(key)} fica para depois do fechamento.</span></div>` : ''}
+    ${key === CUR_MONTH && !blocked ? `<div class="banner warn">${icon('alert')}<span>${payMonthName(key)} ainda não terminou. Treinos registrados depois do pagamento não entram nesta folha, e a bonificação só é calculada depois do último dia do mês.</span></div>` : ''}
     ${canEdit('finance') ? '' : `<div class="banner warn">${icon('lock')}<span>Para registrar o pagamento, o seu perfil também precisa editar o <b>Financeiro</b>.</span></div>`}
     <div class="err" id="ppErr" role="alert"></div></div>
-    <div class="d-foot"><button class="btn left" data-act="pay-review" data-id="${cid}">Ver lançamentos</button><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="pay-pay-save" data-id="${cid}" data-edit>${icon('check')} Já fiz o PIX · registrar</button></div>`);
+    <div class="d-foot"><button class="btn left" data-act="pay-review" data-id="${cid}">Ver lançamentos</button><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-act="pay-pay-save" data-id="${cid}" data-edit data-expected="${known ? r.total : ''}" ${blocked ? 'disabled' : ''}>${icon('check')} Já fiz o PIX · registrar</button></div>`);
 }
 async function payPaySave(cid) {
   const key = S.pay.month, r = payCoach(cid, key), db = financeDbClient(), input = $('#ppPix'), pix = input?.tagName === 'INPUT' ? input.value.trim() : '';
   const btn = $('#dlg [data-act="pay-pay-save"]'), fail = e => { if (btn) btn.disabled = false; $('#ppErr').textContent = payErr(e); };
   if (btn) btn.disabled = true;
   if (pix) { const { error } = await db.from('v2_coach_rates').upsert({ coach_id: cid, pix_key: pix }); if (error) return fail(error); }
-  const { data, error } = await db.rpc('v2_record_coach_payout', { p_coach: cid, p_month: `${key}-01` });
+  const expected = btn?.dataset.expected;
+  const { data, error } = await db.rpc('v2_record_coach_payout', expected ? { p_coach: cid, p_month: `${key}-01`, p_expected_cents: Number(expected) } : { p_coach: cid, p_month: `${key}-01` });
   if (error) return fail(error);
   closeDialog(); await liveReload();
   toast(`Pagamento de ${money(data ?? r.total)} para ${payFirst(r.c.name)} registrado. A saída já está no Financeiro.`);
@@ -309,7 +324,8 @@ function payExport() {
   const key = S.pay.month, typ = { treino: 'Treino', competicao: 'Diária de competição', extra: 'Extra' }, stl = { pendente: 'Para revisar', aprovado: 'Aprovado', reprovado: 'Reprovado' };
   const rows = COACHES.flatMap(c => { const r = payCoach(c.id, key); return r.all.map(i => [c.name, i.date.split('-').reverse().join('/'), typ[i.type],
     i.type === 'treino' ? (teamOf(i.teamId)?.name || String(i.desc).replace(PAY_APP_TAG, '')) : i.desc, i.hours ? String(i.hours).replace('.', ',') : '',
-    (r.value(i) / 100).toFixed(2).replace('.', ','), stl[i.status] + (r.paid && i.status === 'aprovado' ? ' (pago)' : '')]); });
+    (r.value(i) / 100).toFixed(2).replace('.', ','), stl[i.status] + (r.paid && i.status === 'aprovado' ? ' (pago)' : '')]).concat(r.bonus?.cents > 0
+      ? [[c.name, '', 'Bonificação', `Bonificação ${String(r.bonus.pct).replace('.', ',')}% sobre os treinos aprovados`, '', (r.bonus.cents / 100).toFixed(2).replace('.', ','), r.paid ? 'Congelado (pago)' : 'Provisório']] : []); });
   download(`folha-tecnicos-${key}.csv`, csv([['Técnico', 'Data', 'Tipo', 'Descrição', 'Horas', 'Valor (R$)', 'Situação'], ...rows]));
 }
 
@@ -322,6 +338,8 @@ async function payrollAction(a, el) {
     case 'pay-pay-save': return payPaySave(id);
     case 'pay-rates-open': return payRates(id || '');
     case 'pay-rates-save': return payRatesSave(id || '');
+    case 'pay-bonus-open': return payBonusSettings();
+    case 'pay-bonus-save': return payBonusSettingsSave();
     case 'pay-add': return payAddForm(id || '');
     case 'pay-add-save': return payAddSave();
     case 'pay-export': return payExport();

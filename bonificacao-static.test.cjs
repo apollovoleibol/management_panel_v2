@@ -1,0 +1,30 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const read=f=>fs.readFileSync(f,'utf8');
+test('Huddle: módulo, folha, ações e estilo ligados; módulo carrega antes da folha',()=>{
+ const html=read('index.html');
+ assert.ok(html.indexOf('js/payroll-bonus.js')>0&&html.indexOf('js/payroll-bonus.js')<html.indexOf('js/payroll.js'));
+ const main=read('js/main.js');
+ for(const a of ['pay-bonus-open','pay-bonus-save']) assert.ok(main.includes(`'${a}'`)&&read('js/payroll.js').includes(`case '${a}'`));
+ assert.ok(read('payroll.css').includes('.pb-row'));
+ assert.ok(read('js/live-data.js').includes('payBonusReset'));
+});
+test('Área do Atleta: avaliação carregada, com cartão na Início e começo depois do carregamento',()=>{
+ const html=read('area-do-atleta.html'), live=read('js/athlete-live.js');
+ assert.ok(html.includes('js/portal-eval.js')&&html.includes('portal-eval.css'));
+ assert.ok(live.includes('window.PortalEval?.start()')&&live.includes('window.PortalEval.section()'));
+ const js=read('js/portal-eval.js');
+ assert.ok(!/fam[ií]lia/i.test(js),'sem a palavra família');
+ assert.ok(/atletas e responsáveis|atleta ou responsável|Seu retorno/i.test(js));
+ assert.ok(js.includes('eval_submit')&&js.includes('my_eval_status'));
+});
+test('migração 085: tabelas fechadas, funções só para quem deve e sem apagar nada',()=>{
+ const sql=read('supabase/migrations/085_bonificacao_tecnicos.sql');
+ for(const t of ['v2_bonus_settings','v2_coach_evals','v2_coach_bonus_snapshots']) assert.ok(new RegExp(`alter table public\\.${t} enable row level security`).test(sql)&&new RegExp(`revoke all on public\\.${t} from public, anon, authenticated`).test(sql),t);
+ assert.ok(!/drop table|delete from|truncate/i.test(sql));
+ assert.ok(/revoke all on function private\.bonus_redact\(jsonb\), private\.bonus_defaults\(\)/.test(sql));
+ assert.ok(/grant execute on function public\.v2_record_coach_payout\(uuid, date, integer\) to authenticated/.test(sql));
+ assert.ok(/drop function if exists public\.v2_record_coach_payout\(uuid, date\)/.test(sql),'a assinatura antiga sai, senão o pagamento sem conferência de valor continua possível');
+ assert.ok(/grant execute on function public\.manager_call_device_time/.test(sql)&&/public\.eval_submit\(uuid, int, int, int, text\)/.test(sql));
+});

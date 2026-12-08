@@ -220,7 +220,7 @@ document.addEventListener('click', async e => {
     case 'fd-rule-save': return toast('As regras ainda estão no Apps Script; altere-as na integração antes de habilitar esta ação.', true);
     /* folha dos técnicos */
     case 'pay-review': case 'pay-review-save': case 'pay-pay': case 'pay-pay-save': case 'pay-rates-open': case 'pay-rates-save':
-    case 'pay-add': case 'pay-add-save': case 'pay-export': case 'pay-copy-pix': case 'pay-month': case 'pay-next': return payrollAction(a, el);
+    case 'pay-add': case 'pay-add-save': case 'pay-export': case 'pay-copy-pix': case 'pay-month': case 'pay-next': case 'pay-bonus-open': case 'pay-bonus-save': return payrollAction(a, el);
     /* financeiro */
     case 'fin-tab': S.fin.tab = el.dataset.tab; return render();
     case 'payment-contacts': return openPaymentContacts();
