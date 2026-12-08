@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## Central de avisos redesenhada (08/12/2026)
+
+- **Resumo no topo:** uma frase com o estado geral e por onde começar ("2 avisos urgentes · comece por Saúde do sistema"), ou "Tudo em dia".
+- **Abas em controle segmentado**, navegáveis pelas setas do teclado; em Pendências e Adiadas, **filtro por área** (Atendimento, Financeiro, Coordenação…) quando a aba mistura duas ou mais. Urgente nunca é filtrado.
+- **Cartões que abrem e fecham** sem redesenhar o painel: ícone por tipo de aviso, contagem, área e, fechados, as primeiras pessoas empilhadas. Urgentes vêm abertos; nas outras abas, só o primeiro. O que estava aberto, o "Mostrar mais" e o menu Adiar continuam como estavam quando a central se atualiza sozinha.
+- **Adiar** virou menu (Por 1 dia / Por 7 dias, "volta antes se o número aumentar"); em Adiadas, cada aviso mostra quando volta.
+- **Tendências** em cartões de indicador, as que pioram primeiro, com seta, gráfico com área e o número separado da unidade.
+- Rodapé com a hora da última atualização; o sino balança uma vez quando surge um urgente novo (respeita "reduzir movimento"). Prévia local com dados fictícios: `preview-avisos.html`.
+- **Manager App 0.32.0 — Notificações:** lista agrupada por dia no horário de Brasília (Hoje, Ontem, Últimos 7 dias, Anteriores), ícone e cor por tipo, filtro Todas / Não lidas e "Ler todas". Tocar no aviso marca como lido **e leva ao lugar certo** (treinos, dia, tarefas ou delegação; aviso do sistema abre o Huddle). Avisos iguais e seguidos viram uma pilha ("+2 semelhantes"). O ponto vermelho marca como lida sem abrir. Contador do sino para em 9+.
+
 ## Plano Isento para técnicos e equipe administrativa (08/12/2026)
 
 - No cadastro do atleta, o plano ganhou o grupo **Isento**: *técnico da Apollo* ou *equipe administrativa da Apollo*. O atleta isento não paga mensalidade, pacote nem a taxa de rematrícula; a frequência e os dias de treino continuam como estão.
