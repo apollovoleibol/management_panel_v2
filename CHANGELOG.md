@@ -10,6 +10,17 @@
 - Rodapé com a hora da última atualização; o sino balança uma vez quando surge um urgente novo (respeita "reduzir movimento"). Prévia local com dados fictícios: `preview-avisos.html`.
 - **Manager App 0.32.0 — Notificações:** lista agrupada por dia no horário de Brasília (Hoje, Ontem, Últimos 7 dias, Anteriores), ícone e cor por tipo, filtro Todas / Não lidas e "Ler todas". Tocar no aviso marca como lido **e leva ao lugar certo** (treinos, dia, tarefas ou delegação; aviso do sistema abre o Huddle). Avisos iguais e seguidos viram uma pilha ("+2 semelhantes"). O ponto vermelho marca como lida sem abrir. Contador do sino para em 9+.
 
+## Rematrícula 2027: contato de emergência com nome completo (08/12/2026)
+
+- O **contato de emergência** agora exige nome e sobrenome, como o atleta e o responsável. "Maria" ou "Maria S." não passam: no formulário aparece a orientação e o servidor também recusa (migração **091**, `ROLLBACK_091.sql`).
+- Já funcionavam, e seguem: nome completo do atleta e do responsável, máscara e conferência dos dígitos do CPF e do celular com DDD (formato `(41) 999999999`).
+- Migração 091 ainda não aplicada em produção.
+
+## Aviso "Rematrícula paga sem conclusão" não conta mais atleta isento (08/12/2026)
+
+- O atleta isento tem a taxa marcada como aprovada sem ter pago nada; o aviso dizia que ele pagou e não concluiu. Agora o aviso só vale para taxa paga de verdade. Quem gerou o Pix e não pagou nunca entrou nele (a taxa segue pendente).
+- Migração **090** (desfazer: `ROLLBACK_090.sql`).
+
 ## Plano Isento para técnicos e equipe administrativa (08/12/2026)
 
 - No cadastro do atleta, o plano ganhou o grupo **Isento**: *técnico da Apollo* ou *equipe administrativa da Apollo*. O atleta isento não paga mensalidade, pacote nem a taxa de rematrícula; a frequência e os dias de treino continuam como estão.
