@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## Aviso "Rematrícula paga sem conclusão" não conta mais atleta isento (08/12/2026)
+
+- O atleta isento tem a taxa marcada como aprovada sem ter pago nada; o aviso dizia que ele pagou e não concluiu. Agora o aviso só vale para taxa paga de verdade. Quem gerou o Pix e não pagou nunca entrou nele (a taxa segue pendente).
+- Migração **090** (desfazer: `ROLLBACK_090.sql`).
+
 ## Plano Isento para técnicos e equipe administrativa (08/12/2026)
 
 - No cadastro do atleta, o plano ganhou o grupo **Isento**: *técnico da Apollo* ou *equipe administrativa da Apollo*. O atleta isento não paga mensalidade, pacote nem a taxa de rematrícula; a frequência e os dias de treino continuam como estão.
