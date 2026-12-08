@@ -71,71 +71,87 @@ async function accessStatus() {
     return error ? null : data;
   } catch { return null; }
 }
-const ACCESS_DENIED = {
-  usado: 'Este link de acesso já foi usado por outra conta Google. Entre com a conta usada no primeiro acesso ou peça um link novo à secretaria da Apollo.',
-  expirado: 'Este link de acesso expirou. Peça um link novo à secretaria da Apollo pelo WhatsApp.',
-  invalido: 'Este link de acesso não vale mais. Peça um link novo à secretaria da Apollo pelo WhatsApp.'
+// Telas do primeiro acesso: um painel só, com ícone, título, explicação curta e a conta Google em uso
+const AX_ICON = {
+  shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>',
+  info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
 };
-const ACCESS_NONE = 'Esta conta Google ainda não tem acesso. Atleta ou responsável: peça à secretaria da Apollo o link de acesso pelo WhatsApp e abra o link neste aparelho. Equipe: peça à administração para ativar seu perfil.';
-function loginDenied(message) {
-  loginRoot.classList.add('access-denied');
+const axAccount = () => `<p class="ax-account">Conectado como <b>${accessEsc(APOLLO_AUTH.user?.email || 'conta Google')}</b><button class="ax-link" id="logoutBtn" type="button">Trocar conta</button></p>`;
+function axShell(icon, title, body) {
   loginRoot.classList.add('access-step');
-  loginStatus(message, true);
-  document.getElementById('logoutBtn').hidden = false;
+  loginCard.innerHTML = `<div class="ax"><div class="ax-icon">${AX_ICON[icon]}</div><h2 class="ax-title">${title}</h2>${body}${axAccount()}</div>`;
+  const out = document.getElementById('logoutBtn');
+  if (out) { out.hidden = false; out.onclick = apolloSignOut; }
+}
+const axRows = rows => `<dl class="ax-rows">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const ACCESS_DENIED = {
+  usado: ['Link já usado', 'Este link de acesso já foi usado por outra conta Google. Entre com a conta usada no primeiro acesso ou peça um link novo à secretaria da Apollo.'],
+  expirado: ['Link expirado', 'Este link de acesso expirou. Peça um link novo à secretaria da Apollo pelo WhatsApp.'],
+  invalido: ['Link fora do ar', 'Este link de acesso não vale mais. Peça um link novo à secretaria da Apollo pelo WhatsApp.'],
+  locked: ['Muitas tentativas', 'Muitas tentativas sem sucesso. Aguarde 30 minutos e tente de novo, ou fale com a secretaria da Apollo.']
+};
+const ACCESS_NONE = axRows([['Atleta ou responsável', 'Peça à secretaria da Apollo o link de acesso pelo WhatsApp e abra o link neste aparelho.'],
+  ['Equipe Apollo', 'Peça à administração para ativar seu perfil.']]);
+function loginDenied(kind) {
+  loginRoot.classList.add('access-denied');
+  const known = ACCESS_DENIED[kind];
+  axShell(kind === 'locked' || kind === 'expirado' ? 'clock' : 'info', known ? known[0] : 'Esta conta ainda não tem acesso',
+    `<div class="ax-text" id="loginMessage" role="status">${known ? `<p>${known[1]}</p>` : ACCESS_NONE}</div>`);
 }
 function loginGo(route) {
   switch (route) {
     case 'panel': navigateWithTransition('index.html'); break;
     case 'athlete': navigateWithTransition('area-do-atleta.html'); break;
     case 'choice': loginChoice(); break;
-    default: loginDenied(ACCESS_NONE);
+    default: loginDenied();
   }
 }
 // Pede o CPF. Nada do cadastro aparece antes de o CPF conferir.
 function accessForm(route) {
-  loginRoot.classList.add('access-step');
-  loginCard.innerHTML = `<div class="eyebrow">Primeiro acesso</div><h2>Confirme o CPF</h2>
-    <p class="access-help"><b>Atleta maior de idade:</b> o seu CPF.<br><b>Atleta menor de idade:</b> o CPF do responsável no cadastro da Apollo.</p>
-    <form class="access-form" id="accessForm" novalidate>
-      <input id="accessCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" aria-label="CPF">
-      <button class="btn primary" id="accessGo" type="submit">Confirmar</button>
-    </form>
-    <p class="access-msg" id="accessMsg" role="status" aria-live="polite"></p>
-    <div class="access-more">${route !== 'inactive' ? '<button class="btn ghost sm" id="accessSkip" type="button">Agora não</button>' : ''}
-    <button class="btn ghost sm" id="accessOut" type="button">Usar outra conta Google</button></div>`;
+  axShell('shield', 'Confirme seu CPF', `<p class="ax-sub">É só no primeiro acesso, para garantir que é você.</p>
+    ${axRows([['Atleta com 18 anos ou mais', 'CPF do atleta'], ['Atleta menor de idade', 'CPF do responsável']])}
+    <form class="ax-form" id="accessForm" novalidate>
+      <label class="ax-label" for="accessCpf">CPF</label>
+      <input class="ax-input" id="accessCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14">
+      <p class="ax-msg" id="accessMsg" role="status" aria-live="polite"></p>
+      <button class="ax-btn" id="accessGo" type="submit" disabled>Confirmar</button>
+      <div class="ax-more" id="accessMore">${route !== 'inactive' ? '<button class="ax-btn ghost" id="accessSkip" type="button">Agora não</button>' : ''}</div>
+    </form>`);
   const input = document.getElementById('accessCpf'), go = document.getElementById('accessGo'), msg = document.getElementById('accessMsg');
-  const say = (text, error) => { msg.textContent = text; msg.classList.toggle('is-error', !!error); };
-  input.addEventListener('input', () => { input.value = accessCpfMask(input.value); });
-  document.getElementById('accessOut').onclick = apolloSignOut;
+  const ready = () => input.value.replace(/\D/g, '').length === 11;
+  const say = (text, tone) => { msg.textContent = text; msg.classList.toggle('is-error', tone === 'error'); msg.classList.toggle('is-ok', tone === 'ok'); };
+  input.addEventListener('input', () => { input.value = accessCpfMask(input.value); go.disabled = !ready(); if (msg.classList.contains('is-error')) say(''); });
   const skip = document.getElementById('accessSkip');
   if (skip) skip.onclick = () => loginGo(route);
   document.getElementById('accessForm').addEventListener('submit', async event => {
     event.preventDefault();
     const cpf = input.value.replace(/\D/g, '');
-    if (cpf.length !== 11) { say('Digite os 11 números do CPF.', true); input.focus(); return; }
-    go.disabled = true; say('Conferindo…');
+    if (cpf.length !== 11) { say('Digite os 11 números do CPF.', 'error'); input.focus(); return; }
+    go.disabled = true; go.textContent = 'Conferindo…'; say('');
     let data = null;
     try {
       const res = await loginClient.rpc('access_confirm', { p_cpf: cpf, p_link: accessLink });
       if (res.error) throw res.error;
       data = res.data;
-    } catch { go.disabled = false; say('Não foi possível conferir agora. Confira a conexão e tente de novo.', true); return; }
-    if (!data?.ok) { go.disabled = false; say(data?.error || 'O CPF não confere com o cadastro.', true); return; }
+    } catch { go.disabled = !ready(); go.textContent = 'Confirmar'; say('Não foi possível conferir agora. Confira a conexão e tente de novo.', 'error'); return; }
+    go.textContent = 'Confirmar';
+    if (!data?.ok) { go.disabled = !ready(); say(data?.error || 'O CPF não confere com o cadastro.', 'error'); return; }
     const freed = 'Acesso liberado: ' + accessList(data.names) + '.';
     if (data.pending > 0) {
       // Outro atleta ligado a esta conta tem outro CPF no cadastro: pode confirmar agora ou depois
-      go.disabled = false; input.value = '';
-      say(freed + ' Se houver outro atleta com outro CPF no cadastro, confirme também.');
-      const more = document.querySelector('.access-more');
-      if (more && !document.getElementById('accessNext')) more.insertAdjacentHTML('afterbegin', '<button class="btn primary sm" id="accessNext" type="button">Continuar</button>');
+      input.value = ''; go.disabled = true;
+      say(freed + ' Se houver outro atleta com outro CPF no cadastro, confirme também.', 'ok');
+      const more = document.getElementById('accessMore');
+      if (more && !document.getElementById('accessNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="accessNext" type="button">Continuar para a Área do Atleta</button>');
       document.getElementById('accessNext').onclick = () => loginAfterAccess();
       return;
     }
     accessLinkClear();
-    say(freed);
+    say(freed, 'ok');
     setTimeout(loginAfterAccess, 900);
   });
-  // No celular o teclado só abre quando a pessoa toca no campo (não cobre o texto de ajuda)
+  // No celular o teclado só abre quando a pessoa toca no campo (não cobre a explicação)
   if (!matchMedia('(pointer: coarse)').matches) input.focus();
 }
 async function loginAfterAccess() {
@@ -161,10 +177,10 @@ async function loginRoute() {
       if (!st.can_confirm || (linkState && linkState !== 'ok')) accessLinkClear();
       if (st.can_confirm && (route === 'inactive' || linkState === 'ok')) {
         if (st.locked) {
-          if (route === 'inactive') return loginDenied('Muitas tentativas sem sucesso. Aguarde 30 minutos e tente de novo, ou fale com a secretaria da Apollo.');
+          if (route === 'inactive') return loginDenied('locked');
         } else return accessForm(route);
       }
-      if (route === 'inactive') return loginDenied(ACCESS_DENIED[linkState] || ACCESS_NONE);
+      if (route === 'inactive') return loginDenied(linkState);
     }
   }
   loginGo(route);

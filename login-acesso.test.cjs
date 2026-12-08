@@ -62,8 +62,10 @@ test('na volta do Google, o link guardado vai para o servidor e o CPF é pedido 
     confirm: () => ({ ok: true, linked: 2, names: ['BIA', 'CAIO LIMA'], pending: 0 }) });
   await tick();
   assert.deepEqual(h.rpcCalls[0], ['access_status', { p_link: TOKEN }]);
-  assert.match(h.card.innerHTML, /Confirme o CPF/);
-  assert.match(h.card.innerHTML, /<b>Atleta maior de idade:<\/b> o seu CPF\.<br><b>Atleta menor de idade:<\/b> o CPF do responsável/);
+  assert.match(h.card.innerHTML, /Confirme seu CPF/);
+  assert.match(h.card.innerHTML, /<dt>Atleta com 18 anos ou mais<\/dt><dd>CPF do atleta<\/dd>.*<dt>Atleta menor de idade<\/dt><dd>CPF do responsável<\/dd>/);
+  assert.match(h.card.innerHTML, /Conectado como <b>paula@example\.test<\/b>/, 'mostra a conta Google em uso');
+  assert.match(h.card.innerHTML, /id="accessGo" type="submit" disabled/, 'Confirmar só com os 11 números');
   assert.doesNotMatch(h.card.innerHTML, /accessSkip/, 'sem acesso ainda: não há "Agora não"');
   h.nodes.accessCpf.value = '529.982';
   await h.submit();
@@ -101,7 +103,7 @@ test('e-mail do cadastro sem link: pede o CPF; com acesso e sem link, nem consul
   const h = harness({ status: { link: null, can_confirm: true, locked: false, linked: 0 } });
   await tick();
   assert.deepEqual(h.rpcCalls[0], ['access_status', { p_link: null }]);
-  assert.match(h.card.innerHTML, /Confirme o CPF/);
+  assert.match(h.card.innerHTML, /Confirme seu CPF/);
   const ok = harness({ route: 'athlete', status: { link: null, can_confirm: true, locked: false, linked: 1 } });
   await tick();
   assert.deepEqual(ok.rpcCalls, []); assert.deepEqual(ok.redirects, ['area-do-atleta.html']);
@@ -111,7 +113,7 @@ test('link usado, expirado ou fora do ar: explica, apaga do aparelho e oferece o
   for (const [state, re] of [['usado', /já foi usado por outra conta Google/], ['expirado', /expirou\. Peça um link novo/], ['invalido', /não vale mais/]]) {
     const h = harness({ saved: { t: TOKEN, at: Date.now() }, status: { link: state, can_confirm: false, locked: false, linked: 0 } });
     await tick();
-    assert.match(h.nodes.loginMessage.textContent, re, state);
+    assert.match(h.card.innerHTML, re, state);
     assert.equal(h.nodes.logoutBtn.hidden, false);
     assert.equal(h.store.has('apollo_access_link'), false, state);
   }
@@ -124,15 +126,16 @@ test('link usado, expirado ou fora do ar: explica, apaga do aparelho e oferece o
 test('sem nada para confirmar: orienta atleta ou responsável e equipe, sem "família"', async () => {
   const h = harness({ status: { link: null, can_confirm: false, locked: false, linked: 0 } });
   await tick();
-  assert.match(h.nodes.loginMessage.textContent, /Atleta ou responsável: peça à secretaria da Apollo o link de acesso pelo WhatsApp/);
-  assert.match(h.nodes.loginMessage.textContent, /Equipe: peça à administração para ativar seu perfil/);
+  assert.match(h.card.innerHTML, /Esta conta ainda não tem acesso/);
+  assert.match(h.card.innerHTML, /<dt>Atleta ou responsável<\/dt><dd>Peça à secretaria da Apollo o link de acesso pelo WhatsApp/);
+  assert.match(h.card.innerHTML, /<dt>Equipe Apollo<\/dt><dd>Peça à administração para ativar seu perfil/);
   assert.doesNotMatch(source, /fam[ií]lia/i);
 });
 
 test('muitas tentativas: trava com aviso; sem a migração, o login segue como antes', async () => {
   const h = harness({ status: { link: null, can_confirm: true, locked: true, linked: 0 } });
   await tick();
-  assert.match(h.nodes.loginMessage.textContent, /Muitas tentativas/);
+  assert.match(h.card.innerHTML, /Muitas tentativas/);
   const old = harness({ route: 'athlete', saved: { t: TOKEN, at: Date.now() }, status: null });
   await tick();
   assert.deepEqual(old.redirects, ['area-do-atleta.html']);
