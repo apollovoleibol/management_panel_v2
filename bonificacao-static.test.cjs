@@ -28,3 +28,9 @@ test('migração 085: tabelas fechadas, funções só para quem deve e sem apaga
  assert.ok(/drop function if exists public\.v2_record_coach_payout\(uuid, date\)/.test(sql),'a assinatura antiga sai, senão o pagamento sem conferência de valor continua possível');
  assert.ok(/grant execute on function public\.manager_call_device_time/.test(sql)&&/public\.eval_submit\(uuid, int, int, int, text\)/.test(sql));
 });
+test('migração 086: avaliação começa em fevereiro de 2027 e a assinatura de pagamento não muda',()=>{
+ const sql=read('supabase/migrations/086_avaliacao_mensal_fevereiro.sql');
+ assert.ok(/'eval_first_month', '2027-02-01'/.test(sql)&&/v_eval_on/.test(sql)&&/'enabled', v_start >= v_first/.test(sql));
+ assert.ok(!/drop table|delete from|truncate|v2_record_coach_payout/i.test(sql));
+ assert.ok(read('js/payroll-bonus.js').includes("ev.status === 'off'"));
+});

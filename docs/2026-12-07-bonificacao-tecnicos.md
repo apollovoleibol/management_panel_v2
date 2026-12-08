@@ -24,6 +24,7 @@ Máximo possível: 20% (5 + 10 + 5). Tudo editável em Huddle → Folha dos téc
 
 ## Avaliação Mensal (Área do Atleta)
 
+- A primeira avaliação é a de fevereiro de 2027 (janeiro: treinos só começam no dia 16; parâmetro `eval_first_month`, migração 086). Em janeiro só valem chamadas e presença (máximo de 15%).
 - Abre no dia 20 (configurável de 1 a 28 no Huddle) e fecha ao fim do último dia do mês, no servidor (fuso de São Paulo).
 - Um envio por atleta, equipe e mês. Só avalia quem treinou no mês (ao menos uma presença).
 - Três itens de 0 a 5 com âncoras em 0, 3 e 5, mais comentário opcional (600 caracteres): profissionalismo, qualidade do treino, comunicação e relacionamento.

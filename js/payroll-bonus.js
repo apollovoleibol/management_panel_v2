@@ -62,7 +62,8 @@ function payBonusPanel(r) {
   const stl = { late: 'chamada às', missing: 'sem chamada', unverified: 'chamada sem internet: horário não confirmado' };
   const callsExtra = lates.length ? `<details class="pb-det"><summary>Ver ${lates.length} ${lates.length === 1 ? 'treino' : 'treinos'} fora do prazo</summary><ul>${lates.map(i =>
     `<li>${pbDate(i.date)} · ${esc(i.team)} (fim ${esc(i.end)}) · ${i.state === 'late' ? `${stl.late} ${esc(i.called_at)}` : stl[i.state]}</li>`).join('')}</ul></details>` : '';
-  const evRes = ev.status === 'insufficient' ? `${ev.responses} ${ev.responses === 1 ? 'resposta' : 'respostas'}: sem nota (mínimo ${ru.eval_min_responses})`
+  const evOff = ev.status === 'off', evFrom = String(ru.eval_first_month || '').slice(0, 7).split('-').reverse().join('/');
+  const evRes = evOff ? `Começa em ${evFrom}: não vale neste mês` : ev.status === 'insufficient' ? `${ev.responses} ${ev.responses === 1 ? 'resposta' : 'respostas'}: sem nota (mínimo ${ru.eval_min_responses})`
     : `Nota ${pbNum(ev.score)} · ${ev.responses} respostas`;
   const subItems = (su.items || []).length ? `<details class="pb-det"><summary>Ver as ${su.items.length} substituições</summary><ul>${su.items.map(i => `<li>${pbDate(i.date)} · ${esc(i.team)} · ${esc(i.substitute || 'outro técnico')}</li>`).join('')}</ul></details>` : '';
   return `${head}<div class="pb">
@@ -72,7 +73,7 @@ function payBonusPanel(r) {
     ${row('2 · Presença da equipe', `Presença média do mês acima de ${ru.presence_threshold}%: +${ru.presence_pct_1}% com 1 equipe, +${ru.presence_pct_2}% com 2, +${ru.presence_pct_3}% com 3 ou mais. Conta: presentes ÷ (presentes + faltas); falta justificada e lesão ficam fora.`,
       pr.percent === null ? 'Sem chamadas no mês' : `${pbPct(pr.percent)} em ${pr.teams} ${pr.teams === 1 ? 'equipe' : 'equipes'}${pr.percent <= ru.presence_threshold ? ` (precisa passar de ${ru.presence_threshold}%)` : ''}`,
       pr.pct, pr.met, (pr.per_team || []).length > 1 ? `<small class="pb-sub">${pr.per_team.map(t => `${esc(t.team)} ${pbPct(t.percent)}`).join(' · ')}</small>` : '')}
-    ${row('3 · Avaliação Mensal', `Nota de 0 a 100 (média dos 3 itens, de 0 a 5, sobre 5), de todas as respostas das equipes. De ${ru.eval_low_from} a ${ru.eval_high_above}: +${ru.eval_low_pct}%. Acima de ${ru.eval_high_above}: +${ru.eval_high_pct}%. Mínimo de ${ru.eval_min_responses} respostas.`,
+    ${row('3 · Avaliação Mensal', `Nota de 0 a 100 (média dos 3 itens, de 0 a 5, sobre 5), de todas as respostas das equipes. De ${ru.eval_low_from} a ${ru.eval_high_above}: +${ru.eval_low_pct}%. Acima de ${ru.eval_high_above}: +${ru.eval_high_pct}%. Mínimo de ${ru.eval_min_responses} respostas.${evOff ? ` A primeira avaliação é a de ${evFrom}.` : ''}`,
       evRes, ev.pct, ev.met)}
     <div class="pb-row ${su.penalty ? 'is-bad' : ''}"><div class="pb-main"><b>Substituições pedidas</b><small>${su.limit} ou mais substituições pedidas pelo próprio técnico no mês fazem perder toda a bonificação, qualquer que seja o critério. Substituição lançada pela administração não conta.</small>${subItems}</div>
       <div class="pb-res">${su.count} de ${su.limit}${su.penalty ? ' · perdeu' : su.warning ? ' · atenção' : ''}</div><div class="pb-pct ${su.penalty ? 'bad' : ''}">${su.penalty ? '−' + pbPct(b.lost_pct) : '—'}</div></div>
@@ -83,7 +84,7 @@ function payBonusPanel(r) {
     <details class="pb-det"><summary>Regras em vigor neste fechamento</summary><ul>
       <li>Chamada: até ${ru.call_grace_min} min depois do fim do treino · +${ru.calls_pct}%</li>
       <li>Presença: acima de ${ru.presence_threshold}% · ${ru.presence_pct_1}% / ${ru.presence_pct_2}% / ${ru.presence_pct_3}% (1 / 2 / 3+ equipes)</li>
-      <li>Avaliação: de ${ru.eval_low_from} a ${ru.eval_high_above} = +${ru.eval_low_pct}%; acima de ${ru.eval_high_above} = +${ru.eval_high_pct}%; mínimo de ${ru.eval_min_responses} respostas; abre no dia ${ru.eval_open_day} e fecha no último dia do mês</li>
+      <li>Avaliação: de ${ru.eval_low_from} a ${ru.eval_high_above} = +${ru.eval_low_pct}%; acima de ${ru.eval_high_above} = +${ru.eval_high_pct}%; mínimo de ${ru.eval_min_responses} respostas; vale a partir de ${evFrom}; abre no dia ${ru.eval_open_day} e fecha no último dia do mês</li>
       <li>Perda: ${ru.subs_limit} ou mais substituições pedidas no mês</li>
       <li>Base: horas de treino aprovadas × hora-aula. Diárias e extras não entram.</li></ul></details>
     ${ev.comments?.length ? `<details class="pb-det"><summary>Comentários da Avaliação Mensal (sem identificar quem escreveu)</summary><ul>${ev.comments.map(c => `<li><b>${esc(c.team)}:</b> ${esc(c.text)}</li>`).join('')}</ul></details>` : ''}`;
