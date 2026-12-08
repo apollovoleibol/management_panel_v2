@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Tendência financeira na Central de avisos (08/12/2026)
+
+- Administração e financeiro ganham duas tendências no sino: **Mensalidades em atraso (valor)** e **Recebido por semana**, com a última semana comparada à média das 4 anteriores e gráfico das 8 semanas.
+- O banco passa a guardar uma foto por dia do atraso (mensalidades e pacotes em produção; o Asaas de teste não entra), todo dia às 09:30 de Brasília. Os 70 dias anteriores são estimados a partir de vencimento e data de pagamento e ficam marcados como estimados.
+- Migração 087 (`ROLLBACK_087.sql`, teste `tendencia-financeira-db.test.mjs`). Sem a migração a tendência simplesmente não aparece.
+
 ## Central de avisos (07/12/2026)
 
 - O sino da barra superior virou a **Central de avisos**, para toda a equipe: três abas e um contador (vermelho quando há algo urgente).

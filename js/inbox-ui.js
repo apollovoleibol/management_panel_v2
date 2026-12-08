@@ -87,7 +87,7 @@ function inboxOpen() {
 // Recarrega as fontes que vêm do servidor e redesenha
 async function inboxReload(force) {
   inboxRefresh();
-  await Promise.allSettled([inboxStateLoad(), billingNoticesLoad(), ovHealthLoad(force), typeof reenrollLoad === 'function' && inboxReenrollRoles() ? reenrollLoad(force) : null, typeof prLoad === 'function' ? prLoad(force) : null]);
+  await Promise.allSettled([inboxFinLoad(force), inboxStateLoad(), billingNoticesLoad(), ovHealthLoad(force), typeof reenrollLoad === 'function' && inboxReenrollRoles() ? reenrollLoad(force) : null, typeof prLoad === 'function' ? prLoad(force) : null]);
   inboxRefresh();
 }
 

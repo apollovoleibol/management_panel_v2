@@ -11,7 +11,7 @@ function harness({ rpc, keep } = {}) {
     APOLLO_AUTH: { user: { id: 'u1' }, access: { role: 'admin' } }, console,
     financeDbClient: () => ({ rpc: async (name, args) => { calls.push({ name, args }); return rpc ? rpc(name, args) : { data: [], error: null }; } }),
     document: { body: { classList: { contains: () => false } }, hidden: true, querySelector: () => null, getElementById: () => null, addEventListener() {} },
-    window: { addEventListener() {} }, MutationObserver: class { observe() {} disconnect() {} }, setInterval() {},
+    window: { addEventListener() {} }, MutationObserver: class { observe() {} disconnect() {} }, setInterval() {}, setTimeout: () => 0, clearTimeout() {},
     esc: v => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'),
     icon: n => `<i ${n}></i>`, toast() {}, S: { ov: {} },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
@@ -171,4 +171,40 @@ test('rematrícula source: fee, 2026 debt (only when the lookup loaded), reminde
   assert.ok(!h.run('inboxCollect()').some(i => i.key === 'reenroll:debt'), 'sem a consulta da pendência, nada de falso alarme');
   h.run("reRole = () => 'coach'");
   assert.deepEqual(plain(h.run('inboxCollect()')), [], 'técnico não vê a fonte');
+});
+
+test('financial trend: weekly points from daily snapshots, estimated weeks flagged, hidden without the migration or for other roles', async () => {
+  let reply = async () => ({ data: [], error: null });
+  const h = harness({ rpc: (n, a) => reply(n, a), keep: 'trends' });
+  const day = n => { const d = new Date(2026, 11, 7 + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  // 57 dias de fotos: atraso cresce de R$ 1.000 para R$ 2.680 (centavos); recebido R$ 100 por dia
+  const rows = Array.from({ length: 57 }, (_, i) => ({ day: day(i - 56), overdue_cents: 100000 + i * 3000, overdue_count: 5, overdue_athletes: 4, received_cents: 10000, estimated: i < 40 }));
+  h.run(`globalThis.seesHealth = () => true; globalThis.money = c => 'R$ ' + (c / 100).toFixed(0); globalThis.canView = () => false; globalThis.me = () => ({ role: 'Administrador' });
+    globalThis.myTeamIds = () => []; globalThis.SESSIONS = []; globalThis.TEAMS = []; globalThis.BOOKINGS = []; globalThis.ATHLETES = []; globalThis.dropoutVisible = () => false;`);
+  reply = async name => (name === 'billing_trend' ? { data: rows, error: null } : { data: [], error: null });
+  h.run('inboxCollect({ trends: true })');            // dispara a carga
+  await h.run('INBOX_FIN.loading');
+  const list = plain(h.run('inboxCollect({ trends: true })'));
+  const over = list.find(i => i.key === 'trends:overdue-money'), rec = list.find(i => i.key === 'trends:received');
+  assert.ok(over && rec);
+  assert.equal(over.verdict, 'bad', 'atraso crescendo é ruim'); assert.equal(over.value, 'R$ 2680');
+  assert.deepEqual(over.series.length, 8); assert.ok(over.series.every(v => v > 0));
+  assert.match(over.hint, /Hoje: 5 cobrança\(s\) de 4 atleta\(s\) vencidas/); assert.match(over.hint, /estimadas/);
+  assert.equal(rec.verdict, 'flat', 'recebimento constante é estável'); assert.equal(rec.value, 'R$ 700');
+  assert.equal(h.calls.filter(c => c.name === 'billing_trend').length, 1, 'carrega uma vez e guarda por 10 min');
+
+  const series = plain(h.run(`inboxFinSeries(${JSON.stringify(rows.slice(0, 20))})`));
+  assert.ok(series.overdue.some(v => v === null) && series.received.some(v => v === null), 'ponto sem fotos suficientes fica sem dado');
+
+  // Sem a migração: nenhuma tendência financeira e nenhum alarme
+  const g = harness({ rpc: async () => ({ data: null, error: { message: 'Could not find the function public.billing_trend' } }), keep: 'trends' });
+  g.run(`globalThis.seesHealth = () => true; globalThis.canView = () => false; globalThis.me = () => ({}); globalThis.myTeamIds = () => []; globalThis.dropoutVisible = () => false;`);
+  g.run('inboxCollect({ trends: true })'); await g.run('INBOX_FIN.loading');
+  assert.equal(plain(g.run('inboxCollect({ trends: true })')).length, 0); assert.equal(g.run('INBOX_FIN.missing'), true);
+
+  // Outros perfis nem tentam
+  const o = harness({ keep: 'trends' });
+  o.run(`globalThis.seesHealth = () => false; globalThis.canView = () => false; globalThis.me = () => ({}); globalThis.myTeamIds = () => []; globalThis.dropoutVisible = () => false;`);
+  o.run('inboxCollect({ trends: true })');
+  assert.equal(o.calls.filter(c => c.name === 'billing_trend').length, 0);
 });
