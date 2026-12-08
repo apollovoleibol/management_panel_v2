@@ -181,7 +181,41 @@ function inboxTrends() {
       fmt: v => `${Math.round(v)} ${plural(v, 'conclusão', 'conclusões')}`, unit: '', hint: `${done.length} de ${RE.rows.length} atletas já concluíram a rematrícula 2027 (${RE.rows.length ? Math.round(done.length / RE.rows.length * 100) : 0}%).`,
       btn: 'Rematrículas', attrs: 'data-page="rematricula"' }));
   }
+  if (seesHealth()) {
+    if (!INBOX_FIN.rows && !INBOX_FIN.missing) inboxFinLoad();
+    if (INBOX_FIN.rows?.length) {
+      const f = inboxFinSeries(INBOX_FIN.rows), est = f.estimated ? ' Semanas antes da ativação da foto diária são estimadas.' : '';
+      out.push(inboxTrendItem({ key: 'overdue-money', title: 'Mensalidades em atraso (valor)', series: f.overdue, goodWhen: 'down', abs: 30000, rel: .1, fmt: v => money(v), unit: '',
+        hint: `${f.today ? `Hoje: ${f.today.overdue_count} cobrança(s) de ${f.today.overdue_athletes} atleta(s) vencidas.` : ''}${est}`.trim(), btn: 'Mensalidades', attrs: 'data-page="billing"' }));
+      out.push(inboxTrendItem({ key: 'received', title: 'Recebido por semana', series: f.received, goodWhen: 'up', abs: 50000, rel: .15, fmt: v => money(v), unit: '',
+        hint: `Mensalidades e pacotes pagos no Asaas.${est}`, btn: 'Mensalidades', attrs: 'data-page="billing"' }));
+    }
+  }
   return out.filter(Boolean);
+}
+
+/* ─── Tendência financeira (migração 087): fotos diárias do atraso, só administração e financeiro ─── */
+const INBOX_FIN = { rows: null, at: 0, loading: null, missing: false, user: null };
+function inboxFinLoad(force = false) {
+  if (!seesHealth() || typeof financeDbClient !== 'function') return Promise.resolve();
+  const user = APOLLO_AUTH.user?.id;
+  if (INBOX_FIN.user !== user) Object.assign(INBOX_FIN, { rows: null, at: 0, missing: false, user });
+  if (INBOX_FIN.loading) return INBOX_FIN.loading;
+  if (!force && INBOX_FIN.at && Date.now() - INBOX_FIN.at < 600000) return Promise.resolve();
+  INBOX_FIN.loading = Promise.resolve().then(() => financeDbClient().rpc('billing_trend', { p_days: 70 }))
+    .then(({ data, error }) => { if (error) { INBOX_FIN.missing = inboxMissing(error); INBOX_FIN.rows = null; } else INBOX_FIN.rows = Array.isArray(data) ? data : []; },
+      () => { INBOX_FIN.rows = null; })
+    .finally(() => { INBOX_FIN.loading = null; INBOX_FIN.at = Date.now(); if (typeof inboxSchedule === 'function') inboxSchedule(); });
+  return INBOX_FIN.loading;
+}
+// Oito pontos semanais terminando hoje: valor em atraso na foto mais recente até o dia e total recebido na semana
+function inboxFinSeries(rows, end = TODAY) {
+  const days = rows.map(r => ({ ...r, day: String(r.day).slice(0, 10) })).sort((a, b) => a.day.localeCompare(b.day));
+  const points = Array.from({ length: 8 }, (_, k) => addDays(end, -7 * (7 - k)));
+  const overdue = points.map(p => { const last = days.filter(r => r.day <= ymd(p)).pop(); return last && last.day >= ymd(addDays(p, -3)) ? Number(last.overdue_cents) : null; });
+  const received = points.map(p => { const from = ymd(addDays(p, -7)), to = ymd(p), part = days.filter(r => r.day > from && r.day <= to);
+    return part.length >= 5 ? part.reduce((n, r) => n + Number(r.received_cents), 0) : null; });
+  return { overdue, received, today: days.filter(r => r.day <= ymd(end)).pop(), estimated: days.some(r => r.estimated && r.day >= ymd(addDays(end, -56))) };
 }
 
 /* ─── Fontes ─── */
@@ -288,7 +322,7 @@ inboxRegister('makeups', () => {
 });
 
 // Rematrículas 2027 (equipe que acompanha a página): lembretes, taxa, pendência de 2026 e desistências
-const inboxReenrollRoles = () => ['admin', 'finance', 'coordination', 'attendance'].includes(reRole());
+const inboxReenrollRoles = () => typeof reRole === 'function' && ['admin', 'finance', 'coordination', 'attendance'].includes(reRole());
 inboxRegister('reenroll', () => {
   if (typeof reenrollLoad !== 'function' || !inboxReenrollRoles()) return [];
   if (!RE.rows) { reenrollLoad(); return []; }

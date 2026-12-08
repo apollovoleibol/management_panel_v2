@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## Tendência financeira na Central de avisos (08/12/2026)
+
+- Administração e financeiro ganham duas tendências no sino: **Mensalidades em atraso (valor)** e **Recebido por semana**, com a última semana comparada à média das 4 anteriores e gráfico das 8 semanas.
+- O banco passa a guardar uma foto por dia do atraso (mensalidades e pacotes em produção; o Asaas de teste não entra), todo dia às 09:30 de Brasília. Os 70 dias anteriores são estimados a partir de vencimento e data de pagamento e ficam marcados como estimados.
+- Migração 087 (`ROLLBACK_087.sql`, teste `tendencia-financeira-db.test.mjs`). Sem a migração a tendência simplesmente não aparece.
 ## v2.26.0 · Bonificação dos técnicos e Avaliação Mensal (07/12/2026)
 
 - **Bonificação a partir de 2027**, em % sobre as horas de treino aprovadas: chamadas no prazo (+5%), presença da equipe acima de 75% (+5% / +7% / +10% com 1 / 2 / 3+ equipes) e Avaliação Mensal (70 a 80: +2%; acima de 80: +5%). Duas ou mais substituições pedidas pelo próprio técnico no mês zeram o bônus.
