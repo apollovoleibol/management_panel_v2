@@ -60,3 +60,10 @@ test('aviso "paga sem conclusão" (090) não conta isento e continua contando qu
   assert.equal((m076.match(/and coalesce\(r\.fee_paid_at, r\.updated_at\) < now\(\)/g) || []).length, 1);
   assert.match(m076, /r\.status = 'em_andamento' and r\.fee_status = 'aprovado'/);
 });
+
+test('contato de emergência exige nome completo no formulário e no servidor (091)', () => {
+  const m091 = readFileSync(new URL('./supabase/migrations/091_rematricula_contato_nome_completo.sql', import.meta.url), 'utf8');
+  assert.match(m091, /reenroll_name_ok\(f ->> ''emergency_name''\)/);
+  assert.match(reen, /f\.kind === 'ename' && !nameOk\(v\)/);
+  assert.match(reen, /Nome completo do contato/);
+});

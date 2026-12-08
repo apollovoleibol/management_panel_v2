@@ -445,7 +445,7 @@ function cadastroFields(a) {
   ] : [];
   // Contato de emergência em três campos: o banco grava "Nome Sobrenome (parentesco) - (41) 999999999"
   const emerg = [
-    { k: 'emergency_name', label: 'Nome do contato', req: true, kind: 'ename', ac: 'off' },
+    { k: 'emergency_name', label: 'Nome completo do contato', req: true, kind: 'ename', ac: 'off', hint: 'Nome e sobrenome, sem abreviar. Ex.: Maria da Silva' },
     { k: 'emergency_relation', label: 'Parentesco ou relação', req: true, kind: 'select', opts: RELATIONS },
     { k: 'emergency_phone', label: 'Telefone do contato', req: true, kind: 'phone', mask: 'phone', im: 'tel', ph: '(41) 999999999' },
   ];
@@ -550,7 +550,7 @@ function collectCadastro(a) {
     let msg = '';
     if (!v && f.req) msg = f.kind === 'select' ? 'Escolha uma opção.' : 'Preencha este campo.';
     else if (v && f.kind === 'name' && !nameOk(v)) msg = 'Escreva nome e sobrenome completos, só com letras (sem números ou símbolos).';
-    else if (v && f.kind === 'ename' && !/^[A-Za-zÀ-ÖØ-öø-ÿ'’ -]+$/.test(v)) msg = 'Use só letras no nome.';
+    else if (v && f.kind === 'ename' && !nameOk(v)) msg = 'Escreva nome e sobrenome completos do contato, só com letras.';
     else if (v && f.kind === 'cpf' && !cpfOk(v)) msg = 'CPF inválido. Confira os números.';
     else if (v && f.kind === 'phone' && !phoneNorm(v)) msg = 'Informe o celular com DDD e 9 dígitos. Ex.: (41) 999999999';
     else if (v && f.kind === 'email' && !emailOk(v)) msg = 'E-mail inválido.';
