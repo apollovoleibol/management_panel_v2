@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## Ranking dos técnicos em pontos (07/12/2026)
+
+- **Manager App 0.31.0:** a página Bonificação ganha o **Ranking do mês**: pódio e lista em **pontos**, com **apelidos do voleibol** no lugar dos nomes. Nenhum valor financeiro e nenhum nome real aparece para os técnicos; a administração vê o nome ao lado do apelido. Pontos de 0 a 100 por critério (chamadas no prazo ÷ vencidas, presença média, nota da Avaliação Mensal com o mínimo de respostas); 2 ou mais substituições pedidas zeram os pontos. Provisório no mês corrente, final com o mês encerrado.
+- Migração **087**: apelidos sorteados uma vez e mantidos (46 disponíveis), `manager_bonus_ranking`. Corrige também a checagem de acesso de `coach_bonus` e `manager_my_bonus` (perfil sem papel passava).
+
 ## Tendência financeira na Central de avisos (08/12/2026)
 
 - Administração e financeiro ganham duas tendências no sino: **Mensalidades em atraso (valor)** e **Recebido por semana**, com a última semana comparada à média das 4 anteriores e gráfico das 8 semanas.

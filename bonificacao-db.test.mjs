@@ -343,4 +343,35 @@ const mkCoach = async (name, scores, extra = {}) => {
   const feb = await bonus(C2, '2027-02-01'); assert.equal(feb.evaluation.status, 'insufficient'); assert.equal(feb.potential_pct, 20);
   console.log('ok 13 · avaliação só a partir de fevereiro de 2027; janeiro não abre nem conta');
 }
+// ── 14. Ranking em pontos com apelidos: sem dinheiro, sem nomes para os técnicos ──
+{
+  await db.exec(readFileSync(new URL('./supabase/migrations/087_ranking_tecnicos.sql', import.meta.url), 'utf8'));
+  const C3 = '00000000-0000-0000-0000-0000000000c3';
+  await db.exec(`insert into auth.users values ('${C3}'); insert into public.profiles values ('${C3}', 'Técnico Três', 'coach')`);
+  const t1 = await team('Rank1', [C1]), t2 = await team('Rank2', [C2]); await team('Rank3', [C3]);
+  await training(t1, '2027-01-18', { calledAt: '20:40', pres: 9, falt: 1 }); await training(t1, '2027-01-19', { calledAt: '20:50', pres: 9, falt: 1 });
+  await training(t2, '2027-01-18', { calledAt: '22:00', pres: 5, falt: 5 }); await training(t2, '2027-01-19', { calledAt: '20:50', pres: 5, falt: 5 });
+  await q(`update public.profiles set is_active = false where id not in ('${C1}', '${C2}', '${C3}')`);
+  await q(`update public.stub_today set d = '2027-02-05'`);
+  await as(C1);
+  const r = (await q(`select public.manager_bonus_ranking('2027-01-01') r`))[0].r;
+  assert.equal(r.applies, true); assert.equal(r.count, 3);
+  assert.deepEqual(r.ranking.map(x => x.points), [190, 100, 0], 'C1 100+90; C2 50+50; C3 sem treinos');
+  assert.deepEqual(r.ranking.map(x => x.rank), [1, 2, 3]);
+  assert.equal(r.ranking.filter(x => x.me).length, 1); assert.equal(r.ranking[0].me, true);
+  assert.equal(r.me.points, 190); assert.equal(r.me.calls, 100); assert.equal(r.me.presence, 90); assert.equal(r.me.eval_on, false); assert.equal(r.me.max, 200);
+  const alias = r.ranking[0].alias; assert.ok(alias && !/Técnico (Um|Dois|Três)/.test(JSON.stringify(r)), 'sem nome real para o técnico');
+  assert.ok(!/cents|R\$|valor|amount/i.test(JSON.stringify(r)), 'sem valores financeiros');
+  assert.equal(new Set(r.ranking.map(x => x.alias)).size, 3, 'apelidos únicos');
+  const again = (await q(`select public.manager_bonus_ranking('2027-01-01') r`))[0].r; assert.equal(again.ranking[0].alias, alias, 'apelido estável');
+  await as(ADMIN);
+  const ra = (await q(`select public.manager_bonus_ranking('2027-01-01') r`))[0].r; assert.equal(ra.ranking[0].name, 'Técnico Um'); assert.equal(ra.me, null);
+  const sim = (await q(`select public.manager_bonus_ranking('2027-01-01', $1) r`, C2))[0].r; assert.equal(sim.me.points, 100); assert.equal(sim.ranking.find(x => x.me).points, 100); assert.ok(!('name' in sim.ranking[0]), 'simulação não mostra nomes');
+  await as(C2);
+  const spy = (await q(`select public.manager_bonus_ranking('2027-01-01', $1) r`, C1))[0].r; assert.equal(spy.me.points, 100, 'técnico não simula outro');
+  await as(PARENT); await fails(() => q(`select public.manager_bonus_ranking('2027-01-01')`), /Acesso negado/);
+  await fails(() => q(`select public.manager_my_bonus('2027-01-01')`), /Acesso negado/); await fails(() => q(`select public.coach_bonus($1, '2027-01-01')`, PARENT), /Acesso negado/);
+  await as(C1); const before = (await q(`select public.manager_bonus_ranking('2026-12-01') r`))[0].r; assert.equal(before.applies, false);
+  console.log('ok 14 · ranking: pontos, apelidos estáveis e únicos, sem valores e sem nomes');
+}
 console.log('bonificação: tudo certo');
