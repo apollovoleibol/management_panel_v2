@@ -132,7 +132,8 @@ async function liveLoadPanel(forceHeavy = true) {
       liveAll('team_coaches', 'team_id,coach_id,is_head', 'team_id,coach_id'),
       liveAll('athletes', athleteColumns),
       // Plano e banco do atleta: tabela privada (RLS por permissão de Pacotes). Sem permissão, segue vazio.
-      finance ? liveAll('v2_athlete_payment_settings', 'athlete_id,payment_plan,payment_bank', 'athlete_id').catch(() => []) : Promise.resolve([]),
+      finance ? liveAll('v2_athlete_payment_settings', 'athlete_id,payment_plan,payment_bank,exempt,exempt_reason', 'athlete_id')
+        .catch(() => liveAll('v2_athlete_payment_settings', 'athlete_id,payment_plan,payment_bank', 'athlete_id')).catch(() => []) : Promise.resolve([]),
       liveAll('tryouts', 'id,name,minor_name,whatsapp_phone,scheduled_at,target_team,team_id,status,reschedule_count,archived_at,created_at,approved_at,athlete_id,booking_consent'),
       isAdmin ? liveAll('profiles', 'id,full_name,email,phone,role,is_active') : liveAll('profiles', 'id,full_name,email,phone,role,is_active'),
       liveAll('team_unavailable_dates', 'team_id,date', 'team_id,date'),
@@ -227,13 +228,14 @@ async function liveLoadPanel(forceHeavy = true) {
     }));
     PLANS = [...planMap.values()];
     const paymentOf = new Map(athletePayments.map(p => [p.athlete_id, p]));
-    athletes.forEach(a => { const p = paymentOf.get(a.id); a.payment_plan = p?.payment_plan || null; a.payment_bank = p?.payment_bank || null; });
+    athletes.forEach(a => { const p = paymentOf.get(a.id); a.payment_plan = p?.payment_plan || null; a.payment_bank = p?.payment_bank || null; a.exempt = p?.exempt === true; a.exempt_reason = p?.exempt_reason || null; });
     ATHLETES = athletes.map(a => ({
       id: a.id, teamId: a.team_id, name: cleanName(a.full_name), birth: a.birth_date || '',
       email: a.email || '', cpf: a.cpf || '', rg: a.rg || '', phone: a.phone || '',
       parentName: cleanName(a.parent_name), parentPhone: a.parent_phone || '',
       address: a.address || '', bank: finance ? (a.payment_bank || '') : '',
       plan: finance ? (a.payment_plan || '') : '',
+      exempt: finance && a.exempt === true, exemptReason: finance ? (a.exempt_reason || '') : '',
       planId: finance ? (PLANS.find(p => p.sourceLabel === a.payment_plan && p.teams.includes(a.team_id))
         || PLANS.find(p => p.teams.includes(a.team_id) && planMatches(p, a.payment_plan)))?.id : null,
       since: a.joined_at || (a.created_at || '').slice(0, 10) || ymd(TODAY), active: seasonAthleteState(SEASON, a, SEASON_REENROLL) !== 'out',

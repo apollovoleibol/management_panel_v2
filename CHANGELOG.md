@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## Plano Isento para técnicos e equipe administrativa (08/12/2026)
+
+- No cadastro do atleta, o plano ganhou o grupo **Isento**: *técnico da Apollo* ou *equipe administrativa da Apollo*. O atleta isento não paga mensalidade, pacote nem a taxa de rematrícula; a frequência e os dias de treino continuam como estão.
+- A isenção é um campo do atleta (não um plano com preço), então "Salvar equipe" e "Sincronizar" em Planos não a desfazem. Fica no registro de auditoria.
+- O banco recusa mensalidade recorrente e pacote para atleta isento; na rematrícula a taxa entra como aprovada ("Isento") e a mensalidade automática é dispensada.
+- Ligar a isenção **não cancela** mensalidade ou pacote que o atleta já tenha: o painel avisa quantos há e a administração cancela em Mensalidades.
+- Migração **088** (aplicada em produção em 08/12/2026; desfazer: `ROLLBACK_088.sql`), teste `plano-isento.test.mjs`.
+
 ## Tendência financeira na Central de avisos (08/12/2026)
 
 - Administração e financeiro ganham duas tendências no sino: **Mensalidades em atraso (valor)** e **Recebido por semana**, com a última semana comparada à média das 4 anteriores e gráfico das 8 semanas.
