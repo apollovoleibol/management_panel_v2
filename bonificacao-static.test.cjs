@@ -34,6 +34,14 @@ test('migração 086: avaliação começa em fevereiro de 2027 e a assinatura de
  assert.ok(!/drop table|delete from|truncate|v2_record_coach_payout/i.test(sql));
  assert.ok(read('js/payroll-bonus.js').includes("ev.status === 'off'"));
 });
+test('migração 093: programa começa em fevereiro de 2027, sem apagar regras',()=>{
+ const sql=read('supabase/migrations/093_bonificacao_comeca_fevereiro.sql');
+ assert.ok(/'effective_from', '2027-02-01'/.test(sql)&&/settings - 'effective_from'/.test(sql));
+ assert.ok(/revoke all on function private\.bonus_defaults\(\) from public, anon, authenticated/.test(sql),'defaults fechados');
+ assert.ok(!/drop table|truncate|delete from/i.test(sql));
+ assert.ok(/'effective_from', '2027-01-01'/.test(read('supabase/migrations/ROLLBACK_093.sql')));
+ assert.ok(read('js/payroll-bonus.js').includes("key < '2027-02'"));
+});
 test('migração 087: ranking só com pontos e apelidos, tabela fechada, acesso sem brecha de papel nulo',()=>{
  const sql=read('supabase/migrations/087_ranking_tecnicos.sql');
  assert.ok(/alter table public\.v2_coach_aliases enable row level security/.test(sql)&&/revoke all on public\.v2_coach_aliases from public, anon, authenticated/.test(sql));

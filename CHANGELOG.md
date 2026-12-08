@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Bonificação dos técnicos começa em fevereiro de 2027 (08/12/2026)
+
+- O calendário da Apollo volta em 16/01/2027 e janeiro não fecharia um mês completo: o programa passa a valer **a partir de fevereiro de 2027**. Janeiro fica sem bônus, sem liga e sem pontos; o pagamento de janeiro segue como em 2026.
+- Migração **093** (`ROLLBACK_093.sql`): `effective_from` = 2027-02-01 e retirada do início antigo das regras já salvas. Folha dos técnicos e Manager App acompanham.
+- Ainda não aplicado em produção.
+
 ## Contrato 2027 v2: texto igual ao que o sistema pratica (08/12/2026)
 
 - **Taxa de rematrícula:** paga pelo Pix gerado no formulário (Asaas), com confirmação automática; sai a chave Pix com comprovante e conferência manual (itens 2.2 e 2.3 e Quadro-Resumo).
