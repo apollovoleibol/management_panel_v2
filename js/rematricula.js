@@ -114,7 +114,8 @@ async function rpc(fn, args) {
 async function reload() { ST.data = await rpc('reenroll_get', { p_token: ST.token }); return ST.data; }
 const athlete = () => ST.data?.athletes.find(a => a.id === ST.athleteId);
 const reen = a => a?.reenrollment || {};
-const stepsDone = a => reen(a).steps || {};
+// Atleta isento (técnico ou equipe administrativa, migração 088/089): a taxa de rematrícula não existe, então a etapa conta como feita
+const stepsDone = a => a.exempt ? { ...(reen(a).steps || {}), pagamento: reen(a).steps?.pagamento || 'isento' } : (reen(a).steps || {});
 // O aceite precisa ser da versão atual do contrato (mesma regra de private.reenroll_missing)
 const missingOf = a => REQUIRED.filter(s => !stepsDone(a)[s] || (s === 'termos' && reen(a).contract_version !== ST.data?.contract) || (s === 'equipe' && (!reen(a).offer_key || (offerOf(reen(a).offer_key)?.day_pick && !reen(a).train_days?.length) || (offerOf(reen(a).offer_key)?.competitive && !reen(a).position))));
 const teamName = id => ST.data?.teams.find(t => t.id === id)?.name || '';
@@ -278,12 +279,12 @@ function hubCard(a) {
   const nDone = REQUIRED.length - miss.length;
   const name = titleName(a.data.full_name);
   let body;
-  const fee = r.fee || {}, o = offerOf(r.offer_key);
+  const fee = feeOf(a), o = offerOf(r.offer_key);
   const turma = `Turma 2027: <b>${esc(o?.label || teamName(r.team_2027_id))}</b>${r.team_2027_id && r.team_2027_id !== a.team?.id ? ' (mudança em análise pela coordenação)' : ''}`;
   if (a.debt?.blocked) body = `<div class="state no debt-state">${icon('alert')}<div><b>Mensalidades de 2026 em aberto: ${ctMoney(a.debt.open_cents)}</b><br>A rematrícula é liberada depois do pagamento, até ${isoToBr(a.debt.deadline)}.</div></div>
     <div class="ath-actions"><button class="btn primary block" type="button" data-debt data-id="${a.id}">Ver o débito e pagar ${icon('arrow')}</button></div>`;
   else if (r.status === 'concluida' && r.enrollment_confirmed) body = `<div class="state ok">${icon('check')}<div><b>Rematrícula confirmada</b>.<br>${turma}</div></div>`;
-  else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('clock')}<div><b>Taxa paga. Falta conferir as pendências de 2026</b>: a rematrícula é confirmada pela administração quando não houver débito em aberto.<br>${turma}</div></div>`;
+  else if (r.status === 'concluida' && fee.status === 'aprovado') body = `<div class="state ok">${icon('clock')}<div><b>${a.exempt ? 'Membro isento, sem taxa' : 'Taxa paga'}. Falta conferir as pendências de 2026</b>: a rematrícula é confirmada pela administração quando não houver débito em aberto.<br>${turma}</div></div>`;
   else if (r.status === 'concluida') body = `<div class="state ok">${icon('clock')}<div><b>Rematrícula enviada</b> em ${fmtDate(r.completed_at)}. Falta pagar a taxa por Pix.<br>${turma}</div></div>
     <div class="ath-actions"><button class="btn primary block" type="button" data-fee data-id="${a.id}">Pagar a taxa por Pix ${icon('arrow')}</button></div>`;
   else if (r.status === 'declinada') body = `<div class="state no">${icon('info')}<div>Vocês informaram em ${fmtDate(r.declined_at)} que <b>não vão continuar em 2027</b>.</div></div>
@@ -311,7 +312,7 @@ function renderStep(push = true) {
   if (a.debt?.blocked) return renderDebtGate(a.id);
   const s = STEPS[ST.step];
   // Concluída: só volta à etapa do Pix enquanto a taxa não foi paga
-  const feeRetry = reen(a).status === 'concluida' && reen(a).fee?.status !== 'aprovado' && s.id === 'pagamento';
+  const feeRetry = reen(a).status === 'concluida' && feeOf(a).status !== 'aprovado' && s.id === 'pagamento';
   if (reen(a).status === 'concluida' && !feeRetry) return renderDone();
   if (reen(a).status === 'declinada') return renderHub();
   const saved = stepsDone(a)[s.id];
@@ -371,7 +372,7 @@ async function submitStep(btn) {
   if (s === 'revisao') return finish(btn);
   if (s === 'pagamento') {
     if (reen(a).status === 'concluida') return renderDone();
-    if (reen(a).fee?.status !== 'aprovado') return showAlert('Pague a taxa por Pix para continuar. A confirmação é automática.');
+    if (feeOf(a).status !== 'aprovado') return showAlert('Pague a taxa por Pix para continuar. A confirmação é automática.');
     ST.step++; return renderStep();
   }
   setBusy(btn, true);
@@ -1146,7 +1147,7 @@ window.addEventListener('pageshow', debtRecheck);
 window.addEventListener('online', debtRecheck);
 
 /* Taxa de rematrícula (Pix) */
-const feeOf = a => reen(a).fee || { status: 'pendente' };
+const feeOf = a => a.exempt ? { status: 'aprovado', exempt: true } : (reen(a).fee || { status: 'pendente' });
 const confirmedOf = a => !!reen(a).enrollment_confirmed;
 const debtOf = a => reen(a).debt_status || 'pendente';
 
@@ -1162,8 +1163,10 @@ async function payCall(action, a, extra = {}) {
   }
   return data;
 }
-function stepPagamento() {
+function stepPagamento(a) {
   stopPayPoll();
+  if (a?.exempt) return `<p class="lead">Você é um <b>membro isento</b> da Apollo: <b>não há taxa de rematrícula nem mensalidade a pagar</b>.</p>
+    <div class="state ok">${icon('check')}<div><b>Taxa de rematrícula: isento.</b><br>É só continuar e concluir a rematrícula.</div></div>`;
   return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a rematrícula é concluída em seguida.</p>
     <div class="card pix">
       <div class="pix-amount"><span>Valor</span><b>R$ 40,00</b><small>antecipação da mensalidade de janeiro: é descontado dela</small></div>
@@ -1213,6 +1216,7 @@ function bindPayBox(a) {
   const check = $('#payCheck'); if (check) check.onclick = async () => { setBusy(check, true); await refreshPay(a, 'state'); setBusy($('#payCheck'), false); };
 }
 function bindPagamento(a) {
+  if (a.exempt) return;
   if (feeOf(a).status === 'aprovado') {
     $('#payBox').innerHTML = payBoxHtml({ state: 'paid' });
     autoFinish(a).then(ok => { if (ok && ST.screen === 'step' && STEPS[ST.step]?.id === 'pagamento') renderDone(); }, () => { /* sessão expirada: já tratada */ });
@@ -1226,12 +1230,12 @@ function stepRevisao(a) {
   const done = stepsDone(a), r = reen(a), o = offerOf(r.offer_key), miss = missingOf(a);
   const items = [['cadastro', 'Dados cadastrais revisados'], ['endereco', 'Endereço preenchido'], ['saude', 'Anamnese respondida'],
     ['equipe', `Turma 2027: ${o ? `${o.label}${o.day_pick && r.train_days?.length ? ` (${r.train_days.map(d => DAY_NAME[d] || d).join(' e ')})` : ''}${o.competitive && r.position ? ` · ${r.position}` : ''} · ${ctMoney(ctCheia(o.fee_cents))}/mês (${ctMoney(o.fee_cents)} até o vencimento)` : '—'}`], ['termos', `Contrato aceito${r.image_consent === false ? ' (sem uso de imagem)' : ''}`],
-    ['pagamento', 'Taxa de rematrícula paga por Pix']];
+    ['pagamento', a.exempt ? 'Taxa de rematrícula: isento (membro da Apollo)' : 'Taxa de rematrícula paga por Pix']];
   const ok = k => !miss.includes(k) && !!done[k];
   return `<p class="lead">${miss.length ? 'Quase lá! Complete os itens pendentes para concluir.' : 'Tudo pronto. Confira o resumo e conclua a rematrícula.'}</p>
     <div class="card"><ul class="summary">${items.map(([k, t]) => `<li class="${ok(k) ? '' : 'miss'}">${ok(k) ? icon('check') : icon('x')}<span>${esc(t)}</span>
       <button class="go" type="button" data-edit-step="${k}">${ok(k) ? 'Editar' : 'Preencher'}</button></li>`).join('')}</ul></div>
-    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> com a taxa paga e sem pendências de 2026.</p>`;
+    <p class="small muted">Ao concluir, o cadastro do(a) atleta é atualizado. A rematrícula fica <b>confirmada</b> ${a.exempt ? 'por você ser membro isento' : 'com a taxa paga'} e sem pendências de 2026.</p>`;
 }
 function bindRevisao() {
   $$('[data-edit-step]').forEach(b => b.onclick = () => { ST.step = STEPS.findIndex(s => s.id === b.dataset.editStep); renderStep(); });
@@ -1250,10 +1254,10 @@ function renderDone() {
   const a = athlete(), r = reen(a), o = offerOf(r.offer_key), fee = feeOf(a);
   const pending = ST.data.athletes.filter(x => !['concluida', 'declinada'].includes(reen(x).status) && x.id !== a.id);
   const moved = r.team_2027_id && r.team_2027_id !== a.team?.id;
-  const confirmed = !!r.enrollment_confirmed, paid = fee.status === 'aprovado', bad = false;
+  const confirmed = !!r.enrollment_confirmed, paid = fee.status === 'aprovado', bad = false, exempt = !!a.exempt;
   const title = confirmed ? 'Rematrícula confirmada!' : paid ? 'Rematrícula enviada!' : 'Falta pagar a taxa';
   const msg = confirmed ? `<b>${esc(titleName(a.data.full_name))}</b> está com a matrícula renovada para 2027${o ? ` na turma <b>${esc(o.label)}</b>` : ''}.`
-    : paid ? `Recebemos a rematrícula e o pagamento da taxa de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}. Ela fica <b>confirmada</b> depois que a administração conferir que não há pendências de 2026.${r.debt_status === 'pendente' && r.debt_note ? ` Pendência informada: <b>${esc(r.debt_note)}</b>.` : ''}${moved ? ' O pedido de mudança de turma também passa pela coordenação.' : ''}`
+    : paid ? `Recebemos a rematrícula${exempt ? '' : ' e o pagamento da taxa'} de <b>${esc(titleName(a.data.full_name))}</b>${o ? ` para a turma <b>${esc(o.label)}</b>` : ''}${exempt ? ', como membro isento (sem taxa de rematrícula)' : ''}. Ela fica <b>confirmada</b> depois que a administração conferir que não há pendências de 2026.${r.debt_status === 'pendente' && r.debt_note ? ` Pendência informada: <b>${esc(r.debt_note)}</b>.` : ''}${moved ? ' O pedido de mudança de turma também passa pela coordenação.' : ''}`
     : `Recebemos os dados de <b>${esc(titleName(a.data.full_name))}</b>. Falta pagar a taxa de R$ 40,00 por Pix para a rematrícula ser confirmada.`;
   $('#app').innerHTML = `<section class="screen done">
     <div class="seal">${paid ? icon('check') : icon('clock')}</div>

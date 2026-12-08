@@ -33,3 +33,19 @@ test('tela do atleta oferece as duas opções de isento', () => {
   assert.match(ops, /value="isento:administrativo"/);
   assert.match(ops, /billing_athlete_exempt_set/);
 });
+
+const reen = readFileSync(new URL('./js/rematricula.js', import.meta.url), 'utf8');
+const m089 = readFileSync(new URL('./supabase/migrations/089_rematricula_isento.sql', import.meta.url), 'utf8');
+test('rematrícula: o servidor informa a isenção de cada atleta (089) sem reescrever a função à mão', () => {
+  assert.match(m089, /''exempt'', private\.athlete_exempt\(a\.id\)/);
+  assert.match(m089, /pg_get_functiondef\('public\.reenroll_get\(text\)'::regprocedure\)/);
+  assert.match(m089, /if v_new = v_def then raise exception/);
+});
+test('rematrícula: isento vê o aviso, não vê Pix nem R$ 40 e pode concluir', () => {
+  assert.match(reen, /membro isento/);
+  assert.match(reen, /const feeOf = a => a\.exempt \? \{ status: 'aprovado', exempt: true \}/);
+  assert.match(reen, /const stepsDone = a => a\.exempt/);
+  assert.match(reen, /function bindPagamento\(a\) \{\s*\n?\s*if \(a\.exempt\) return;/);
+  // nenhuma leitura direta da taxa que ignore a isenção
+  assert.doesNotMatch(reen, /reen\(a\)\.fee\?\.status/);
+});
