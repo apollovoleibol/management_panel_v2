@@ -31,8 +31,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
    Espaços e alturas acompanham a altura da tela (vh), então o menu inteiro cabe nas telas de notebook (≥ 700 px). */
 .sidebar{position:fixed;inset:0 auto 0 0;width:244px;background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;z-index:30;padding:clamp(12px,2.6vh,24px) 14px clamp(10px,1.8vh,16px);overflow:hidden}
 /* Marca: logo à esquerda, fio vertical e o nome do produto; o ciclo fica logo abaixo, também à esquerda */
-.brand{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(7px,1.4vh,12px);padding:clamp(0px,.5vh,4px) 12px clamp(8px,1.8vh,18px);margin:0 -2px clamp(4px,.8vh,8px);border-bottom:1px solid var(--nav-line);flex-shrink:0}
-.brand-row{display:flex;align-items:center;gap:12px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:clamp(7px,1.4vh,12px);padding:clamp(0px,.5vh,4px) 12px clamp(8px,1.8vh,18px);margin:0 -2px clamp(4px,.8vh,8px);border-bottom:1px solid var(--nav-line);flex-shrink:0}
+.brand-row{display:flex;align-items:center;justify-content:center;gap:12px}
 .brand img{height:clamp(24px,3.6vh,32px);width:auto;display:block}
 .brand-sep{width:1px;height:clamp(16px,2.6vh,22px);background:color-mix(in srgb,var(--nav-muted) 50%,transparent);flex-shrink:0}
 .brand-name{font-size:12px;line-height:1;letter-spacing:3.5px;color:var(--nav-ink);font-weight:600}
