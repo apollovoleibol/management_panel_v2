@@ -1,14 +1,14 @@
--- 080 · Comunicados: o Huddle manda um aviso escrito para a família, com confirmação de leitura.
+-- 080 · Comunicados: o Huddle manda um aviso escrito para atletas e responsáveis, com confirmação de leitura.
 --   * Público: todos os atletas ativos, um núcleo (training_locations) ou uma equipe.
 --   * Quem envia: administração e coordenação para qualquer público; técnico só para uma equipe dele.
 --     Atendimento e financeiro só leem. A regra fica aqui, pelo papel (v2_role), não pela permissão de página:
 --     o Manager App pode chamar as mesmas funções depois.
 --   * Quem recebe é gravado no envio (atleta e equipe daquele dia). Atleta que entra depois não recebe o antigo.
---   * Leitura por atleta: basta uma pessoa da família abrir. Atleta sem conta de família ligada aparece à parte
+--   * Leitura por atleta: basta uma conta ligada ao atleta abrir. Atleta sem conta de atleta ou responsável ligada aparece à parte
 --     ("sem acesso"), para não ser cobrado como "não leu".
 --     O técnico vê leitura só dos atletas das equipes dele.
---   * Texto simples (sem HTML); a tela escapa tudo. Tirar do ar esconde da família e mantém o registro.
---   * Aviso no celular fica para depois (push das famílias ainda não existe).
+--   * Texto simples (sem HTML); a tela escapa tudo. Tirar do ar esconde da Área do Atleta e mantém o registro.
+--   * Aviso no celular fica para depois (push para atletas e responsáveis ainda não existe).
 begin;
 
 create table if not exists public.v2_announcements (
@@ -50,7 +50,7 @@ language sql stable security definer set search_path = '' as $$
   select tc.team_id from public.team_coaches tc where tc.coach_id = (select auth.uid())
 $$;
 
--- Atleta com alguma conta de família ligada (v2_athlete_access): só esses têm como ler
+-- Atleta com alguma conta ligada (dele ou do responsável) (v2_athlete_access): só esses têm como ler
 create or replace function private.ann_has_access(p_athlete uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.v2_athlete_access x where x.athlete_id = p_athlete)
@@ -160,7 +160,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- ─── Área do Atleta: comunicados de todos os atletas da família, dos últimos 90 dias ───
+-- ─── Área do Atleta: comunicados de todos os atletas da conta, dos últimos 90 dias ───
 create or replace function public.my_announcements() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(x order by x ->> 'created_at' desc), '[]'::jsonb) from (
@@ -172,7 +172,7 @@ language sql stable security definer set search_path = '' as $$
     group by a.id order by a.created_at desc limit 40) s
 $$;
 
--- Abriu: marca lido para os atletas da família que receberam
+-- Abriu: marca lido para os atletas da conta que receberam
 create or replace function public.announcement_read(p_id bigint) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare v_n int;

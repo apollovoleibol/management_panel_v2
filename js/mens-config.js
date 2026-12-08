@@ -120,7 +120,7 @@ function mensSettingsTab() {
           <div class="field"><label for="msWaLate">Inadimplente (com Pix Copia e Cola)</label><textarea class="input" id="msWaLate" rows="6" data-ms-cfg="wa_overdue" ${dis}>${esc(d.wa_overdue)}</textarea></div>
           <div class="ms-wa-preview"><span>Prévia</span><div class="ms-bubble" id="msWaLatePrev">${esc(preview(d.wa_overdue)).replace(/\n/g, '<br>')}</div></div>
           <div class="field"><label for="msWaLink">Inadimplente sem Pix disponível (vai o link de pagamento)</label><textarea class="input" id="msWaLink" rows="4" data-ms-cfg="wa_overdue_link" ${dis}>${esc(d.wa_overdue_link)}</textarea></div>
-          <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Cartão recorrente que falhou (o Asaas não gera Pix para cobrança de cartão) e débito de 2026 cuja família ainda não gerou o Pix na rematrícula: a mensagem leva o link.</div></div>
+          <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Cartão recorrente que falhou (o Asaas não gera Pix para cobrança de cartão) e débito de 2026 cujo Pix ainda não foi gerado na rematrícula: a mensagem leva o link.</div></div>
           <div class="field"><label for="msWaSoonPix">A vencer, com o Pix Copia e Cola (mensalidade por Pix)</label><textarea class="input" id="msWaSoonPix" rows="5" data-ms-cfg="wa_reminder_pix" ${dis}>${esc(d.wa_reminder_pix)}</textarea></div>
           <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Mensalidade ainda em dia paga por Pix: o código é o mesmo que o Asaas gerou na criação da cobrança.</div></div>
           <div class="field"><label for="msWaSoon">A vencer, sem Pix (cartão ou Pix indisponível: vai o link)</label><textarea class="input" id="msWaSoon" rows="4" data-ms-cfg="wa_reminder" ${dis}>${esc(d.wa_reminder)}</textarea></div>
@@ -227,7 +227,7 @@ function mensPlansTab() {
           <td class="ms-col-active"><label class="toggle" title="${p.active ? 'Plano ativo: aparece na matrícula e na rematrícula' : 'Plano desativado: não aparece para novas escolhas'}"><input type="checkbox" data-ms-plan="${i}" data-k="active" ${p.active ? 'checked' : ''} ${dis} aria-label="Plano ativo"><span></span></label></td>
           <td class="row-actions">${p.key && p.athletes ? '' : `<button class="btn sm ghost" data-act="ms-plan-del" data-i="${i}" title="Remover opção" ${dis}>${icon('trash')}</button>`}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nenhuma opção cadastrada para esta equipe.</td></tr>'}
         </tbody></table></div>
-        <div class="ms-plan-foot"><button class="btn sm" data-act="ms-plan-add" data-team="${esc(t.id)}" data-edit ${dis}>${icon('plus')} Adicionar opção</button>${list.some(x => x.p.isNew && !x.p.active) ? '<small class="hint">Opção nova criada desativada (ciclo em rematrícula): ligue o toggle quando quiser que ela apareça para as famílias.</small>' : ''}<span class="spacer"></span>
+        <div class="ms-plan-foot"><button class="btn sm" data-act="ms-plan-add" data-team="${esc(t.id)}" data-edit ${dis}>${icon('plus')} Adicionar opção</button>${list.some(x => x.p.isNew && !x.p.active) ? '<small class="hint">Opção nova criada desativada (ciclo em rematrícula): ligue o toggle quando quiser que ela apareça para atletas e responsáveis.</small>' : ''}<span class="spacer"></span>
           ${dirty ? `<button class="btn sm ghost" data-act="ms-plan-undo" data-team="${esc(t.id)}">Desfazer</button>` : ''}<button class="btn sm primary" data-act="ms-plan-save" data-team="${esc(t.id)}" data-edit ${dirty ? '' : 'disabled'}>${icon('check')} Salvar ${esc(t.name)}</button></div></div>` : ''}
     </article>`;
   };
@@ -272,7 +272,7 @@ async function mensPlanSave(teamId, el) {
   loadingBtn(el, false);
 }
 
-// Nova opção de plano para uma equipe. No ciclo em rematrícula ela nasce desativada (não aparece para as famílias até ligar o toggle).
+// Nova opção de plano para uma equipe. No ciclo em rematrícula ela nasce desativada (não aparece para atletas e responsáveis até ligar o toggle).
 function mensPlanAdd(teamId, freqWanted = 0) {
   const season = mensPlanSeason(), plans = MENS_CFG.plans[season] || [], t = teamOf(teamId); if (!t) return;
   const used = plans.filter(p => p.team_id === t.id).map(p => p.freq), freq = freqWanted || [1, 2, 3, 4, 5].find(n => !used.includes(n)) || 1;
@@ -293,7 +293,7 @@ function mensPlanNew() {
   openDialog(dHead('Planos', 'Novo plano', `Escolha a equipe e a frequência. Os dias, o horário e o valor você completa na linha que vai aparecer na equipe, e então salva.`) + `<div class="d-body">
     <div class="field"><label for="msPnTeam">Equipe *</label><select class="select" id="msPnTeam"><option value="">Escolha a equipe…</option>${teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}</select></div>
     <div class="field"><label for="msPnFreq">Frequência</label><select class="select" id="msPnFreq">${[1, 2, 3, 4, 5].map(n => `<option value="${n}">${n}x por semana</option>`).join('')}</select></div>
-    ${(MENS_CFG.plans[mensPlanSeason()] || []).some(p => p.reenrollSeason) ? `<div class="banner note">${icon('info')}<span>O ciclo ${mensPlanSeason()} está em rematrícula: o plano novo é criado <b>desativado</b>. Ligue o toggle "Ativo" quando ele puder aparecer para as famílias.</span></div>` : ''}
+    ${(MENS_CFG.plans[mensPlanSeason()] || []).some(p => p.reenrollSeason) ? `<div class="banner note">${icon('info')}<span>O ciclo ${mensPlanSeason()} está em rematrícula: o plano novo é criado <b>desativado</b>. Ligue o toggle "Ativo" quando ele puder aparecer para atletas e responsáveis.</span></div>` : ''}
     <div class="err" id="msPnErr" role="alert"></div></div>
     <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="msPnGo">${icon('plus')} Adicionar à equipe</button></div>`);
   $('#msPnGo').onclick = () => { const id = $('#msPnTeam').value; if (!id) return $('#msPnErr').textContent = 'Escolha a equipe.'; closeDialog(); mensPlanAdd(id, Number($('#msPnFreq').value)); };

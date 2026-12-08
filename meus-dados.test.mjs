@@ -48,7 +48,7 @@ test('telas ligadas: aba Meus dados, aviso na Início e fila no Huddle', () => {
   assert.match(live, /window\.PortalProfile \? window\.PortalProfile\.attention\(athlete\) : ''/);
   assert.ok(html.indexOf('js/portal-profile.js') < html.indexOf('js/athlete-live.js'), 'carrega antes do portal');
   assert.match(readFileSync('js/portal-profile.js', 'utf8'), /novalidate/, 'mensagens do servidor, não do navegador');
-  assert.match(readFileSync('js/home.js', 'utf8'), /profileReviewTasks\(\)\.forEach\(add\)/);
+  assert.match(readFileSync('js/inbox.js', 'utf8'), /profileReviewTasks\(\)/);
   assert.ok(idx.indexOf('js/profile-review.js') > idx.indexOf('js/home.js') && idx.indexOf('js/profile-review.js') < idx.indexOf('js/main.js'));
   assert.match(readFileSync('js/profile-review.js', 'utf8'), /\['admin', 'coordination', 'attendance'\]\.includes/, 'mesmos perfis do servidor');
 });
@@ -56,7 +56,7 @@ test('telas ligadas: aba Meus dados, aviso na Início e fila no Huddle', () => {
 test('migração 078: regras que protegem o cadastro', () => {
   const sql = readFileSync('supabase/migrations/078_meus_dados.sql', 'utf8');
   assert.match(sql, /if private\.profile_busy\(p_athlete\) then/, 'rematrícula em andamento bloqueia a edição');
-  assert.match(sql, /private\.v2_portal_link\(p_athlete\)/, 'só a família vinculada');
+  assert.match(sql, /private\.v2_portal_link\(p_athlete\)/, 'só a conta vinculada');
   assert.match(sql, /private\.v2_role\(\) in \('admin', 'coordination', 'attendance'\)/, 'técnico não aprova nem lê');
   assert.doesNotMatch(sql, /alter table public\.athletes/, 'sem colunas novas no atleta (061 concede coluna a coluna)');
 });

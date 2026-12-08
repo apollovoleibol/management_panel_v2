@@ -1,4 +1,4 @@
--- 078 · Meus dados: a família mantém o cadastro pela Área do Atleta.
+-- 078 · Meus dados: atleta ou responsável mantém o cadastro pela Área do Atleta.
 --   * Muda na hora, com histórico: contato (WhatsApp e e-mail), endereço, contato de emergência e ficha de saúde.
 --   * Vai para aprovação no Huddle: nome, data de nascimento, CPF do atleta, nome e CPF do responsável (troca de responsável).
 --   * Mesmas regras e formatos da rematrícula (funções private.reenroll_*), sempre no servidor.
@@ -6,7 +6,7 @@
 --     grava no atleta o que foi enviado no formulário e apagaria uma edição feita aqui no meio do caminho.
 --   * Pagador alterado: billing_customers acompanha (nome, e-mail, WhatsApp) e fica marcado para o Asaas
 --     (billing-reenroll envia a atualização). CPF de quem paga trocado com mensalidade ativa vira falha registrada.
---   * O técnico não lê o histórico (tem CPF e saúde). A família lê só o próprio, sem os valores.
+--   * O técnico não lê o histórico (tem CPF e saúde). A Área do Atleta lê só o próprio, sem os valores.
 begin;
 
 alter table public.billing_customers
@@ -91,7 +91,7 @@ begin
   return jsonb_build_object('payer_changed', true, 'doc_changed', v_new ->> 'doc' is distinct from v_old ->> 'doc', 'open_subscription', v_open);
 end $$;
 
--- CPF mascarado para a família: só os 2 últimos dígitos
+-- CPF mascarado na Área do Atleta: só os 2 últimos dígitos
 create or replace function private.profile_mask_cpf(p text) returns text
 language sql immutable set search_path = '' as $$
   select case when length(private.reenroll_digits(p)) = 11 then '***.***.***-' || right(private.reenroll_digits(p), 2) end $$;
@@ -108,7 +108,7 @@ language sql stable security definer set search_path = '' as $$
     (select max(c.created_at) from public.v2_profile_changes c where c.athlete_id = p_athlete and c.section = 'saude' and c.status = 'aplicado'),
     (select max(r.completed_at) from public.reenrollments r where r.athlete_id = p_athlete and r.status = 'concluida')) $$;
 
--- ─── Família: leitura ───
+-- ─── Área do Atleta: leitura ───
 create or replace function public.my_profile(p_athlete uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare a public.athletes; p public.v2_profile_changes; v_health timestamptz;
@@ -139,7 +139,7 @@ begin
       from (select * from public.v2_profile_changes where athlete_id = p_athlete and status <> 'cancelado' order by created_at desc limit 12) c), '[]'::jsonb));
 end $$;
 
--- ─── Família: gravação ───
+-- ─── Área do Atleta: gravação ───
 create or replace function public.my_profile_save(p_athlete uuid, p_section text, p_data jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare

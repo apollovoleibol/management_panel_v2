@@ -43,7 +43,7 @@ test('approved refunds wait visibly for the Asaas and disappear once refunded', 
 
 test('reviewing a plain request shows the fee and approving sends only the exit id', async () => {
   const f = fixture(); await f.api.billPackagesLoad(true); f.api.billPkReview('e1');
-  assert.match(f.state.dialog, /Taxa de saída \(20%\)/); assert.match(f.state.dialog, /R\$ 99,30/); assert.match(f.state.dialog, /Devolver à família[\s\S]*R\$ 397,20/); assert.doesNotMatch(f.state.dialog, /pkExempt/);
+  assert.match(f.state.dialog, /Taxa de saída \(20%\)/); assert.match(f.state.dialog, /R\$ 99,30/); assert.match(f.state.dialog, /Devolver a quem pagou[\s\S]*R\$ 397,20/); assert.doesNotMatch(f.state.dialog, /pkExempt/);
   await f.el('#pkApprove').onclick();
   assert.match(f.state.confirm[0].text, /R\$ 397,20/); assert.match(f.state.confirm[0].text, /não pode ser desfeita/);
   assert.deepEqual(f.calls, [{ action: 'exit_approve', exitId: 'e1', exemptionAccepted: false }]);
@@ -64,7 +64,7 @@ test('a claimed exemption only waives the fee after the staff confirms the docum
 
 test('regret within seven days is a full refund without a fee line to discuss', async () => {
   const f = fixture({ exits: [exit({ exemption: 'arrependimento', months_used: 0, used_cents: 0, balance_cents: 79650, fee_percent: 0, fee_cents: 0, refund_cents: 79650 })] }); await f.api.billPackagesLoad(true); f.api.billPkReview('e1');
-  assert.match(f.state.dialog, /devolução integral, sem taxa/); assert.doesNotMatch(f.state.dialog, /pkExempt/); assert.match(f.state.dialog, /Devolver à família[\s\S]*R\$ 796,50/);
+  assert.match(f.state.dialog, /devolução integral, sem taxa/); assert.doesNotMatch(f.state.dialog, /pkExempt/); assert.match(f.state.dialog, /Devolver a quem pagou[\s\S]*R\$ 796,50/);
 });
 
 test('the second factor is asked once and the call repeats; a refusal stays on screen', async () => {

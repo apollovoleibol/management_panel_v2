@@ -378,7 +378,7 @@ Deno.serve(async request => {
         const q = await asaas(`/payments/${encodeURIComponent(row.asaas_payment_id)}/pixQrCode`).catch(() => null);
         if (q?.payload) return json(200, { payload: q.payload, valueCents: Math.round(Number(remote.value) * 100) });
       }
-      return json(409, { error: 'A família ainda não gerou o Pix do débito: a mensagem leva o link da rematrícula.' });
+      return json(409, { error: 'O Pix do débito ainda não foi gerado: a mensagem leva o link da rematrícula.' });
     }
 
     // Cobrança avulsa (uniforme, campeonato, viagem, mensalidade fora da recorrência)

@@ -17,7 +17,7 @@ const billPayTotal = p => p.value_cents ?? 0;
 
 // Situação da mensalidade (assinatura) em linguagem do dia a dia
 function billSubState(s) {
-  if (s.status === 'awaiting_choice') return ['Aguardando escolha da família', 'st-warn'];
+  if (s.status === 'awaiting_choice') return ['Aguardando escolha na Área do atleta', 'st-warn'];
   if (s.status === 'choosing') return ['Registrando escolha', 'st-warn'];
   if (s.status === 'canceled') return ['Cancelada', 'st-cancelado'];
   if (s.status === 'expired') return ['Link expirado', 'st-bad'];
@@ -26,7 +26,7 @@ function billSubState(s) {
   return ['Ativa', 'st-ok'];
 }
 function billMethod(s) {
-  if (['awaiting_choice', 'choosing'].includes(s.status)) return '<span class="muted">A família escolhe</span>';
+  if (['awaiting_choice', 'choosing'].includes(s.status)) return '<span class="muted">Escolha na Área do atleta</span>';
   if (s.automatic_mode === 'PIX_AUTOMATIC') return 'Pix Automático';
   return s.method === 'CREDIT_CARD' ? 'Cartão recorrente' : 'Pix mensal';
 }
@@ -105,7 +105,7 @@ function renderBillingLegacy() {
       <td>${billAthleteCell(s.athlete_id, s)}</td><td class="num"><b>${money(s.base_cents ?? s.value_cents)}</b><div class="hint">todo dia ${s.due_day}</div></td>
       <td>${billMethod(s)}</td><td>${billTag(billSubState(s))}</td>
       <td class="row-actions">${linkBtns(null, s)}${s.status === 'active' ? `<button class="btn sm" data-act="bl-sync" data-id="${s.id}" title="Buscar cobranças no Asaas">${icon('refresh')}</button>` : ''}<button class="btn sm danger" data-act="bl-cancel" data-id="${s.id}" data-edit title="Cancelar mensalidade">${icon('x')}</button></td></tr>`).join('')}</tbody></table></div>`
-      : emptyState('Nenhuma mensalidade criada', 'Crie a mensalidade do atleta; a família escolhe a forma de pagamento na Área do atleta.', `<button class="btn primary sm" data-act="bl-new" data-edit>${icon('plus')} Nova mensalidade</button>`);
+      : emptyState('Nenhuma mensalidade criada', 'Crie a mensalidade; o atleta ou o responsável escolhe a forma de pagamento na Área do atleta.', `<button class="btn primary sm" data-act="bl-new" data-edit>${icon('plus')} Nova mensalidade</button>`);
   }
   return `${viewBanner('billing')}
   <div class="page-head"><div><div class="eyebrow">Finanças · atletas</div><h1>Mensalidades</h1><p>Você cria a mensalidade; quem paga escolhe cartão, Pix Automático ou Pix mensal na Área do atleta.</p></div>
@@ -119,7 +119,7 @@ function renderBillingLegacy() {
   ${body}</section>`;
 }
 
-// Nova mensalidade: atleta → quem paga → valor e vencimento. A forma fica com a família.
+// Nova mensalidade: atleta → quem paga → valor e vencimento. A forma fica com o atleta ou o responsável.
 // Chama a função de administração. Se o servidor pedir o segundo fator, abre a confirmação e repete uma vez.
 async function billingErrorCode(error) {
   try { return (await error.context.clone().json()).code || null; } catch { return null; }
@@ -151,8 +151,8 @@ async function billingForm() {
     <div class="field hide" id="blOverrideBox"><label for="blOverride">Por que o valor é diferente do pacote? *</label><input class="input" id="blOverride" maxlength="300" placeholder="Ex.: bolsa parcial, irmãos, valor antigo"></div>
     <p class="hint billing-price-preview" id="blPricePreview" role="status" aria-live="polite"></p>
     <details class="bl-advanced"><summary>Forma de pagamento: Pix mensal (trocar)</summary>
-      <div class="seg" role="group" style="margin-top:10px"><button type="button" class="on" data-m="PIX">Pix mensal</button><button type="button" data-m="FAMILY">A família escolhe</button><button type="button" data-m="CREDIT_CARD">Cartão</button><button type="button" data-m="PIX_AUTOMATIC">Pix Automático</button></div>
-      <p class="hint" id="blMethodHint">Padrão: todo mês o Asaas gera um Pix com vencimento, sem depender da família.</p></details>
+      <div class="seg" role="group" style="margin-top:10px"><button type="button" class="on" data-m="PIX">Pix mensal</button><button type="button" data-m="FAMILY">Escolha na Área do atleta</button><button type="button" data-m="CREDIT_CARD">Cartão</button><button type="button" data-m="PIX_AUTOMATIC">Pix Automático</button></div>
+      <p class="hint" id="blMethodHint">Padrão: todo mês o Asaas gera um Pix com vencimento, sem esperar escolha na Área do atleta.</p></details>
     <div class="err" id="blErr" role="alert"></div>
   </form><div class="d-foot"><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" id="blSave">${icon('check')} Criar mensalidade</button></div>`, 'drawer');
   const f = $('#blForm'); let method = 'PIX', packageBase = null;
@@ -163,7 +163,7 @@ async function billingForm() {
     if (typeof billingRulesPrincipalPreview === 'function') billingRulesPrincipalPreview(v, method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX', $('#blPricePreview'));
   };
   $('#blValue').addEventListener('input', refresh);
-  const hints = { FAMILY: 'Nenhuma cobrança é gerada até a família escolher a forma na Área do atleta.', PIX: 'Padrão: todo mês o Asaas gera um Pix com vencimento, sem depender da família.',
+  const hints = { FAMILY: 'Nenhuma cobrança é gerada até o atleta ou o responsável escolher a forma na Área do atleta.', PIX: 'Padrão: todo mês o Asaas gera um Pix com vencimento, sem esperar escolha na Área do atleta.',
     CREDIT_CARD: 'Você envia um link seguro para cadastrar o cartão uma vez.', PIX_AUTOMATIC: 'O pagador autoriza uma vez no banco, pela Área do atleta.' };
   f.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { method = b.dataset.m; f.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('on', x === b)); $('#blMethodHint').textContent = hints[method]; refresh(); });
   $('#blAth').onchange = async () => {
@@ -202,7 +202,7 @@ async function billingForm() {
       if (error) { let msg = error.message; try { msg = (await error.context.json()).error || msg; } catch { } throw new Error(msg); }
       closeDialog(); BILL_VIEW.tab = 'subs'; await billingLoad(true);
       const sub = BILL.subs.find(s => s.id === data.id);
-      toast(method === 'FAMILY' ? 'Mensalidade criada. Avise a família para escolher a forma de pagamento.' : 'Mensalidade criada.');
+      toast(method === 'FAMILY' ? 'Mensalidade criada. Peça ao responsável (ou ao atleta adulto) que escolha a forma de pagamento.' : 'Mensalidade criada.');
       if (sub && (method === 'FAMILY' || data.checkoutUrl || data.invoiceUrl)) billingShare(sub, data.checkoutUrl || data.invoiceUrl || null);
     } catch (e) {
       err.textContent = e.message; btn.disabled = false; btn.innerHTML = `${icon('check')} Criar mensalidade`;

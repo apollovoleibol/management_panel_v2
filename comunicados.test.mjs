@@ -32,6 +32,6 @@ test('migração 080: regras de envio e leitura', () => {
   const sql = read('supabase/migrations/080_comunicados.sql');
   assert.match(sql, /v_role not in \('admin', 'coordination', 'coach'\)/, 'atendimento e financeiro não enviam');
   assert.match(sql, /v_role = 'coach' and \(p_scope <> 'team' or not exists \(select 1 from public\.team_coaches tc where tc\.coach_id = \(select auth\.uid\(\)\) and tc\.team_id = p_target\)\)/, 'sem o furo do NULL no "not in"');
-  assert.match(sql, /private\.v2_portal_link\(r\.athlete_id\)/, 'família só lê os próprios');
+  assert.match(sql, /private\.v2_portal_link\(r\.athlete_id\)/, 'cada conta lê só os próprios atletas');
   assert.match(sql, /revoke all on public\.v2_announcements, public\.v2_announcement_recipients from public, anon, authenticated/);
 });
