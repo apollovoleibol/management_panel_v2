@@ -85,6 +85,7 @@ async function portalLoad() {
   await window.PortalBilling.load();
   portalRender();
   window.ApolloPwa?.invite();
+  window.PortalEval?.start();
 }
 function portalClearSkeleton() {
   portal$('#main').setAttribute('aria-busy', 'false');
@@ -133,7 +134,7 @@ function portalHome(athlete, team) {
       ${next?.note ? `<div class="meta"><span>${portalEsc(next.note)}</span></div>` : ''}
       <div class="meta"><span>${portalEsc(loc?.venue || loc?.name || '')}</span><span>${portalEsc(loc?.address || '')}</span></div>
       ${next ? portalAbsenceButton(athlete, next.date, true) : ''}</section>
-    ${window.PortalAnnouncements ? window.PortalAnnouncements.section() : ''}${portalAttention(athlete)}${window.PortalProfile ? window.PortalProfile.attention(athlete) : ''}
+    ${window.PortalEval ? window.PortalEval.section() : ''}${window.PortalAnnouncements ? window.PortalAnnouncements.section() : ''}${portalAttention(athlete)}${window.PortalProfile ? window.PortalProfile.attention(athlete) : ''}
   </div><div class="stack"><section class="panel panel-pad"><h2>Presença registrada</h2>
     <div class="mini-stats"><div><b>${attendance.filter(x => x.status === 'present').length}</b><small>presenças</small></div>
     <div><b>${attendance.filter(x => x.status === 'absent').length}</b><small>faltas</small></div>

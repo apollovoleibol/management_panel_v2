@@ -110,3 +110,24 @@ label.pr-item:hover{background:var(--surface-2)}
   .pr-rate-f .pix{grid-column:1/-1}
   .head-actions .pr-month{width:100%;justify-content:space-between}
 }
+
+/* Bonificação (migração 085) */
+.pb{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:8px}
+.pb-row{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:12px;align-items:start;padding:12px 14px;border-top:1px solid var(--line-2)}
+.pb-row:first-child{border-top:0}
+.pb-main b{display:block;font-size:13.5px}
+.pb-main small{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:2px}
+.pb-sub{margin-top:4px !important}
+.pb-res{font-size:12.5px;text-align:right;max-width:210px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.pb-pct{text-align:right;font-weight:700;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pb-pct.ok{color:var(--ok)}.pb-pct.bad{color:var(--brand-ink)}
+.pb-row.is-met{background:color-mix(in srgb,var(--ok-soft) 45%,transparent)}
+.pb-row.is-bad{background:color-mix(in srgb,var(--brand-soft) 55%,transparent)}
+.pb-total{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;padding:12px 14px;background:var(--surface-2);border-top:1px solid var(--line)}
+.pb-total small{display:block;font-size:11.5px;color:var(--muted)}
+.pb-total strong{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.pb-total .tot strong{font-size:18px}
+.pb-det{margin-top:6px;font-size:12px}
+.pb-det summary{cursor:pointer;color:var(--info);font-weight:600}
+.pb-det ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;color:var(--ink-2)}
+@media (max-width:620px){.pb-row{grid-template-columns:minmax(0,1fr) 54px}.pb-res{grid-column:1;text-align:left;max-width:none}.pb-pct{grid-row:1;grid-column:2}}
