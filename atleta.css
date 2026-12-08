@@ -37,7 +37,6 @@
 @media(prefers-reduced-motion:reduce){.login-apollo,.login-huddle,.login-divider,.login-description,.login-card,.login-brand .login-version{animation:none;will-change:auto}.login-brand::after{animation:none;will-change:auto}.login-brand::after,.login-apollo,.login-lockup,.login-version,.login-side{transition:none}}
 .login-brand .login-version{position:relative;z-index:1;align-self:end;color:#a4a8c4;font-size:12px}
 .login-side{position:absolute;z-index:3;top:68%;left:50%;transform:translate(-50%,-50%);width:min(280px,calc(100% - 40px));display:flex;align-items:center;justify-content:center}
-.login-side:has(.choice){top:61%}
 .login-card{width:min(280px,100%);color:#fff}
 .login-card h2{font-size:24px;letter-spacing:-.5px;margin:0 0 6px;color:#fff}
 .login-card .eyebrow{color:#a4a8c4}
@@ -57,6 +56,83 @@
 .login-card #logoutBtn:not([hidden]){display:block;margin:14px auto 0;color:#fff}
 #loginMessage:empty{display:none}
 #loginMessage{margin:14px 0 0;color:#c3c6d9;font-size:12px;line-height:1.4;text-align:center}
+
+/* ─── Etapas do login (js/login.js → loginScene) ───
+   home: título + botão do Google. panel: o título recolhe e um painel único ocupa o centro (escolha de área,
+   primeiro acesso, conta sem acesso). Volta do Google (html.login-resume, marcado no <head>): logo já no topo,
+   título escondido e o botão em "Validando acesso..." no centro até a rota sair. */
+.login-lockup{transition:opacity .45s ease,transform .6s cubic-bezier(.22,1,.36,1),visibility 0s}
+.login.scene-panel .login-lockup,html.login-resume .login:not(.scene-home) .login-lockup{opacity:0;transform:translateY(-12px);visibility:hidden;pointer-events:none;transition:opacity .22s ease,transform .3s ease,visibility 0s .3s}
+.login.access-granted .login-lockup{transition:opacity .5s ease .25s}
+html.login-resume .login:not(.scene-home):not(.scene-panel) .login-side{top:50%}
+html.login-resume .login-apollo{animation:login-fade .5s ease both}
+html.login-resume .login-card{animation-delay:.12s}
+/* Na volta, o título (se a sessão não valer) entra junto com o botão, nunca depois */
+html.login-resume .login-huddle{animation-delay:.05s}
+html.login-resume .login-divider{animation-delay:.12s}
+html.login-resume .login-description{animation-delay:.18s}
+html.login-resume .login-brand .login-version{animation-delay:.25s}
+@keyframes login-fade{from{opacity:0}to{opacity:1}}
+.login.scene-panel .login-side{inset:0;transform:none;width:auto;display:block;overflow-y:auto;overscroll-behavior:contain;padding:max(132px,calc(50vh - 230px)) 16px 48px;padding-top:max(132px,calc(50svh - 230px))}
+.login.scene-panel .login-card{width:min(400px,100%);margin:0 auto}
+.login .login-ghost.login-card{position:fixed;z-index:4;margin:0;pointer-events:none;animation:none}
+
+/* Painel único */
+.ax{background:rgba(13,17,45,.72);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:28px 22px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+.ax-icon{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.ax-icon svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.login-card .ax-title{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.3px;color:#fff}
+.ax-sub{margin:6px 0 0;color:#b9bdd3;font-size:14px;line-height:1.5}
+.ax-rows{margin:18px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden;text-align:left}
+.ax-rows>div{padding:12px 14px;background:rgba(255,255,255,.035)}
+.ax-rows>div+div{border-left:1px solid rgba(255,255,255,.1)}
+.ax-rows dt{font-size:12px;line-height:1.35;color:#9ea3c0}
+.ax-rows dd{margin:4px 0 0;font-size:14px;line-height:1.35;font-weight:600;color:#fff}
+.ax-text .ax-rows{grid-template-columns:1fr}
+.ax-form+.ax-text{margin-top:6px}
+.ax-text .ax-rows>div+div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}
+.ax-text .ax-rows dd{font-weight:400;color:#dfe1ec}
+.ax-text>p{margin:10px 0 0;color:#dfe1ec;font-size:14px;line-height:1.55}
+.ax-form{margin-top:20px;text-align:left}
+.ax-label.ax-gap{margin-top:14px}
+.ax-label{display:block;margin:0 0 6px 2px;font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ea3c0}
+.ax-input{width:100%;height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 16px;font:500 20px/1 'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:1.5px;text-align:center;transition:border-color .15s,box-shadow .15s}
+.ax-input::placeholder{color:#6d7294;letter-spacing:1.5px}
+.ax-input:focus{outline:none;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.12)}
+.ax-msg{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.45;text-align:center}
+.ax-msg:empty{display:none}
+.ax-msg.is-error{color:#ffc2bd;background:rgba(238,64,54,.16)}
+.ax-msg.is-ok{color:#bff3d2;background:rgba(37,211,102,.14)}
+.ax-btn{display:block;width:100%;height:52px;margin-top:14px;border:0;border-radius:14px;background:#fff;color:#0f1332;font:600 15px/1 'Inter',system-ui,sans-serif;cursor:pointer;transition:transform .15s,opacity .15s}
+.ax-btn:hover:not(:disabled){transform:translateY(-1px)}
+.ax-btn:disabled{opacity:.4;cursor:default}
+.ax-btn:focus-visible,.ax-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ax-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.22);margin-top:10px}
+.ax-more:empty{display:none}
+.ax-account{margin:20px 0 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.08);font-size:12.5px;line-height:1.6;color:#9ea3c0;overflow-wrap:anywhere}
+.ax-account b{color:#dfe1ec;font-weight:500}
+.ax-link{margin-left:8px;padding:0;border:0;background:none;color:#fff;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* Escolha de área (conta com as duas): a área deste endereço vem primeiro, em destaque */
+.ax-options{display:grid;gap:10px;margin-top:20px}
+.ax-option{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px 14px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;text-align:left;font:inherit;cursor:pointer;transition:background .2s ease,border-color .2s ease,transform .2s cubic-bezier(.22,1,.36,1)}
+.ax-option:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.26);transform:translateY(-1px)}
+.ax-option:active{transform:scale(.985)}
+.ax-option:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.ax-option:first-child{background:#fff;border-color:#fff;color:#0f1332}
+.ax-option:first-child:hover{background:#eef0f7;border-color:#eef0f7}
+.ax-option svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ax-option-icon{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.ax-option:first-child .ax-option-icon{background:#0f1332;color:#fff}
+.ax-option-icon svg{width:22px;height:22px}
+.ax-option-text{flex:1;min-width:0;display:grid;gap:3px}
+.ax-option-text b{font-size:15px;font-weight:600;line-height:1.25}
+.ax-option-text small{font-size:12.5px;line-height:1.35;color:#9ea3c0}
+.ax-option:first-child .ax-option-text small{color:#5b6080}
+.ax-chevron{flex:none;width:18px;height:18px;opacity:.5;transition:transform .25s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.ax-option:hover .ax-chevron{transform:translateX(3px);opacity:.9}
+.ax-option.is-chosen .ax-chevron{transform:translateX(6px);opacity:1}
+@media(max-width:360px){.ax{padding:24px 16px 18px}.ax-rows{grid-template-columns:1fr}.ax-rows>div+div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}}
+@media(prefers-reduced-motion:reduce){.login-lockup,.login.scene-panel .login-lockup,html.login-resume .login:not(.scene-home) .login-lockup{transition:none}html.login-resume .login-apollo{animation:none}.ax-option,.ax-chevron{transition:none}}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:12px;margin:18px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .demo-accounts{display:grid;gap:8px;margin-top:10px}

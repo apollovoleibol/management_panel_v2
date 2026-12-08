@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* Endereço oficial do app: /area-do-atleta/ */if(/\.github\.io$/.test(location.hostname)&&!/^\/area-do-atleta\//.test(location.pathname))location.replace('https://apollovoleibol.github.io/area-do-atleta/'+location.pathname.replace(/^.*\//,'').replace(/^index\.html$/,'')+location.search+location.hash);</script>
+<script>/* Volta do Google ou sessão guardada: login curto, sem a abertura longa (atleta.css) */try{if(/[?&]code=/.test(location.search)||localStorage.getItem('sb-hrakdydodcmllwnkmrkg-auth-token'))document.documentElement.classList.add('login-resume')}catch(e){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Apollo · Área do Atleta</title>
 <meta name="theme-color" content="#0f1332">
@@ -15,50 +16,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=Inter:wght@500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@300;400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../styles.css?v=22">
-<link rel="stylesheet" href="../atleta.css?v=2.7">
+<link rel="stylesheet" href="../atleta.css?v=2.8">
 <style>#logoutBtn[hidden]{display:none}
-/* Primeiro acesso (CPF) e conta sem acesso: painel único */
-.login.access-step{overflow-y:auto}
-.login.access-step .login-lockup{visibility:hidden}
-.login.access-step .login-side{position:relative;top:auto;left:auto;transform:none;margin:0 auto;width:min(400px,calc(100% - 32px));padding:max(124px,calc(50vh - 250px)) 0 48px}
-.login.access-step .login-card{width:100%}
-.ax{background:rgba(13,17,45,.72);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:28px 22px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
-.ax-icon{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
-.ax-icon svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.login-card .ax-title{margin:0;font-size:22px;line-height:1.25;font-weight:600;letter-spacing:-.3px;color:#fff}
-.ax-sub{margin:6px 0 0;color:#b9bdd3;font-size:14px;line-height:1.5}
-.ax-rows{margin:18px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden;text-align:left}
-.ax-rows>div{padding:12px 14px;background:rgba(255,255,255,.035)}
-.ax-rows>div+div{border-left:1px solid rgba(255,255,255,.1)}
-.ax-rows dt{font-size:12px;line-height:1.35;color:#9ea3c0}
-.ax-rows dd{margin:4px 0 0;font-size:14px;line-height:1.35;font-weight:600;color:#fff}
-.ax-text .ax-rows{grid-template-columns:1fr}
-.ax-form+.ax-text{margin-top:6px}
-.ax-text .ax-rows>div+div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}
-.ax-text .ax-rows dd{font-weight:400;color:#dfe1ec}
-.ax-text>p{margin:10px 0 0;color:#dfe1ec;font-size:14px;line-height:1.55}
-.ax-form{margin-top:20px;text-align:left}
-.ax-label.ax-gap{margin-top:14px}
-.ax-label{display:block;margin:0 0 6px 2px;font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#9ea3c0}
-.ax-input{width:100%;height:56px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;padding:0 16px;font:500 20px/1 'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:1.5px;text-align:center;transition:border-color .15s,box-shadow .15s}
-.ax-input::placeholder{color:#6d7294;letter-spacing:1.5px}
-.ax-input:focus{outline:none;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.12)}
-.ax-msg{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.45;text-align:center}
-.ax-msg:empty{display:none}
-.ax-msg.is-error{color:#ffc2bd;background:rgba(238,64,54,.16)}
-.ax-msg.is-ok{color:#bff3d2;background:rgba(37,211,102,.14)}
-.ax-btn{display:block;width:100%;height:52px;margin-top:14px;border:0;border-radius:14px;background:#fff;color:#0f1332;font:600 15px/1 'Inter',system-ui,sans-serif;cursor:pointer;transition:transform .15s,opacity .15s}
-.ax-btn:hover:not(:disabled){transform:translateY(-1px)}
-.ax-btn:disabled{opacity:.4;cursor:default}
-.ax-btn:focus-visible,.ax-link:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.ax-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.22);margin-top:10px}
-.ax-more:empty{display:none}
-.ax-account{margin:20px 0 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.08);font-size:12.5px;line-height:1.6;color:#9ea3c0;overflow-wrap:anywhere}
-.ax-account b{color:#dfe1ec;font-weight:500}
-.ax-link{margin-left:8px;padding:0;border:0;background:none;color:#fff;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-@media(max-width:360px){.ax{padding:24px 16px 18px}.ax-rows{grid-template-columns:1fr}.ax-rows>div+div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}}
 .login-app{font-size:clamp(30px,3.4vw,52px)!important;white-space:nowrap}
 @media(max-width:520px){.login-app{font-size:clamp(28px,8.4vw,40px)!important}}
 </style>
@@ -91,7 +52,7 @@
 <script src="../js/finance-db.js?v=22"></script>
 <script src="../js/auth.js?v=27"></script>
 <script src="../js/version.js?v=2.9.7"></script>
-<script src="../js/login-stars.js?v=2.7"></script>
-<script src="../js/login.js?v=2.11"></script>
+<script src="../js/login-stars.js?v=2.8"></script>
+<script src="../js/login.js?v=2.12"></script>
 </body>
 </html>

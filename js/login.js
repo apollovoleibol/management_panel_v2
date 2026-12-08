@@ -11,9 +11,50 @@ const LOGIN_TO = APOLLO_SITE.athleteApp ? { panel: APOLLO_SITE.panel + 'index.ht
 // Link de acesso do WhatsApp aberto no login do Huddle (links antigos): segue para o login do app, com o link
 if (!APOLLO_SITE.athleteApp && /(?:^#|&)acesso=/.test(location.hash || '')) location.replace(APOLLO_SITE.athlete + 'login.html' + location.hash);
 const loginRoot = document.querySelector('.login');
+// Volta do Google ou sessão guardada (marcado no <head>, antes da primeira pintura): sem a abertura longa
+// e sem mostrar "Entrar com Google" enquanto o acesso é conferido
+const loginResuming = !!document.documentElement?.classList?.contains('login-resume');
 let loginPending = false;
 let navigating = false;
 document.getElementById('loginVersion').textContent = APOLLO_VERSION;
+const loginReduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Troca de etapa: 'home' (título + botão do Google) ou 'panel' (painel único, título recolhido).
+// O conteúdo troca na hora (o DOM fica pronto para quem chama); o que estava na tela sai numa cópia que
+// desvanece, e o novo sobe com um pequeno atraso. Se o cartão ainda não apareceu, a entrada normal revela o novo.
+function loginScene(scene, html) {
+  const canAnimate = typeof loginCard.getAnimations === 'function' && !loginReduced()
+    && parseFloat(getComputedStyle(loginCard).opacity) > .05;
+  if (canAnimate) {
+    const rect = loginCard.getBoundingClientRect();
+    const ghost = loginCard.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.inert = true;
+    ghost.classList.add('login-ghost');
+    Object.assign(ghost.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px' });
+    loginRoot.append(ghost);
+    const out = ghost.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px) scale(.985)' }],
+      { duration: 220, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    out.finished.then(() => ghost.remove(), () => ghost.remove());
+  }
+  if (scene === 'panel') { loginRoot.classList.remove('scene-home'); loginRoot.classList.add('scene-panel'); }
+  else { loginRoot.classList.remove('scene-panel'); loginRoot.classList.add('scene-home'); }
+  if (html != null) loginCard.innerHTML = html;
+  if (canAnimate) {
+    const side = loginCard.parentElement;
+    if (side) side.scrollTop = 0;
+    loginCard.style.animation = 'none';
+    loginCard.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 560, delay: 150, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+  }
+  if (typeof Event === 'function') window.dispatchEvent(new Event('login:layout'));
+}
+// "cezar de costa" → "Cezar"
+const loginFirstName = full => {
+  const first = String(full || '').trim().split(/\s+/)[0] || '';
+  return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : '';
+};
 
 function loginStatus(message, isError = false) {
   loginMessage.textContent = message;
@@ -22,7 +63,7 @@ function loginStatus(message, isError = false) {
 function navigateWithTransition(target) {
   if (navigating) return;
   navigating = true;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (loginReduced()) {
     location.replace(target);
     return;
   }
@@ -31,14 +72,24 @@ function navigateWithTransition(target) {
   window.dispatchEvent(new Event('huddle:access-granted'));
   setTimeout(() => location.replace(target), 950);
 }
+// Conta com acesso às duas áreas: a área deste endereço vem primeiro
+const LOGIN_AREAS = {
+  athlete: ['Área do Atleta', 'Treinos, mensalidades e avisos', 'ball'],
+  panel: ['Painel de Gestão', 'Para a equipe Apollo', 'grid']
+};
 function loginChoice() {
-  const name = APOLLO_AUTH.user?.user_metadata?.full_name || APOLLO_AUTH.user?.email || 'você';
-  loginCard.innerHTML = `<div class="eyebrow">Escolha sua área</div><h2>Olá, ${name.replace(/[&<>"']/g, '')}</h2>
-    <div class="choice"><button id="panelChoice">Painel de Gestão</button><button id="athleteChoice">Área do atleta</button></div>
-    <button class="btn ghost mt" id="logoutChoice">Sair</button>`;
-  document.getElementById('panelChoice').onclick = () => navigateWithTransition(LOGIN_TO.panel);
-  document.getElementById('athleteChoice').onclick = () => navigateWithTransition(LOGIN_TO.athlete);
-  document.getElementById('logoutChoice').onclick = apolloSignOut;
+  const meta = APOLLO_AUTH.user?.user_metadata || {};
+  const first = loginFirstName(meta.full_name || meta.name);
+  const order = APOLLO_SITE.athleteApp ? ['athlete', 'panel'] : ['panel', 'athlete'];
+  const options = order.map(key => { const [title, sub, icon] = LOGIN_AREAS[key];
+    return `<button class="ax-option" id="${key}Choice" type="button"><span class="ax-option-icon">${AX_ICON[icon]}</span>`
+      + `<span class="ax-option-text"><b>${title}</b><small>${sub}</small></span>${AX_ICON.chevron}</button>`; }).join('');
+  axShell('user', first ? `Olá, ${accessEsc(first)}` : 'Olá!',
+    `<p class="ax-sub">Sua conta tem acesso às duas áreas.</p><div class="ax-options">${options}</div>`);
+  for (const key of order) document.getElementById(key + 'Choice').onclick = event => {
+    event?.currentTarget?.classList?.add('is-chosen');
+    navigateWithTransition(LOGIN_TO[key]);
+  };
 }
 // ─── Primeiro acesso de atleta ou responsável (migração 084) ───
 // Link pessoal enviado pela secretaria no WhatsApp: login.html#acesso=TOKEN. Fica guardado neste aparelho
@@ -80,12 +131,15 @@ async function accessStatus() {
 const AX_ICON = {
   shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>',
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.4-3.6 4.2-5.5 7.5-5.5s6.1 1.9 7.5 5.5"/></svg>',
+  ball: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M11.1 7.1a16.5 16.5 0 0 1 10.4 3.8M12 12a12.6 12.6 0 0 1-8.4 4.8M16.6 13.6a16.5 16.5 0 0 1-8.7 7.3M20.4 16.8a12.8 12.8 0 0 0-8.4-4.8 13.3 13.3 0 0 1 0-9.5M6.5 4.1a16.5 16.5 0 0 0 1.8 11.1"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+  chevron: '<svg class="ax-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
 };
 const axAccount = () => `<p class="ax-account">Conectado como <b>${accessEsc(APOLLO_AUTH.user?.email || 'conta Google')}</b><button class="ax-link" id="logoutBtn" type="button">Trocar conta</button></p>`;
 function axShell(icon, title, body) {
-  loginRoot.classList.add('access-step');
-  loginCard.innerHTML = `<div class="ax"><div class="ax-icon">${AX_ICON[icon]}</div><h2 class="ax-title">${title}</h2>${body}${axAccount()}</div>`;
+  loginScene('panel', `<div class="ax"><div class="ax-icon">${AX_ICON[icon]}</div><h2 class="ax-title">${title}</h2>${body}${axAccount()}</div>`);
   const out = document.getElementById('logoutBtn');
   if (out) { out.hidden = false; out.onclick = apolloSignOut; }
 }
@@ -221,6 +275,7 @@ async function loginAfterAccess() {
 async function loginRoute() {
   const access = await apolloLoadAccess();
   if (!APOLLO_AUTH.user) {
+    loginHome();
     if (APOLLO_AUTH.googleRequired) loginStatus('Esta sessão não foi criada com Google. Entre com a conta Google cadastrada na Apollo.', true);
     else if (accessLink && !loginMessage.textContent)
       loginStatus('Primeiro acesso: entre com a conta Google que vai usar na Área do Atleta. Se o Google não abrir, abra o link no Chrome ou no Safari.');
@@ -244,6 +299,12 @@ async function loginRoute() {
     }
   }
   loginGo(route);
+}
+// Sessão guardada que não vale mais (ou erro): o botão do Google volta, com o título, numa transição só
+function loginHome() {
+  if (!loginResuming || loginRoot.classList.contains?.('scene-home')) return;
+  setGooglePending(false);
+  loginScene('home');
 }
 
 function setGooglePending(pending) {
@@ -278,4 +339,5 @@ googleBtn.addEventListener('click', async () => {
 document.getElementById('logoutBtn').addEventListener('click', apolloSignOut);
 if (new URL(location.href).searchParams.get('sessao') === 'expirada')
   loginStatus('Sua sessão terminou (por exemplo, ao sair no Manager App com a mesma conta). Entre novamente para continuar.', true);
-loginRoute().catch(() => loginStatus('Não foi possível verificar seu acesso. Confira a conexão e recarregue a página.', true));
+if (loginResuming) setGooglePending(true);
+loginRoute().catch(() => loginHome() || loginStatus('Não foi possível verificar seu acesso. Confira a conexão e recarregue a página.', true));
