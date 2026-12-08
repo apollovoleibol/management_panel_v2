@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## Ranking dos técnicos em pontos (07/12/2026)
+
+- **Manager App 0.31.0:** a página Bonificação ganha o **Ranking do mês**: pódio e lista em **pontos**, com **apelidos do voleibol** no lugar dos nomes. Nenhum valor financeiro e nenhum nome real aparece para os técnicos; a administração vê o nome ao lado do apelido. Pontos de 0 a 100 por critério (chamadas no prazo ÷ vencidas, presença média, nota da Avaliação Mensal com o mínimo de respostas); 2 ou mais substituições pedidas zeram os pontos. Provisório no mês corrente, final com o mês encerrado.
+- Migração **087**: apelidos sorteados uma vez e mantidos (46 disponíveis), `manager_bonus_ranking`. Corrige também a checagem de acesso de `coach_bonus` e `manager_my_bonus` (perfil sem papel passava).
+
+## Plano Isento para técnicos e equipe administrativa (08/12/2026)
+
+- No cadastro do atleta, o plano ganhou o grupo **Isento**: *técnico da Apollo* ou *equipe administrativa da Apollo*. O atleta isento não paga mensalidade, pacote nem a taxa de rematrícula; a frequência e os dias de treino continuam como estão.
+- A isenção é um campo do atleta (não um plano com preço), então "Salvar equipe" e "Sincronizar" em Planos não a desfazem. Fica no registro de auditoria.
+- O banco recusa mensalidade recorrente e pacote para atleta isento; na rematrícula a taxa entra como aprovada ("Isento") e a mensalidade automática é dispensada.
+- Ligar a isenção **não cancela** mensalidade ou pacote que o atleta já tenha: o painel avisa quantos há e a administração cancela em Mensalidades.
+- Migração **088** (não aplicada), teste `plano-isento.test.mjs`. Sem a migração, o painel funciona como antes e a opção Isento dá erro ao salvar.
+
 ## Tendência financeira na Central de avisos (08/12/2026)
 
 - Administração e financeiro ganham duas tendências no sino: **Mensalidades em atraso (valor)** e **Recebido por semana**, com a última semana comparada à média das 4 anteriores e gráfico das 8 semanas.

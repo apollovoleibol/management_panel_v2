@@ -37,3 +37,11 @@ Máximo possível: 20% (5 + 10 + 5). Tudo editável em Huddle → Folha dos téc
 2. A frase "Família Apollo" ainda aparece no cabeçalho da Área do Atleta nesta base (já corrigida na branch da migração 081).
 3. Chamada offline: o horário do aparelho é informado pelo próprio app; um técnico mal-intencionado poderia adiantar o relógio do celular. Fica sinalizada como "offline" na Folha para conferência.
 4. Aviso por push ao técnico (substituição, nota fechada) não foi feito.
+
+## Ranking em pontos (migração 087, Manager App 0.31.0)
+
+- Os técnicos veem a posição de todos em **pontos**, com apelidos do voleibol; nunca valores em reais e nunca nomes (a administração vê o nome ao lado do apelido).
+- Pontos do mês, de 0 a 100 por critério: **Chamadas** = no prazo ÷ vencidas; **Presença** = média do mês; **Avaliação** = nota 0 a 100, só com o mínimo de respostas e a partir de fevereiro de 2027. Máximo 200 em janeiro e 300 depois. 2 ou mais substituições pedidas pelo técnico zeram os pontos.
+- Apelido sorteado uma vez por técnico (`v2_coach_aliases`) e mantido; 46 disponíveis.
+- Mês corrente é provisório; mês pago usa o resultado congelado.
+- A administração pode simular um técnico no Manager App e ver o ranking como ele vê.
