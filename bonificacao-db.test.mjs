@@ -374,4 +374,21 @@ const mkCoach = async (name, scores, extra = {}) => {
   await as(C1); const before = (await q(`select public.manager_bonus_ranking('2026-12-01') r`))[0].r; assert.equal(before.applies, false);
   console.log('ok 14 · ranking: pontos, apelidos estáveis e únicos, sem valores e sem nomes');
 }
+// ── 15. Migração 093: o programa começa em fevereiro de 2027 (o calendário volta em 16/01) ──
+{
+  await db.exec('reset role');
+  // regras salvas pelo Huddle guardam o conjunto inteiro, com o início antigo
+  await q(`insert into public.v2_bonus_settings(singleton, settings) values (true, '{"effective_from":"2027-01-01","subs_limit":2}') on conflict (singleton) do update set settings = excluded.settings`);
+  await db.exec(readFileSync(new URL('./supabase/migrations/093_bonificacao_comeca_fevereiro.sql', import.meta.url), 'utf8'));
+  const st = (await q(`select settings from public.v2_bonus_settings`))[0].settings;
+  assert.ok(!('effective_from' in st), 'início antigo sai das regras salvas'); assert.equal(st.subs_limit, 2, 'as outras regras ficam');
+  assert.equal((await q(`select private.bonus_settings()->>'effective_from' f`))[0].f, '2027-02-01');
+  await q(`update public.stub_today set d = '2027-02-05'`);
+  const jan = await bonus(C1, '2027-01-01'); assert.equal(jan.applies, false, 'janeiro de 2027 fica sem bônus');
+  const feb = await bonus(C1, '2027-02-01'); assert.equal(feb.applies, true); assert.equal(feb.potential_pct, 20, 'fevereiro já com os três critérios');
+  await as(C1);
+  assert.equal((await q(`select public.manager_bonus_ranking('2027-01-01') r`))[0].r.applies, false, 'sem liga em janeiro');
+  assert.equal((await q(`select public.manager_bonus_ranking('2027-02-01') r`))[0].r.applies, true);
+  console.log('ok 15 · programa começa em fevereiro de 2027; janeiro sem bônus nem liga');
+}
 console.log('bonificação: tudo certo');

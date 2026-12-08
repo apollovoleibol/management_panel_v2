@@ -13,6 +13,11 @@ Migração **085** · Huddle (Folha dos técnicos), Área do Atleta e Manager Ap
 
 Máximo possível: 20% (5 + 10 + 5). Tudo editável em Huddle → Folha dos técnicos → Bonificação (`v2_bonus_settings`); só vale para meses a partir de 01/01/2027.
 
+## Início do programa (migração 093)
+
+- **O programa começa oficialmente em fevereiro de 2027** (`effective_from` = 2027-02-01). O calendário da Apollo volta em 16/01/2027, então janeiro não fecharia um mês completo: janeiro de 2027 não tem bônus, liga nem pontos, e o pagamento de janeiro segue como em 2026.
+- A 093 também tira o `effective_from` antigo das regras salvas pelo Huddle, para valer o novo início. Desfazer: `ROLLBACK_093.sql` (volta para 2027-01-01).
+
 ## Decisões de interpretação (conferir)
 
 - **Presença:** média ponderada de todas as chamadas das equipes do técnico = presentes ÷ (presentes + faltas). Falta justificada e lesão ficam fora. O número de equipes é o das equipes ativas do técnico com ao menos uma chamada no mês.
@@ -24,7 +29,7 @@ Máximo possível: 20% (5 + 10 + 5). Tudo editável em Huddle → Folha dos téc
 
 ## Avaliação Mensal (Área do Atleta)
 
-- A primeira avaliação é a de fevereiro de 2027 (janeiro: treinos só começam no dia 16; parâmetro `eval_first_month`, migração 086). Em janeiro só valem chamadas e presença (máximo de 15%).
+- A primeira avaliação é a de fevereiro de 2027 (parâmetro `eval_first_month`, migração 086).
 - Abre no dia 20 (configurável de 1 a 28 no Huddle) e fecha ao fim do último dia do mês, no servidor (fuso de São Paulo).
 - Um envio por atleta, equipe e mês. Só avalia quem treinou no mês (ao menos uma presença).
 - Três itens de 0 a 5 com âncoras em 0, 3 e 5, mais comentário opcional (600 caracteres): profissionalismo, qualidade do treino, comunicação e relacionamento.
@@ -41,7 +46,7 @@ Máximo possível: 20% (5 + 10 + 5). Tudo editável em Huddle → Folha dos téc
 ## Ranking em pontos (migração 087, Manager App 0.31.0)
 
 - Os técnicos veem a posição de todos em **pontos**, com apelidos do voleibol; nunca valores em reais e nunca nomes (a administração vê o nome ao lado do apelido).
-- Pontos do mês, de 0 a 100 por critério: **Chamadas** = no prazo ÷ vencidas; **Presença** = média do mês; **Avaliação** = nota 0 a 100, só com o mínimo de respostas e a partir de fevereiro de 2027. Máximo 200 em janeiro e 300 depois. 2 ou mais substituições pedidas pelo técnico zeram os pontos.
+- Pontos do mês, de 0 a 100 por critério: **Chamadas** = no prazo ÷ vencidas; **Presença** = média do mês; **Avaliação** = nota 0 a 100, só com o mínimo de respostas e a partir de fevereiro de 2027. Máximo 300. 2 ou mais substituições pedidas pelo técnico zeram os pontos.
 - Apelido sorteado uma vez por técnico (`v2_coach_aliases`) e mantido; 46 disponíveis.
 - Mês corrente é provisório; mês pago usa o resultado congelado.
 - A administração pode simular um técnico no Manager App e ver o ranking como ele vê.

@@ -76,9 +76,10 @@ test('com sucesso repinta uma vez; Bonificação salva ou recarregar libera nova
  vm.runInContext('payBonusReset()',c); await c.payBonusEnsure('2027-01');
  assert.equal(vm.runInContext('rpcCalls',c),4);
 });
-test('antes de pagar: leitura que falha bloqueia de 2027 em diante e libera 2026 (sem a migração)',async()=>{const c=scope();
+test('antes de pagar: leitura que falha bloqueia de fevereiro de 2027 em diante e libera até janeiro (sem a migração)',async()=>{const c=scope();
  vm.runInContext("rpcMode='fail'",c);
- assert.deepEqual(JSON.parse(JSON.stringify(await c.payBonusFresh('c1','2027-01'))),{ok:false,known:false});
+ assert.deepEqual(JSON.parse(JSON.stringify(await c.payBonusFresh('c1','2027-02'))),{ok:false,known:false});
+ assert.deepEqual(JSON.parse(JSON.stringify(await c.payBonusFresh('c1','2027-01'))),{ok:true,known:false});
  assert.deepEqual(JSON.parse(JSON.stringify(await c.payBonusFresh('c1','2026-12'))),{ok:true,known:false});
  vm.runInContext("rpcMode='ok'",c);
  assert.deepEqual(JSON.parse(JSON.stringify(await c.payBonusFresh('c1','2027-01'))),{ok:true,known:true});

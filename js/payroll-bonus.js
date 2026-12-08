@@ -50,7 +50,7 @@ function payBonusStatus(b) {
 
 function payBonusPanel(r) {
   const b = PAY_BONUS[`${r.c.id}|${r.key}`];
-  if (!b) return `<h3 class="pr-sec">Bonificação</h3><p class="hint">${PAY_BONUS_FAIL.has(`${r.c.id}|${r.key}`) ? 'Bonificação indisponível agora. Recarregue a página para tentar de novo; o pagamento de meses a partir de 2027 fica bloqueado até a bonificação carregar.' : 'Carregando a bonificação do mês…'}</p>`;
+  if (!b) return `<h3 class="pr-sec">Bonificação</h3><p class="hint">${PAY_BONUS_FAIL.has(`${r.c.id}|${r.key}`) ? 'Bonificação indisponível agora. Recarregue a página para tentar de novo; o pagamento de meses a partir de fevereiro de 2027 fica bloqueado até a bonificação carregar.' : 'Carregando a bonificação do mês…'}</p>`;
   const [status, tone] = payBonusStatus(b), ru = b.rules, ca = b.calls, pr = b.presence, ev = b.evaluation, su = b.substitutions;
   const base = r.sum(r.trainings), cents = r.paid ? b.bonus_cents : (b.applies && b.closed ? Math.round(base * b.final_pct / 100) : 0);
   const head = `<h3 class="pr-sec">Bonificação do mês <span class="tag ${tone} nodot">${status}</span></h3>`;
@@ -119,9 +119,9 @@ async function payBonusSettingsSave() {
 }
 
 // Antes de pagar: lê o bônus de novo (regra ou dado pode ter mudado). Devolve se pode seguir.
-// Mês anterior a 2027 segue sem bônus mesmo se a leitura falhar (a migração 085 pode não estar aplicada ainda).
+// Mês anterior a fevereiro de 2027 segue sem bônus mesmo se a leitura falhar (a migração 085 pode não estar aplicada ainda).
 async function payBonusFresh(cid, key) {
   const ok = await payBonusFetch(cid, key);
   if (ok) return { ok: true, known: true };
-  return key < '2027-01' ? { ok: true, known: false } : { ok: false, known: false };
+  return key < '2027-02' ? { ok: true, known: false } : { ok: false, known: false };
 }
