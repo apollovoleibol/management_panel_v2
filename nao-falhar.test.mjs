@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 
 const sql = readFileSync('supabase/migrations/076_nao_falhar.sql', 'utf8');
 const home = readFileSync('js/home.js', 'utf8');
+const inbox = readFileSync('js/inbox.js', 'utf8');
 const main = readFileSync('js/main.js', 'utf8');
 const html = readFileSync('index.html', 'utf8');
 const asaas = readFileSync('supabase/functions/billing-asaas/index.ts', 'utf8');
@@ -35,11 +36,11 @@ test('Pix sem QR Code fica registrado, sem derrubar a resposta', () => {
 
 test('Visão geral: exceções e saúde para administração e financeiro; Tecnofit sai em 2027', () => {
   assert.match(home, /const seesHealth = \(\) => !S\.previewRole && typeof APOLLO_AUTH !== 'undefined' && \['admin', 'finance'\]\.includes\(APOLLO_AUTH\.access\?\.role\);/);
-  assert.match(home, /healthTasks\(\)\.forEach\(add\);/);
+  assert.match(inbox, /inboxRegister\('health'/); assert.match(home, /function ovTasks\(\) \{ return inboxTasks\(\); \}/);
   assert.match(home, /const healthMissing = h =>/, 'antes da migração, sem alarme falso');
   assert.match(home, /const TECNOFIT_ATE = '2027-01-01';/);
-  assert.match(home, /\.\.\.\(tecnofitAtivo\(\) \? \[\['registered', 'Inserir no Tecnofit'/);
-  assert.match(home, /if \(seesFinance\(\) && tecnofitAtivo\(\)\) \{/);
+  assert.match(inbox, /\.\.\.\(tecnofitAtivo\(\) \? \[\['registered', 'Inserir no Tecnofit'/);
+  assert.match(inbox, /if \(!\(seesFinance\(\) && tecnofitAtivo\(\)\)\) return \[\];/);
   assert.match(main, /case 'ov-health': return ovHealthDialog\(el\.dataset\.k \|\| ''\);/);
   assert.match(main, /case 'ops-resolve': return opsResolve\(el\.dataset\.id\);/);
   assert.match(html, /js\/home\.js\?v=2\.2\d\.\d/); assert.match(html, /js\/main\.js\?v=2\.2\d\.\d/); assert.match(html, /styles\.css\?v=2\d/);

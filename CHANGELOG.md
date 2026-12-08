@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## Central de avisos (07/12/2026)
+
+- O sino da barra superior virou a **Central de avisos**, para toda a equipe: três abas e um contador (vermelho quando há algo urgente).
+  - **Urgente**: exige ação imediata e não pode ser adiado (presença restrita por mensalidade, falhas do servidor, folha atrasada, reposição antiga).
+  - **Pendências**: o que depende de você, com **Adiar** por 1 ou 7 dias; volta sozinha no prazo ou se o número de casos aumentar.
+  - **Tendências** (só leitura): presença nos treinos, treinos cancelados, atletas em risco de evasão e novos agendamentos, última semana contra a média das 4 anteriores, com gráfico das 8 semanas.
+- **Ações sem sair do painel**: marcar aviso de mensalidade como lido, dar baixa em falha do servidor, dispensar reposição, registrar se o atleta compareceu ou faltou no teste, abrir o WhatsApp (atletas em risco e aprovados sem cadastro).
+- Fonte única: a Visão geral ("O que fazer agora") e o sino leem a mesma lista (`js/inbox.js`), então não discordam.
+- Migração 083 (opcional): guarda o adiamento por pessoa no servidor. Sem ela, o adiamento fica no navegador. Não aplicada ainda.
+
 ## Sem "família" nas telas (07/12/2026)
 
 - Huddle, Área do Atleta e mensagens do servidor falam de atleta, responsável, contato ou Área do Atleta. Quem acessa é o atleta (adulto) ou o responsável.
