@@ -20,7 +20,7 @@ function acMessage({ contact, minor, athletes }, url) {
   const cpf = minor ? 'confirme o seu CPF (o mesmo do cadastro do atleta)' : 'confirme o seu CPF';
   return `${intro}\n${url}\n\nEntre com a sua conta Google e, no primeiro acesso, ${cpf}. O link é pessoal, vale por 7 dias e só pode ser usado por uma conta Google.\n\nSe o Google não abrir, abra o link no Chrome ou no Safari.`;
 }
-const acLinkUrl = token => new URL('login.html', location.href).href.split('#')[0] + '#acesso=' + token;
+const acLinkUrl = token => new URL('/area-do-atleta/login.html', location.href).href.split('#')[0] + '#acesso=' + token;
 
 function acLoad() {
   if (AC.loading || typeof financeDbClient !== 'function') return;

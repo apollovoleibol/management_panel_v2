@@ -77,7 +77,7 @@
     const hasParent = !!String(p.parent_name || '').trim();
     const pend = p.pending ? `<div class="banner note mt"><span>Correção enviada em ${fmtDate(p.pending.created_at)}: ${esc(p.pending.fields.map(f => LABELS[f] || f).join(', '))}. A secretaria confere e responde aqui.</span></div>` : '';
     const em = parseEmergency(p.emergency_contact);
-    return `${lock ? `<div class="banner warn"><span><b>Sua rematrícula 2027 está em andamento.</b> Os dados mudam por ela. Depois de concluir, você atualiza tudo por aqui.</span> <a class="btn sm primary" href="rematricula.html">Continuar rematrícula</a></div>` : ''}
+    return `${lock ? `<div class="banner warn"><span><b>Sua rematrícula 2027 está em andamento.</b> Os dados mudam por ela. Depois de concluir, você atualiza tudo por aqui.</span> <a class="btn sm primary" href="${APOLLO_SITE.panel}rematricula.html">Continuar rematrícula</a></div>` : ''}
       <div class="agrid"><div class="stack">
       <section class="panel panel-pad"><div class="pp-head"><h2>Dados ${p.minor ? 'do(a) atleta' : 'pessoais'}</h2>${edit('identificacao', 'Pedir correção')}</div>
         ${row('Nome', p.full_name)}${row('Nascimento', p.birth_date ? fmtDate(p.birth_date) : '')}${row('CPF', p.cpf)}

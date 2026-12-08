@@ -14,7 +14,7 @@ window.ApolloPwa = (() => {
 
   function register() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './area-do-atleta.html' }).catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {}));
   }
 
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); deferred = event; });

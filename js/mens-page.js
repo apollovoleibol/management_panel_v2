@@ -11,7 +11,7 @@ const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', pla
   c: { month: '', status: 'open', kind: '', q: '', sort: 'days' }, report: 'matrix' };
 const MENS_TABS = [['overview', 'Visão geral', 'grid'], ['charges', 'Cobranças', 'money'], ['packages', 'Pacotes', 'archive'], ['settings', 'Configurações', 'settings'], ['plans', 'Planos', 'layers'], ['reports', 'Relatórios', 'chart']];
 const MENS_ENV = BILL_SANDBOX ? 'sandbox' : 'production';
-const MENS_PORTAL ='https://apollovoleibol.github.io/management_panel_v2/area-do-atleta.html';
+const MENS_PORTAL ='https://apollovoleibol.github.io/area-do-atleta/';
 const MC = MensCore;
 const mensToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const mensDate = d => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';

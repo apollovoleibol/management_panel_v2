@@ -2,57 +2,27 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Apollo · Área do atleta</title>
-<meta name="theme-color" content="#0f1332">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Apollo">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="assets/apollo-huddle.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="styles.css?v=22">
-<link rel="stylesheet" href="atleta.css?v=22">
-<link rel="stylesheet" href="skeleton.css?v=2.6">
-<link rel="stylesheet" href="portal-billing.css?v=21">
-<link rel="stylesheet" href="portal-profile.css?v=1">
-<link rel="stylesheet" href="portal-uniforms.css?v=2">
-<link rel="stylesheet" href="portal-announcements.css?v=1">
-<link rel="stylesheet" href="portal-eval.css?v=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Apollo · Área do Atleta</title>
+<script>
+/* A Área do Atleta mudou para o próprio endereço: https://apollovoleibol.github.io/area-do-atleta/
+ * Esta página só encaminha, com tudo o que veio no endereço (?pagamento=ok do Asaas, ?origem=matricula do chatbot, #...),
+ * e tira do aparelho o aplicativo antigo, que morava aqui. */
+(function () {
+  var target = 'https://apollovoleibol.github.io/area-do-atleta/' + location.search + location.hash;
+  var gone = false, go = function () { if (!gone) { gone = true; location.replace(target); } };
+  setTimeout(go, 800);
+  try {
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      return Promise.all(regs.filter(function (r) { return /\/area-do-atleta\.html$/.test(r.scope); }).map(function (r) { return r.unregister(); }));
+    }).then(go, go);
+  } catch (e) { go(); }
+})();
+</script>
 </head>
-<body>
-<header class="ah">
-  <div class="ah-inner">
-    <div class="ah-top">
-      <img src="assets/apollo-logo.svg" alt="Apollo">
-      <span class="tagline">ÁREA DO ATLETA</span>
-      <div class="right" id="topRight"><span class="sk-circle sk-dark sk-athlete-action" aria-hidden="true"></span></div>
-    </div>
-    <div class="ah-hello" id="hello" aria-hidden="true"><span class="sk-line sk-dark" style="width:112px;height:9px"></span><span class="sk-line sk-dark" style="width:220px;height:27px"></span><span class="sk-line sk-dark" style="width:min(360px,80%);height:11px"></span></div>
-    <div class="deps" id="deps" aria-hidden="true"><span class="sk-line sk-dark" style="width:160px;height:34px;border-radius:12px"></span></div>
-    <nav class="atabs" id="tabs" aria-label="Seções da área do atleta"><span class="sk-tab sk-dark" aria-hidden="true"></span><span class="sk-tab sk-dark" aria-hidden="true"></span><span class="sk-tab sk-dark" aria-hidden="true"></span><span class="sk-tab sk-dark" aria-hidden="true"></span></nav>
-  </div>
-</header>
-<main class="amain" id="main" tabindex="-1" aria-busy="true"><span class="sr">Carregando área do atleta...</span><div class="sk-athlete-grid" aria-hidden="true"><div class="sk-athlete-stack"><div class="sk-card sk-athlete-hero"><span class="sk-line" style="width:32%;height:10px"></span><span class="sk-line" style="width:62%;height:24px"></span><span class="sk-line" style="width:75%"></span><span class="sk-line" style="width:48%"></span></div><div class="sk-card sk-large"><span class="sk-line" style="width:52%;height:18px"></span><span class="sk-line" style="width:84%"></span><span class="sk-line" style="width:72%"></span></div></div><div class="sk-athlete-stack"><div class="sk-card sk-large"><span class="sk-line" style="width:58%;height:18px"></span><div class="sk-metric-row"><span class="sk-line" style="width:60px;height:33px"></span><span class="sk-line" style="width:60px;height:33px"></span><span class="sk-line" style="width:60px;height:33px"></span></div></div><div class="sk-card sk-large"><span class="sk-line" style="width:64%;height:18px"></span><span class="sk-line" style="width:80%"></span></div></div></div></main>
-
-<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
-<dialog id="dlg2" class="sm" aria-labelledby="dlg2Title"></dialog>
-<dialog id="billingRestrictionDialog" role="alertdialog" aria-labelledby="billingRestrictionTitle"></dialog>
-<dialog id="billingDialog" aria-labelledby="billingDialogTitle"></dialog>
-<div id="toast" class="toast hide" role="status" aria-live="polite"></div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
-<script src="js/finance-db.js?v=2.9.8"></script>
-<script src="js/auth.js?v=26"></script>
-<script src="js/portal-billing.js?v=24"></script>
-<script src="js/portal-packages.js?v=5"></script>
-<script src="js/portal-uniforms.js?v=2"></script>
-<script src="js/pwa.js?v=1"></script>
-<script src="js/portal-profile.js?v=1"></script>
-<script src="js/portal-announcements.js?v=1"></script>
-<script src="js/portal-eval.js?v=1"></script>
-<script src="js/athlete-live.js?v=2.28.0"></script>
+<body style="background:#0f1332;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:48px 16px">
+<p>A Área do Atleta mudou de endereço.</p>
+<p><a style="color:#fff" href="https://apollovoleibol.github.io/area-do-atleta/">Abrir a Área do Atleta</a></p>
 </body>
 </html>

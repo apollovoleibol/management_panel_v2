@@ -11,7 +11,7 @@ test('Huddle: módulo, folha, ações e estilo ligados; módulo carrega antes da
  assert.ok(read('js/live-data.js').includes('payBonusReset'));
 });
 test('Área do Atleta: avaliação carregada, com cartão na Início e começo depois do carregamento',()=>{
- const html=read('area-do-atleta.html'), live=read('js/athlete-live.js');
+ const html=read('app-atleta/index.html'), live=read('js/athlete-live.js');
  assert.ok(html.includes('js/portal-eval.js')&&html.includes('portal-eval.css'));
  assert.ok(live.includes('window.PortalEval?.start()')&&live.includes('window.PortalEval.section()'));
  const js=read('js/portal-eval.js');

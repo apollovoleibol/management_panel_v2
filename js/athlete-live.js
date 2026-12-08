@@ -115,7 +115,7 @@ function portalRender() {
   const team = portalTeam(athlete);
   const name = APOLLO_AUTH.user?.user_metadata?.full_name || APOLLO_AUTH.user?.email || '';
   portal$('#hello').innerHTML = `<div class="eyebrow">Área do atleta</div><h1>Olá, ${portalEsc(name.split(' ')[0])}</h1><p>${portalEsc(athlete.full_name)}${team ? ` · ${portalEsc(team.name)}` : ''}</p>`;
-  portal$('#topRight').innerHTML = `${apolloHasStaffAccess() ? '<a class="btn sm" href="index.html">Painel de Gestão</a>' : ''}<button class="icon-btn" id="portalLogout" title="Sair" aria-label="Sair">Sair</button>`;
+  portal$('#topRight').innerHTML = `${apolloHasStaffAccess() ? `<a class="btn sm" href="${APOLLO_SITE.panel}index.html">Painel de Gestão</a>` : ''}<button class="icon-btn" id="portalLogout" title="Sair" aria-label="Sair">Sair</button>`;
   portal$('#portalLogout').onclick = apolloSignOut;
   portal$('#deps').innerHTML = PORTAL.athletes.length > 1 ? PORTAL.athletes.map(a =>
     `<button class="dep ${a.id === athlete.id ? 'on' : ''}" data-athlete="${a.id}"><span class="avatar">${portalEsc(a.full_name.slice(0, 1))}</span><span><strong>${portalEsc(a.full_name)}</strong><small>${portalEsc(portalTeam(a)?.name || '')}</small></span></button>`).join('') : '';

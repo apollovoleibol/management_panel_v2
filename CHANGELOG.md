@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Área do Atleta no próprio endereço (08/12/2026)
+
+- O app do atleta passa a morar em **https://apollovoleibol.github.io/area-do-atleta/** (repositório `area-do-atleta`, GitHub Pages), com login próprio "Apollo · Área do Atleta", sem Huddle nem "Sistema Integrado de Gestão". Mesmo domínio do Huddle: a sessão do Google vale nos dois e as funções do Supabase seguem iguais.
+- A fonte continua aqui: `app-atleta/` (páginas e manifesto) e os arquivos compartilhados. Publicar: `node scripts/publicar-area-do-atleta.mjs ../area-do-atleta`, depois commit e push no repositório `area-do-atleta`.
+- Endereço antigo (`area-do-atleta.html`) só encaminha, com `?pagamento=ok` do Asaas, `?origem=matricula` do chatbot e o `#`, e tira o app antigo do aparelho. Link de acesso do WhatsApp aberto no login do Huddle segue para o login do app.
+- Huddle: link de acesso do WhatsApp, atalho do menu e mensagens de cobrança apontam para o endereço novo; o login do Huddle não oferece mais instalar o app. Supabase: retorno do Google autorizado em `/area-do-atleta/login.html`.
 ## Matrícula do zero no formulário da rematrícula (08/12/2026)
 
 - **Botão logo abaixo da identificação:** "Não treinou na Apollo em 2026? Fazer a matrícula do zero". Quando o CPF ou o WhatsApp não é encontrado, o cartão ganha destaque e a mensagem aponta para ele.

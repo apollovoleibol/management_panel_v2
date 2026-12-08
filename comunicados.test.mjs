@@ -21,7 +21,7 @@ test('Huddle: quem envia vem do servidor; botão não depende da permissão de p
 });
 
 test('Área do Atleta: comunicados na Início, antes do portal carregar', () => {
-  const live = read('js/athlete-live.js'), html = read('area-do-atleta.html'), src = read('js/portal-announcements.js');
+  const live = read('js/athlete-live.js'), html = read('app-atleta/index.html'), src = read('js/portal-announcements.js');
   assert.match(live, /window\.PortalAnnouncements \? window\.PortalAnnouncements\.section\(\) : ''/);
   assert.ok(html.indexOf('js/portal-announcements.js') < html.indexOf('js/athlete-live.js'));
   assert.doesNotMatch(src, /\$\{x\.(title|body|sender_label)\}/, 'texto do comunicado sempre escapado');
