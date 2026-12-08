@@ -29,7 +29,7 @@ function harness(signInWithOAuth, user = null, route = 'unauthorized', reducedMo
   const version = { textContent: '' };
   const elements = {
     card: { innerHTML: '' }, loginMessage: message, googleBtn: button, logoutBtn: logout, loginVersion: version,
-    panelChoice: {}, athleteChoice: {}, logoutChoice: {}
+    panelChoice: {}, athleteChoice: {}
   };
   const context = vm.createContext({
     document: { getElementById: id => elements[id], querySelector: () => root },
@@ -77,7 +77,8 @@ test('unauthorized account receives a recovery step and a way to switch accounts
   assert.equal(logout.hidden, false);
   assert.equal(rootClasses.has('access-denied'), true);
   assert.deepEqual(redirects, []);
-  assert.deepEqual(dispatched, []);
+  assert.deepEqual(dispatched, ['login:layout'], 'só a troca de etapa; nada de saída');
+  assert.equal(rootClasses.has('scene-panel'), true, 'painel único: o título recolhe');
 });
 
 test('authorized panel account triggers the star exit and navigates after its easing interval', async () => {
@@ -101,9 +102,20 @@ test('an account with both areas waits for the chosen destination before transit
   const state = harness(async () => ({ error: null }), { email: 'dual@example.test' }, 'choice');
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(state.redirects, []);
-  assert.deepEqual(state.dispatched, []);
+  assert.deepEqual(state.dispatched, ['login:layout']);
+  assert.equal(state.rootClasses.has('scene-panel'), true, 'a escolha é um painel único, sem o título por trás');
+  assert.match(state.elements.card.innerHTML, /Olá, Dual Pessoa|Olá!/);
+  assert.doesNotMatch(state.elements.card.innerHTML, /dual@example\.test<\/h2>/, 'o e-mail não vira título');
+  assert.ok(state.elements.card.innerHTML.indexOf('panelChoice') < state.elements.card.innerHTML.indexOf('athleteChoice'), 'no Huddle o painel vem primeiro');
   state.elements.athleteChoice.onclick();
-  assert.deepEqual(state.dispatched, ['huddle:access-granted']);
+  assert.deepEqual(state.dispatched, ['login:layout', 'huddle:access-granted']);
   state.timers[0]();
   assert.deepEqual(state.redirects, ['https://x/area-do-atleta/']);
+});
+
+test('a escolha cumprimenta pelo primeiro nome, com maiúscula, e nunca pelo nome inteiro em minúsculas', async () => {
+  const state = harness(async () => ({ error: null }), { email: 'c@example.test', user_metadata: { full_name: 'cezar de costa' } }, 'choice');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(state.elements.card.innerHTML, /<h2 class="ax-title">Olá, Cezar<\/h2>/);
+  assert.match(state.elements.card.innerHTML, /Conectado como <b>c@example\.test<\/b>/, 'troca de conta no rodapé, como nas outras etapas');
 });

@@ -41,12 +41,15 @@
 
   function updateSafeZones() {
     const root = host.getBoundingClientRect();
+    // Só o que está visível apaga as estrelas em volta (o título some quando o cartão vira painel)
     safeZones = [
       ['.login-apollo', 12],
       ['.login-lockup', 26],
-      ['.login-side', 20]
-    ].map(([selector, padding]) => {
-      const rect = host.querySelector(selector).getBoundingClientRect();
+      ['#card', 20]
+    ].flatMap(([selector, padding]) => {
+      const node = host.querySelector(selector);
+      if (!node || getComputedStyle(node).visibility === 'hidden') return [];
+      const rect = node.getBoundingClientRect();
       return {
         left: rect.left - root.left - padding,
         top: rect.top - root.top - padding,
@@ -168,9 +171,11 @@
   reduced.addEventListener('change', syncMotion);
   new ResizeObserver(resize).observe(host);
   const zoneObserver = new ResizeObserver(updateSafeZones);
-  for (const selector of ['.login-apollo', '.login-lockup', '.login-side']) {
+  for (const selector of ['.login-apollo', '.login-lockup', '#card']) {
     zoneObserver.observe(host.querySelector(selector));
   }
+  // Troca de etapa do login (cartão muda de lugar ou o título some): recalcula quando a transição termina
+  window.addEventListener('login:layout', () => { updateSafeZones(); setTimeout(updateSafeZones, 650); });
   document.fonts?.ready.then(updateSafeZones);
   resize();
   syncMotion();

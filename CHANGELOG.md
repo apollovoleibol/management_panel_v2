@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Login sem sobreposição e com uma transição só (08/12/2026)
+
+- **Escolha de área** (conta com acesso às duas): vira um painel único no centro, igual ao do primeiro acesso; o título "Área do Atleta"/"Huddle" recolhe antes, sem nada por trás. Cumprimenta pelo primeiro nome ("Olá, Cezar"), mostra a área deste endereço primeiro e em destaque, e a troca de conta fica no rodapé.
+- **Volta do Google:** sem repetir a abertura longa do logo e sem mostrar "Entrar com Google" de novo; o botão segue em "Validando acesso..." no centro até a rota sair (app, painel, escolha ou primeiro acesso). Se a sessão não valer, título e botão voltam juntos.
+- **Trocas de etapa:** o que está na tela desvanece e o novo sobe, sem saltos de posição; painéis longos rolam por dentro, sem refazer o céu de estrelas. As estrelas deixam de se apagar onde o título já saiu.
+- Estilos do painel do login passam para `atleta.css` (antes repetidos nas duas páginas de login).
+
 ## Área do Atleta no próprio endereço (08/12/2026)
 
 - O app do atleta passa a morar em **https://apollovoleibol.github.io/area-do-atleta/** (repositório `area-do-atleta`, GitHub Pages), com login próprio "Apollo · Área do Atleta", sem Huddle nem "Sistema Integrado de Gestão". Mesmo domínio do Huddle: a sessão do Google vale nos dois e as funções do Supabase seguem iguais.
