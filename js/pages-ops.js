@@ -16,7 +16,8 @@ const lastMonths = n => {
   const [ay, am] = seasonAnchorMonth().split('-').map(Number);
   return [...Array(n)].map((_, i) => new Date(ay, am - 1 - (n - 1 - i), 1)).filter(m => m.getFullYear() === SEASON.year);
 };
-const expectedMonthly = () => ATHLETES.filter(a => a.active).reduce((s, a) => { const p = PLANS.find(x => x.id === a.planId); return s + (p ? p.value : 0); }, 0);
+const EXEMPT_REASONS = { tecnico: 'técnico da Apollo', administrativo: 'equipe administrativa da Apollo' };
+const expectedMonthly = () => ATHLETES.filter(a => a.active && !a.exempt).reduce((s, a) => { const p = PLANS.find(x => x.id === a.planId); return s + (p ? p.value : 0); }, 0);
 
 function renderOverview() {
   if (isCoach()) return renderCoachOverview();
@@ -523,7 +524,7 @@ function renderAthletes() {
 const athleteContact = a => { const t = teamOf(a.teamId), minor = isMinorTeam(t) || !!a.parentName; return { minor, tel: minor ? (a.parentPhone || a.phone) : a.phone }; };
 // Filtros abertos pelo bloco "Pendências" da Visão geral
 const ATHLETE_FILTERS = {
-  noplan: ['Atletas ativos fora dos planos (sem plano ou plano fora do catálogo)', a => a.active && !a.planId],
+  noplan: ['Atletas ativos fora dos planos (sem plano ou plano fora do catálogo)', a => a.active && !a.planId && !a.exempt],
   nocontact: ['Atletas ativos sem WhatsApp de contato', a => a.active && digits(athleteContact(a).tel).length < 10],
 };
 function athletesTable() {
@@ -544,7 +545,7 @@ function athletesTable() {
     return `<tr class="rowlink" data-act="athlete-open" data-id="${a.id}" tabindex="0">
       <td class="c-main"><div class="person"><span class="avatar ${minor ? 'kid' : ''}">${minor ? icon('child') : initials(name)}</span><div><strong>${esc(name)}</strong>${minor ? `<small>Resp.: ${esc(displayName(a.parentName) || 'não informado')}</small>` : `<small>${esc(a.email)}</small>`}</div></div></td>
       <td class="c-act"><div class="cell-actions"><span style="white-space:nowrap" class="hide-mobile">${fmtPhone(tel) || '<span class="muted">Sem WhatsApp</span>'}</span>${tel ? `<a class="btn sq wa-ghost" href="https://wa.me/55${digits(tel)}" target="_blank" rel="noopener" data-stop title="WhatsApp ${minor ? 'do responsável' : 'do atleta'}" aria-label="Abrir WhatsApp ${minor ? 'do responsável de' : 'de'} ${esc(name)}">${icon('whatsapp')}</a>` : ''}</div></td>
-      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${t ? esc(t.name) : 'Não definida'}</strong> ${t ? nTag(t.n, '') : ''}<div class="hint" style="max-width:300px;white-space:normal">${esc(maskPlan(a.plan) || 'Sem plano')}</div></td>
+      <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${t ? esc(t.name) : 'Não definida'}</strong> ${t ? nTag(t.n, '') : ''}<div class="hint" style="max-width:300px;white-space:normal">${a.exempt ? 'Isento · ' + esc(EXEMPT_REASONS[a.exemptReason] || 'equipe Apollo') : esc(maskPlan(a.plan) || 'Sem plano')}</div></td>
       <td class="c-status">${a.active ? '<span class="tag st-agendado">Ativo</span>' : '<span class="tag st-cancelado">Inativo</span>'}</td></tr>`;
   }).join('')}</tbody></table></div>${listMore('at-more', page.length, list.length)}<div class="panel-foot"><span>${list.length} de ${ATHLETES.filter(a => mine.includes(a.teamId)).length} atletas</span><span>Clique em um atleta para ver ou editar o cadastro.</span></div>`;
 }
@@ -579,15 +580,17 @@ function athleteForm(id) {
   const sync = () => {
     const t = teamOf($('#faTeam').value), minor = isMinorTeam(t), sel = $('#faPlan'), prev = sel.value || (a ? a.plan : '');
     const plans = t ? plansOfTeam(t.id) : [];
-    sel.innerHTML = !t ? '<option value="">Selecione uma equipe primeiro...</option>' : !plans.length ? '<option value="">Nenhum plano cadastrado para esta equipe</option>' : '<option value="">Selecione...</option>' + plans.map(p => `<option value="${p.id}">${esc(planText(p))}</option>`).join('');
+    sel.innerHTML = !t ? '<option value="">Selecione uma equipe primeiro...</option>' : !plans.length ? '<option value="">Nenhum plano cadastrado para esta equipe</option>' : '<option value="">Selecione...</option>' + plans.map(p => `<option value="${p.id}">${esc(planText(p))}</option>`).join('') + (t && seesFinance() ? `<optgroup label="Isento (sem mensalidade)"><option value="isento:tecnico">Isento — técnico da Apollo</option><option value="isento:administrativo">Isento — equipe administrativa da Apollo</option></optgroup>` : '');
     const match = plans.find(p => planLabel(p) === prev || String(p.id) === String(prev));
-    if (match) sel.value = match.id; else if (a && prev && t && t.id === a.teamId) { sel.insertAdjacentHTML('beforeend', `<option value="legacy" hidden>${esc(maskPlan(prev))}</option>`); sel.value = 'legacy'; }
-    $('#faPlanHint').textContent = sel.value === 'legacy' ? 'Plano legado, fora do catálogo atual da equipe. Escolha um plano vigente ao salvar alterações de plano.' : t ? `Planos do Núcleo ${nucleusOf(t.n).name} vinculados a ${t.name}.` : '';
+    if (a && a.exempt && t && t.id === a.teamId && !sel.dataset.touched) sel.value = `isento:${a.exemptReason || 'tecnico'}`;
+    else if (match) sel.value = match.id; else if (a && prev && t && t.id === a.teamId) { sel.insertAdjacentHTML('beforeend', `<option value="legacy" hidden>${esc(maskPlan(prev))}</option>`); sel.value = 'legacy'; }
+    $('#faPlanHint').textContent = sel.value.startsWith('isento:') ? 'Isento: não gera mensalidade, pacote nem taxa de rematrícula. A frequência e os dias de treino do atleta continuam como estão.' : sel.value === 'legacy' ? 'Plano legado, fora do catálogo atual da equipe. Escolha um plano vigente ao salvar alterações de plano.' : t ? `Planos do Núcleo ${nucleusOf(t.n).name} vinculados a ${t.name}.` : '';
     $('#faRespBox').classList.toggle('hide', !minor);
     $('#faWppLbl').textContent = minor ? 'WhatsApp (atleta) — opcional' : 'WhatsApp (atleta) *';
   };
   sync();
   $('#faTeam').addEventListener('change', sync);
+  $('#faPlan').addEventListener('change', e => { e.target.dataset.touched = '1'; sync(); });
   ['faWpp', 'faRespWpp'].forEach(i => $('#' + i).addEventListener('input', e => { e.target.value = maskPhone(e.target.value); }));
   $('#faCpf').addEventListener('input', e => { e.target.value = maskCpf(e.target.value); });
   $('#atForm').addEventListener('input', () => { dlg.dataset.dirty = '1'; });
@@ -609,7 +612,7 @@ function athleteForm(id) {
 }
 async function saveAthlete(id) {
   const t = teamOf($('#faTeam').value), minor = isMinorTeam(t), v = i => $('#' + i).value.trim();
-  const planSel = $('#faPlan').value, plan = PLANS.find(p => String(p.id) === planSel);
+  const planSel = $('#faPlan').value, plan = PLANS.find(p => String(p.id) === planSel), exemptReason = planSel.startsWith('isento:') ? planSel.slice(7) : '';
   // A mensagem fica no fim do formulário, que rola: leva o olho até ela e repete num aviso
   const err = m => { const box = $('#faErr'); box.textContent = m; box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); toast(m, true); return false; };
   // Atleta já cadastrado (qualquer edição, inclusive inativar) nunca é barrado por dado que falta: só novos cadastros exigem tudo
@@ -640,6 +643,13 @@ async function saveAthlete(id) {
       if (plan) settings.payment_plan = planLabel(plan);
       const { error: payError } = await financeDbClient().from('v2_athlete_payment_settings').upsert(settings, { onConflict: 'athlete_id' });
       if (payError) throw new Error(`Cadastro salvo, mas plano e banco não: ${payError.message}`);
+      // Isenção (técnico ou equipe administrativa): só chama o servidor quando muda. Não cancela mensalidade já existente.
+      const before = id ? ATHLETES.find(x => x.id === id) : null;
+      if (planSel && (!!exemptReason !== !!before?.exempt || (exemptReason && exemptReason !== before?.exemptReason))) {
+        const { data: ex, error: exError } = await financeDbClient().rpc('billing_athlete_exempt_set', { p_athlete: saved.id || id, p_exempt: !!exemptReason, p_reason: exemptReason || null });
+        if (exError) throw new Error(`Cadastro salvo, mas a isenção não: ${exError.message}`);
+        if (exemptReason && (ex?.open_subscriptions || ex?.open_packages)) toast(`Atleta isento. Atenção: ainda há ${ex.open_subscriptions || 0} mensalidade(s) e ${ex.open_packages || 0} pacote(s) abertos; cancele-os em Mensalidades.`, true);
+      }
     }
     $('#dlg').dataset.dirty = '0'; closeDialog(); await liveReload();
     toast(id ? 'Cadastro atualizado.' : 'Atleta cadastrado.'); return true;
