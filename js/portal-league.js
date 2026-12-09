@@ -74,7 +74,7 @@ window.PortalLeague = (() => {
     const top = rank?.top || [];
     if (!top.length) return `<section class="panel panel-pad">${portalSec('trophy', title)}<p class="muted">Ninguém pontuou ainda neste mês. Os pontos aparecem a partir da primeira chamada.</p></section>`;
     const inTop = top.some(r => r.me);
-    const row = r => `<li class="lg-row${r.me ? ' is-me' : ''}${r.pos <= 3 ? ` is-p${r.pos}` : ''}"><span class="lg-pos">${r.pos}º</span><span class="lg-name">${esc(r.name)}${r.me ? ' <em>você</em>' : ''}</span><b>${fmt(r.points)}</b></li>`;
+    const row = r => `<li class="lg-row${r.me ? ' is-me' : ''}${r.pos <= 3 ? ` is-p${r.pos}` : ''}"><span class="lg-pos">${r.pos}º</span><span class="lg-name">${esc(r.name)}${r.me && r.name !== 'Você' ? ' <em>você</em>' : ''}</span><b>${fmt(r.points)}</b></li>`;
     return `<section class="panel panel-pad">${portalSec('trophy', title)}<ol class="lg-list">${top.map(row).join('')}
       ${!inTop && me?.points > 0 ? `<li class="lg-gap" aria-hidden="true">···</li>${row({ ...me, name: 'Você', me: true })}` : ''}</ol>
       <p class="hint">Todos veem só os 5 primeiros. A sua posição só você vê.</p></section>`;
