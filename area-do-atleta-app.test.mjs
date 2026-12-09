@@ -59,3 +59,22 @@ test('Huddle aponta para o app novo; o app aponta para o Huddle no outro endere�
   assert.match(read('js/portal-profile.js'), /\$\{APOLLO_SITE\.panel\}rematricula\.html/);
   for (const f of ['js/main.js', 'js/login.js', 'js/pwa.js', 'sw.js', 'js/athlete-live.js']) assert.doesNotMatch(read(f), /['"`]area-do-atleta\.html/, f);
 });
+
+test('visual do Manager App: tema só no app, por último, menu inferior com ícones e sem travar o zoom', () => {
+  const html = read('app-atleta/index.html'), css = read('atleta-app.css'), live = read('js/athlete-live.js');
+  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
+  assert.match(links.at(-1), /atleta-app\.css\?v=\d+/, 'tema carregado por último');
+  for (const f of ['login.html', 'preview-mensalidades.html', 'preview-mensalidades-admin.html', 'index.html']) assert.doesNotMatch(read(f), /atleta-app\.css/, f);
+  for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{/g)) {
+    const sel = rule.slice(0, -1).trim();
+    if (/^@|^(from|to|\d+%)/.test(sel)) continue;
+    assert.ok(/data-app="atleta"|\.aa|^\.aa-/.test(sel), 'regra fora do app: ' + sel);
+  }
+  assert.doesNotMatch(html, /maximum-scale|user-scalable=no/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  for (const id of ['hello', 'deps', 'tabs', 'topRight', 'main', 'dlg', 'dlg2', 'billingDialog', 'billingRestrictionDialog', 'toast']) assert.match(html, new RegExp(`id="${id}"`), id);
+  assert.match(live, /class="aa-nav-btn/);
+  assert.match(live, /PORTAL_TAB_ICONS/);
+  assert.doesNotMatch(read('scripts/publicar-area-do-atleta.mjs'), /preview/);
+  assert.ok(!build().has('app-atleta/preview.html'));
+});

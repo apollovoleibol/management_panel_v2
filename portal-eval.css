@@ -23,3 +23,40 @@
 .pe-anchor small:nth-child(2){text-align:center}.pe-anchor small:last-child{text-align:right}
 .pe-thanks{text-align:center;padding:28px 20px}
 .pe-ok{width:56px;height:56px;border-radius:50%;background:var(--ok-soft);color:var(--ok);display:grid;place-items:center;font-size:28px;margin:0 auto 10px}
+
+/* Avaliação em etapas (v2.29): uma pergunta por vez, marcador de progresso e envio só com as três notas */
+.pe-form{display:flex;flex-direction:column;min-height:0;flex:1}
+.pe-progress{padding:14px 24px 0;flex-shrink:0}
+.pe-bar{display:grid;grid-template-columns:repeat(var(--pe-n,4),1fr);gap:6px}
+.pe-bar i{height:6px;border-radius:6px;background:var(--surface-3);position:relative;overflow:hidden}
+.pe-bar i::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(90deg,#FF554A,var(--brand));transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.16,1,.3,1)}
+.pe-bar i.on::after{transform:scaleX(1)}
+.pe-progress p{display:flex;justify-content:space-between;gap:10px;margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+.pe-progress p span:first-child{font-weight:650;color:var(--ink)}
+.pe-step{border:0;padding:0;margin:0;min-width:0}
+.pe-step legend,.pe-step h3{font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.02em;padding:0;margin:4px 0 0;outline:none}
+.pe-step .pe-ask{font-size:15px;margin:8px 0 18px;line-height:1.5}
+.pe-step .pe-n span{min-height:56px;font-size:19px;border-radius:14px;transition:background .2s,border-color .2s,transform .25s cubic-bezier(.16,1,.3,1),box-shadow .2s}
+.pe-n input:active+span{transform:scale(.92)}
+.pe-n input:checked+span{box-shadow:0 6px 18px -6px rgba(238,64,54,.65);transform:scale(1.06)}
+.pe-step .pe-anchor{margin-top:10px}
+.pe-step .pe-anchor small{font-size:12px}
+.pe-in{animation:pe-in .38s cubic-bezier(.16,1,.3,1)}
+.pe-in-back{animation:pe-in-back .38s cubic-bezier(.16,1,.3,1)}
+@keyframes pe-in{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
+@keyframes pe-in-back{from{opacity:0;transform:translateX(-28px)}to{opacity:1;transform:none}}
+.pe-summary{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.pe-sum-row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .2s,transform .2s cubic-bezier(.16,1,.3,1)}
+.pe-sum-row:hover{background:var(--surface-3)}
+.pe-sum-row:active{transform:scale(.98)}
+.pe-sum-row span{flex:1;font-weight:600;font-size:14.5px}
+.pe-sum-row b{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--brand);color:#fff;font-size:16px}
+.pe-sum-row small{color:var(--muted);font-size:12.5px}
+.pe-hint{margin:12px 0 0;font-size:13px;color:var(--muted);min-height:1.5em}
+html[data-app="atleta"] .pe-step [tabindex="-1"]:focus,html[data-app="atleta"] .pe-step [tabindex="-1"]:focus-visible{outline:none}
+.pe-foot{display:flex;gap:10px;justify-content:space-between}
+.pe-foot .btn{flex:1;min-height:50px;font-size:15px}
+.pe-foot .btn[hidden]{display:none}
+.pe-foot .btn.primary:disabled{opacity:.4;box-shadow:none;transform:none}
+@media(max-width:600px){.pe-progress{padding:14px 20px 0}}
+@media(prefers-reduced-motion:reduce){.pe-in,.pe-in-back{animation:none}.pe-bar i::after,.pe-step .pe-n span{transition:none}}

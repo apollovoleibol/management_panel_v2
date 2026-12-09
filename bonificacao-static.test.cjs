@@ -51,3 +51,13 @@ test('migração 087: ranking só com pontos e apelidos, tabela fechada, acesso 
  assert.ok(!/drop table|truncate|delete from/i.test(sql));
  assert.ok(!/fam[ií]lia/i.test(sql));
 });
+test('Avaliação Mensal em etapas: uma pergunta por vez, progresso e envio só com as três notas',()=>{
+ const js=read('js/portal-eval.js'), css=read('portal-eval.css');
+ assert.ok(js.includes('const TOTAL = ITEMS.length + 1'),'três perguntas e a etapa final');
+ assert.ok(/role="progressbar"/.test(js)&&js.includes('Etapa ${step + 1} de ${TOTAL}'),'marcador de progresso');
+ assert.ok(js.includes("next.disabled = !last && !answered(key)"),'Avançar só com resposta');
+ assert.ok(js.includes('send.disabled = !allAnswered()'),'Enviar só com as três notas');
+ assert.ok(/if \(allAnswered\(\)\) submit\(cur\)/.test(js),'envio confere de novo');
+ assert.ok(/Quer deixar um comentário\? <small>\(opcional\)<\/small>/.test(js),'comentário segue opcional');
+ assert.ok(css.includes('.pe-bar')&&css.includes('prefers-reduced-motion'));
+});
