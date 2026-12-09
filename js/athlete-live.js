@@ -151,6 +151,10 @@ const portalLocalDate = ts => new Date(ts).toLocaleDateString('en-CA', PORTAL_TZ
 const portalLocalHM = (ts, minus = 0) => new Date(new Date(ts).getTime() - minus * 60000).toLocaleTimeString('pt-BR', { ...PORTAL_TZ, hour: '2-digit', minute: '2-digit' });
 const portalUpcoming = athlete => PORTAL.competitions.filter(x => x.team_id === athlete.team_id && x.scheduled_at && x.scheduled_at >= new Date().toISOString() && !['completed', 'cancelled', 'canceled'].includes(x.status))
   .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+// Gênero pela equipe (teams.gender: 'F', 'M' ou 'Misto'); em equipe mista, a forma neutra
+const portalG = (athlete, m, f, x) => ({ F: f, M: m })[portalTeam(athlete)?.gender] ?? x;
+const PORTAL_POS_F = { Levantador: 'Levantadora', Oposto: 'Oposta', Ponteiro: 'Ponteira' };
+const portalPos = (athlete, pos) => portalTeam(athlete)?.gender === 'F' ? (PORTAL_POS_F[pos] || pos) : pos;
 const portalCalled = (athlete, c) => PORTAL.callups.find(k => k.competition_id === c.id && k.athlete_id === athlete.id);
 const portalDay = value => new Date(`${String(value).slice(0, 10)}T12:00:00`);
 const portalDateBadge = (value, cls = '') => { const d = portalDay(value);
@@ -240,8 +244,8 @@ function portalCompHighlight(athlete, list) {
       <div class="aa-hero-body">${portalDateBadge(day, 'lg aa-date-gold')}<div class="aa-hero-text"><h2>${portalEsc(c.name)}</h2>${c.opponent ? `<p class="aa-comp-vs">vs ${portalEsc(c.opponent)}</p>` : ''}
         <p class="aa-when">${games.length > 1 ? `${games.length} jogos · 1º às ` : ''}${portalLocalHM(c.scheduled_at)} · chegue às ${portalLocalHM(c.scheduled_at, 60)}</p></div></div>
       ${c.venue_name || c.venue_address ? `<p class="aa-hero-place">${portalIcon('location')}<span>${portalEsc([c.venue_name, c.venue_address].filter(Boolean).join(' · '))}</span></p>` : ''}
-      ${called ? `<p class="aa-comp-called">${portalIcon('star')}<span>${portalEsc(portalFirst(athlete.full_name))} foi convocado(a)${called.position ? ` · ${portalEsc(called.position)}` : ''}</span></p>` : ''}
-      <div class="aa-hero-act">${reply === null ? `<button class="btn primary" data-event="${c.id}">Confirmar presença</button>` : `<button class="btn aa-replied" data-event="${c.id}" title="Toque para mudar a resposta">${portalIcon('check')}${reply ? 'Presença confirmada' : 'Não vou participar'}</button>`}</div></article>`; }).join('')}</section>`;
+      ${called ? `<p class="aa-comp-called">${portalIcon('star')}<span>${portalEsc(portalFirst(athlete.full_name))} foi ${portalG(athlete, 'convocado', 'convocada', 'convocado(a)')}${called.position ? ` · ${portalEsc(portalPos(athlete, called.position))}` : ''}</span></p>` : ''}
+      <div class="aa-hero-act">${reply === null ? `<button class="btn primary" data-event="${c.id}">Confirmar disponibilidade</button>` : `<button class="btn ${reply ? 'aa-replied' : 'aa-unavail'}" data-event="${c.id}" title="Toque para mudar a resposta">${portalIcon(reply ? 'check' : 'x')}${reply ? 'Disponível' : 'Indisponível'}</button>`}</div></article>`; }).join('')}</section>`;
 }
 // Treinos preparatórios: o último dia de treino antes de cada competição (até 14 dias antes) → competição
 function portalPrepFor(team, comps) {
@@ -312,8 +316,8 @@ function portalSheet({ title, body = '', field = '', yes = 'Confirmar', no = 'Ca
 function portalCompetitions(athlete, one = false) {
   const list = portalUpcoming(athlete);
   return (one ? list.slice(0, 1) : list).map(c => { const day = portalLocalDate(c.scheduled_at), called = portalCalled(athlete, c);
-    return `<div class="aa-row">${portalDateBadge(day)}<span class="aa-row-main"><b>${portalEsc(c.name)}${c.opponent ? ` <span class="aa-vs">vs ${portalEsc(c.opponent)}</span>` : ''}</b><small>${portalFromToday(day)} · ${portalLocalHM(c.scheduled_at)}${c.venue_name ? ` · ${portalEsc(c.venue_name)}` : ''}${called ? ' · <span class="aa-ok">convocado(a)</span>' : ''}</small></span>
-    ${(reply => reply === null ? `<button class="btn sm primary" data-event="${c.id}">Responder</button>` : `<button class="btn sm aa-replied" data-event="${c.id}" title="Toque para mudar a resposta">${portalIcon('check')}${reply ? 'Vou' : 'Não vou'}</button>`)(portalEventReply(athlete, c.id))}</div>`; }).join('') || '<p class="aa-none">Nenhuma competição agendada.</p>';
+    return `<div class="aa-row">${portalDateBadge(day)}<span class="aa-row-main"><b>${portalEsc(c.name)}${c.opponent ? ` <span class="aa-vs">vs ${portalEsc(c.opponent)}</span>` : ''}</b><small>${portalFromToday(day)} · ${portalLocalHM(c.scheduled_at)}${c.venue_name ? ` · ${portalEsc(c.venue_name)}` : ''}${called ? ` · <span class="aa-ok">${portalG(athlete, 'convocado', 'convocada', 'convocado(a)')}</span>` : ''}</small></span>
+    ${(reply => reply === null ? `<button class="btn sm primary" data-event="${c.id}">Disponível?</button>` : `<button class="btn sm ${reply ? 'aa-replied' : 'aa-unavail'}" data-event="${c.id}" title="Toque para mudar a resposta">${portalIcon(reply ? 'check' : 'x')}${reply ? 'Disponível' : 'Indisponível'}</button>`)(portalEventReply(athlete, c.id))}</div>`; }).join('') || '<p class="aa-none">Nenhuma competição agendada.</p>';
 }
 function portalAgenda(athlete, team) {
   const loc = portalLocation(team), todayKey = new Date().toLocaleDateString('en-CA');
@@ -361,7 +365,7 @@ function portalEvolution(athlete, team) {
       ${tile('clock', 'Tempo de Apollo', joined === null ? '—' : joined < 12 ? `${joined} ${joined === 1 ? 'mês' : 'meses'}` : `${Math.floor(joined / 12)} ${joined < 24 ? 'ano' : 'anos'}`, athlete.joined_at ? `desde ${portalDate(athlete.joined_at)}` : '')}</div></section>
     <section class="panel panel-pad">${portalSec('chart', 'Presença mês a mês')}<div class="aa-bars">${bars}</div><p class="hint">Percentual de presença nas chamadas de cada mês.</p></section>
     <section class="panel panel-pad">${portalSec('trophy', `Competições em ${year}`)}
-      <div class="aa-stats">${tile('trophy', 'Da equipe', teamComps.length, 'já disputadas')}${tile('check', 'Presença confirmada', teamComps.filter(c => going.includes(c.id)).length, 'pelo app')}
+      <div class="aa-stats">${tile('trophy', 'Da equipe', teamComps.length, 'já disputadas')}${tile('check', 'Disponível', teamComps.filter(c => going.includes(c.id)).length, 'respostas pelo app')}
       ${tile('star', 'Convocações', calls, 'registradas')}${tile('info', 'Ausências avisadas', absences, 'pelo app')}</div></section>
     <section class="panel panel-pad aa-soon">${portalSec('target', 'Avaliações técnicas')}<p>Avaliações técnicas e scout aparecerão aqui quando forem vinculados ao cadastro do atleta.</p></section>`;
 }
@@ -432,10 +436,14 @@ document.addEventListener('click', async event => {
       await portalNotice('presence', target.dataset.presence, { going: true });
       portalToast('Presença confirmada.');
     } else if (target.dataset.event) {
-      const { result } = await portalSheet({ title: 'Você vai participar desta competição?', yes: 'Vou participar', third: 'Não vou', no: 'Voltar' });
+      // Disponibilidade para a competição: o técnico vê a resposta ao convocar (o Manager alerta se convocar alguém indisponível)
+      const who = portalCurrent(), comp = PORTAL.competitions.find(c => c.id === target.dataset.event);
+      const adult = !portalMinor(who), name = portalFirst(who.full_name);
+      const { result } = await portalSheet({ title: adult ? `Você está ${disponível} para ${comp?.name || 'esta competição'}?` : `${name} está disponível para ${comp?.name || 'esta competição'}?`,
+        body: 'O técnico vê esta resposta na hora de fazer a convocação. Você pode mudar depois.', yes: 'Disponível', third: 'Indisponível', no: 'Voltar', tone: 'aa-ok-btn' });
       if (result === 'no') return;
       await portalNotice('event_response', null, { competitionId: target.dataset.event, attending: result === 'yes' });
-      portalToast('Resposta registrada.');
+      portalToast(result === 'yes' ? 'Disponibilidade confirmada.' : 'Indisponibilidade registrada.');
     } else if (target.dataset.consent) {
       await portalNotice('image_consent', null, { authorized: target.dataset.consent === 'yes' });
       portalToast('Sua resposta foi registrada.');

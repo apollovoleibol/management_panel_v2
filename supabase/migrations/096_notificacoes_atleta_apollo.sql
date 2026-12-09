@@ -158,7 +158,7 @@ begin
     for a in select id from public.athletes where team_id = new.team_id and is_active loop
       perform private.portal_notify(a.id, 'competition_new', 'Nova competição: ' || btrim(new.name),
         concat_ws(' · ', v_team, private.portal_when(v_first) || case when v_games > 1 then ' (' || v_games || ' jogos)' else '' end,
-                  case when v_opp is not null then 'vs ' || v_opp end) || '. Confirme se vai participar.',
+                  case when v_opp is not null then 'vs ' || v_opp end) || '. Confirme se está disponível.',
         './?aba=inicio', 'comp_new:' || private.portal_comp_key(new.team_id, new.scheduled_at, new.name) || ':' || a.id);
     end loop;
   exception when others then null;
@@ -209,18 +209,44 @@ end $$;
 revoke all on function public.record_callup(uuid, jsonb) from public, anon;
 grant execute on function public.record_callup(uuid, jsonb) to authenticated;
 
+-- Disponibilidade informada pelo atleta no app (v2_portal_notices, kind 'event_response'), para o técnico ao convocar.
+-- Vale a última resposta dada a qualquer jogo do mesmo evento (equipe, dia e nome). O Manager App só alerta: não impede convocar.
+create or replace function public.competition_availability(p_competition uuid)
+returns table(athlete_id uuid, available boolean, answered_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+declare c record;
+begin
+  select * into c from public.competitions where id = p_competition;
+  if c.id is null then return; end if;
+  if not (public.is_admin() or exists (select 1 from public.team_coaches where team_id = c.team_id and coach_id = (select auth.uid()))) then
+    raise exception 'Sem permissão para esta equipe';
+  end if;
+  return query
+    select distinct on (n.athlete_id) n.athlete_id, (n.value->>'attending')::boolean, n.created_at
+      from public.v2_portal_notices n join public.competitions x on x.id::text = n.value->>'competitionId'
+     where n.kind = 'event_response' and x.team_id = c.team_id
+       and private.portal_comp_key(x.team_id, x.scheduled_at, x.name) = private.portal_comp_key(c.team_id, c.scheduled_at, c.name)
+     order by n.athlete_id, n.created_at desc;
+end $$;
+revoke all on function public.competition_availability(uuid) from public, anon;
+grant execute on function public.competition_availability(uuid) to authenticated;
+
 create or replace function private.portal_on_callup()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare c record; v_name text; v_first timestamptz;
+declare c record; v_name text; v_first timestamptz; v_gender text; v_pos text;
 begin
   begin
     select * into c from public.competitions where id = new.competition_id;
     if c.scheduled_at is null or c.scheduled_at < now() then return new; end if;
     select min(x.scheduled_at) into v_first from public.competitions x
      where x.team_id = c.team_id and private.portal_comp_key(x.team_id, x.scheduled_at, x.name) = private.portal_comp_key(c.team_id, c.scheduled_at, c.name);
-    select private.portal_first(full_name) into v_name from public.athletes where id = new.athlete_id;
-    perform private.portal_notify(new.athlete_id, 'callup', v_name || ' foi convocado(a)!',
-      btrim(c.name) || ' · ' || private.portal_when(v_first) || '. Chegue às '
+    -- Gênero pela equipe (teams.gender 'F'/'M'; 'Misto' fica na forma neutra) e posição no feminino para equipes femininas
+    select private.portal_first(a.full_name), t.gender into v_name, v_gender
+      from public.athletes a left join public.teams t on t.id = a.team_id where a.id = new.athlete_id;
+    v_pos := case when v_gender = 'F' then coalesce(('{"Levantador":"Levantadora","Oposto":"Oposta","Ponteiro":"Ponteira"}'::jsonb)->>new.position, new.position) else new.position end;
+    perform private.portal_notify(new.athlete_id, 'callup',
+      v_name || ' foi ' || case v_gender when 'F' then 'convocada' when 'M' then 'convocado' else 'convocado(a)' end || '!',
+      btrim(c.name) || coalesce(' (' || v_pos || ')', '') || ' · ' || private.portal_when(v_first) || '. Chegue às '
         || to_char((v_first - interval '1 hour') at time zone 'America/Sao_Paulo', 'HH24:MI') || ', 1h antes.',
       './?aba=inicio', 'callup:' || private.portal_comp_key(c.team_id, c.scheduled_at, c.name) || ':' || new.athlete_id);
   exception when others then null;

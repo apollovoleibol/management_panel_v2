@@ -81,3 +81,14 @@ test('presença no treino: ✕ e ✓ com confirmação; ausência exige justific
   assert.doesNotMatch(live, /Ausência avisada<\/span>/);
   assert.match(sql, /'presence'\]\)\)/, 'banco aceita a confirmação de presença');
 });
+
+test('competição: "Confirmar disponibilidade"; convocado/convocada pelo gênero da equipe (misto fica neutro)', () => {
+  assert.match(live, /Confirmar disponibilidade/);
+  assert.doesNotMatch(live, />Confirmar presença<\/button>/);
+  assert.match(live, /const portalG = \(athlete, m, f, x\) => \(\{ F: f, M: m \}\)\[portalTeam\(athlete\)\?\.gender\] \?\? x/);
+  assert.match(live, /portalG\(athlete, 'convocado', 'convocada', 'convocado\(a\)'\)/);
+  assert.match(live, /Levantador: 'Levantadora'/);
+  assert.match(sql, /case v_gender when 'F' then 'convocada' when 'M' then 'convocado' else 'convocado\(a\)' end/);
+  assert.match(sql, /create or replace function public\.competition_availability\(p_competition uuid\)/);
+  assert.match(sql, /grant execute on function public\.competition_availability\(uuid\) to authenticated/);
+});

@@ -17,6 +17,7 @@ alter table public.v2_portal_notices add constraint v2_portal_notices_kind_check
   check (kind = any (array['absence', 'event_response', 'image_consent', 'health_update']));
 drop function if exists public.my_payment_exemptions();
 drop function if exists public.record_callup(uuid, jsonb);
+drop function if exists public.competition_availability(uuid);
 drop function if exists public.portal_register_push(jsonb, text);
 drop function if exists public.portal_notifications_read(uuid[]);
 drop table if exists public.v2_competition_callups;

@@ -490,3 +490,5 @@ html[data-app="atleta"] .pb-legend li.is-exempt i{background:rgba(52,211,153,.18
 html[data-app="atleta"] .aa-row .aa-row-main{min-width:0}
 html[data-app="atleta"] .portal-sheet .btn.primary.aa-ok-btn{background:linear-gradient(135deg,#34d399,#059669);color:#04281c}
 html[data-app="atleta"] .portal-sheet .btn.primary:disabled{opacity:.45;cursor:not-allowed}
+.aa-unavail{color:#fca5a5!important;border-color:rgba(248,113,113,.35)!important;background:rgba(248,113,113,.1)!important}
+.aa-unavail .aa-i{width:16px;height:16px}
