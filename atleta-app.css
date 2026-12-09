@@ -613,3 +613,58 @@ html[data-app="atleta"] .lg-confetti{position:fixed;inset:0;pointer-events:none;
 html[data-app="atleta"] .lg-confetti i{position:absolute;top:-12px;left:var(--x);width:8px;height:12px;border-radius:2px;background:var(--c);animation:lgFall 2.2s var(--d) cubic-bezier(.2,.6,.4,1) forwards}
 @keyframes lgFall{to{transform:translateY(105vh) rotate(var(--r));opacity:.2}}
 @media (prefers-reduced-motion:reduce){html[data-app="atleta"] .lg-fire.on .aa-i,html[data-app="atleta"] .lg-wait .aa-skel{animation:none}html[data-app="atleta"] .lg-prog i{transition:none}}
+/* ─── Liga: topo imersivo e ranking com medalhas ─── */
+html[data-app="atleta"] .lg-hero{position:relative;overflow:hidden;isolation:isolate}
+html[data-app="atleta"] .lg-hero::before{content:'';position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;z-index:-1;background:radial-gradient(circle,rgba(251,191,90,.28),transparent 65%);animation:lgDrift 9s ease-in-out infinite alternate}
+html[data-app="atleta"] .lg-hero::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.09) 50%,transparent 65%);transform:translateX(-120%);animation:lgSweep 1.6s .3s cubic-bezier(.4,0,.2,1) forwards}
+html[data-app="atleta"] .lg-hero.is-p1{box-shadow:0 0 0 1px rgba(251,191,36,.35),0 18px 50px -18px rgba(251,191,36,.45)!important}
+@keyframes lgDrift{to{transform:translate(-40px,30px) scale(1.15)}}
+@keyframes lgSweep{to{transform:translateX(120%)}}
+html[data-app="atleta"] .lg-hero-main{gap:18px}
+html[data-app="atleta"] .lg-orb{position:relative;width:104px;height:104px;flex-shrink:0;display:grid;place-items:center}
+html[data-app="atleta"] .lg-orb::before{content:'';position:absolute;inset:8px;border-radius:50%;background:conic-gradient(from 0deg,rgba(251,191,36,.0),rgba(251,191,36,.55),rgba(239,68,68,.45),rgba(251,191,36,.0) 70%);filter:blur(10px);animation:lgSpin 7s linear infinite;opacity:.75}
+@keyframes lgSpin{to{transform:rotate(360deg)}}
+html[data-app="atleta"] .lg-orb-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+html[data-app="atleta"] .lg-orb-track{fill:none;stroke:rgba(255,255,255,.08);stroke-width:6}
+html[data-app="atleta"] .lg-orb-fill{fill:none;stroke:#fbbf24;stroke-width:6;stroke-linecap:round;stroke-dasharray:var(--c);stroke-dashoffset:var(--c);animation:lgRing 1.3s .15s cubic-bezier(.2,.8,.2,1) forwards;filter:drop-shadow(0 0 6px rgba(251,191,36,.6))}
+@keyframes lgRing{to{stroke-dashoffset:var(--off)}}
+html[data-app="atleta"] .lg-orb-in{position:relative;width:78px;height:78px;border-radius:50%;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.16),rgba(15,19,50,.92) 70%);border:1px solid rgba(255,255,255,.12)}
+html[data-app="atleta"] .lg-orb-in b{font-size:26px;font-weight:800;line-height:1;color:#fff}
+html[data-app="atleta"] .lg-orb-in small{font-size:11px;color:var(--aa-text-2);margin-top:2px}
+html[data-app="atleta"] .lg-orb-mdl{width:34px;height:42px;margin-top:-4px;animation:lgSwing 2.8s ease-in-out infinite;transform-origin:50% 0}
+@keyframes lgSwing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+html[data-app="atleta"] .lg-hero-pts{position:relative;min-width:0}
+html[data-app="atleta"] .lg-hero-pts b{font-size:46px;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#fde68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+html[data-app="atleta"] .lg-today{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;font-style:normal;font-size:12px;font-weight:800;color:#052e1c;background:linear-gradient(135deg,#6ee7b7,#10b981);animation:lgPop .6s .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lgPop{from{transform:scale(0);opacity:0}}
+html[data-app="atleta"] .lg-goal{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13.5px;color:var(--aa-text-2)}
+html[data-app="atleta"] .lg-goal .aa-i{width:16px;height:16px;flex-shrink:0;color:#fbbf24}
+html[data-app="atleta"] .lg-goal b{color:#fff}
+html[data-app="atleta"] .lg-fire{display:block}
+html[data-app="atleta"] .lg-fire-h{display:flex;align-items:center;gap:10px}
+html[data-app="atleta"] .lg-dots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:10px}
+html[data-app="atleta"] .lg-dots i{height:6px;border-radius:999px;background:rgba(255,255,255,.1);transform-origin:left}
+html[data-app="atleta"] .lg-dots i.is-step{box-shadow:0 0 0 1px rgba(251,191,36,.45)}
+html[data-app="atleta"] .lg-dots i.on{background:linear-gradient(90deg,#fb923c,#fbbf24);animation:lgFill .35s calc(.5s + var(--i) * 70ms) cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgFill{from{transform:scaleX(0)}}
+/* ranking */
+html[data-app="atleta"] .lg-rank .lg-list{gap:8px}
+html[data-app="atleta"] .lg-row{position:relative;overflow:hidden;grid-template-columns:40px 1fr auto;min-height:54px;padding:8px 14px 8px 10px;border:1px solid rgba(255,255,255,.06);animation:lgUp .5s calc(var(--i) * 80ms) cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgUp{from{opacity:0;transform:translateY(12px)}}
+html[data-app="atleta"] .lg-row-bar{position:absolute;left:0;bottom:0;height:2px;width:var(--w);background:linear-gradient(90deg,transparent,rgba(255,255,255,.35));animation:lgBar .9s calc(.3s + var(--i) * 80ms) cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgBar{from{width:0}}
+html[data-app="atleta"] .lg-pos{display:grid;place-items:center}
+html[data-app="atleta"] .lg-mdl{width:30px;height:37px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+html[data-app="atleta"] .lg-num{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:12.5px;font-weight:800;color:var(--aa-text-2);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
+html[data-app="atleta"] .lg-row b{display:flex;align-items:baseline;gap:3px;font-size:17px;font-weight:800}
+html[data-app="atleta"] .lg-row b small{font-size:11px;font-weight:600;color:var(--aa-text-2)}
+html[data-app="atleta"] .lg-row.is-p1{background:linear-gradient(90deg,rgba(251,191,36,.16),rgba(251,191,36,.03));border-color:rgba(251,191,36,.35)}
+html[data-app="atleta"] .lg-row.is-p1 .lg-row-bar{background:linear-gradient(90deg,transparent,#fbbf24)}
+html[data-app="atleta"] .lg-row.is-p1::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.14) 50%,transparent 60%);transform:translateX(-100%);animation:lgSweep 2.4s 1s ease-in-out infinite}
+html[data-app="atleta"] .lg-row.is-p1 .lg-mdl{animation:lgSwing 2.8s ease-in-out infinite;transform-origin:50% 0}
+html[data-app="atleta"] .lg-row.is-p2{background:linear-gradient(90deg,rgba(203,213,225,.12),rgba(203,213,225,.02));border-color:rgba(203,213,225,.25)}
+html[data-app="atleta"] .lg-row.is-p3{background:linear-gradient(90deg,rgba(251,146,60,.13),rgba(251,146,60,.02));border-color:rgba(251,146,60,.28)}
+html[data-app="atleta"] .lg-row.is-me{border-color:rgba(239,68,68,.55);animation:lgUp .5s calc(var(--i) * 80ms) cubic-bezier(.2,.8,.2,1) both,lgGlow 2.4s 1s ease-in-out infinite}
+@keyframes lgGlow{50%{box-shadow:0 0 0 3px rgba(239,68,68,.18),0 8px 24px -10px rgba(239,68,68,.6)}}
+html[data-app="atleta"] .lg-step-b .lg-mdl{width:28px;height:34px}
+@media (prefers-reduced-motion:reduce){html[data-app="atleta"] .lg-hero::before,html[data-app="atleta"] .lg-hero::after,html[data-app="atleta"] .lg-orb::before,html[data-app="atleta"] .lg-orb-mdl,html[data-app="atleta"] .lg-row,html[data-app="atleta"] .lg-row.is-p1::after,html[data-app="atleta"] .lg-row.is-p1 .lg-mdl,html[data-app="atleta"] .lg-row.is-me,html[data-app="atleta"] .lg-dots i.on,html[data-app="atleta"] .lg-today,html[data-app="atleta"] .lg-row-bar{animation:none}html[data-app="atleta"] .lg-orb-fill{animation:none;stroke-dashoffset:var(--off)}html[data-app="atleta"] .lg-hero::after{display:none}}

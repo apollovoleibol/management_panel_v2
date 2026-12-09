@@ -35,6 +35,10 @@ test('097: atleta vê só o top 5 e a própria linha; técnico só posição e t
   const team = fn('public.team_league');
   assert.match(team, /public\.is_admin\(\) or exists \(select 1 from public\.team_coaches/);
   assert.doesNotMatch(team, /league_ledger|parts|voice|recent/, 'nada que revele quem comentou na avaliação');
+  assert.equal((team.match(/league_table\([^)]*\), false\)|, false\) t\)/g) || []).length, 2, 'ranking do técnico sem os bônus da Avaliação Mensal');
+  assert.match(fn('private.league_ledger'), /v_voice := p_eval and/);
+  assert.match(fn('private.league_ledger'), /where p_eval and e\.athlete_id/);
+  assert.match(fn('public.my_league'), /case when v_preview then v_today - 60 else greatest\(v_today - 60, v_start\) end/, 'prévia não vaza para a temporada');
   assert.match(sql, /grant execute on function public\.my_league\(uuid\) to authenticated/);
   assert.match(sql, /revoke all on function public\.team_league\(uuid, date\) from public, anon/);
 });

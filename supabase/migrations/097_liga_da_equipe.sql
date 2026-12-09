@@ -81,7 +81,9 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Extrato de pontos: uma linha por fato, de p_from a p_to (datas de Brasília)
-create or replace function private.league_ledger(p_athletes uuid[], p_from date, p_to date)
+-- p_eval = false tira o que vem da Avaliação Mensal (+20 e Voz da equipe ×1,2): é a versão para o técnico, que não
+-- pode deduzir pelos totais quem respondeu ou comentou (a avaliação é anônima para ele)
+create or replace function private.league_ledger(p_athletes uuid[], p_from date, p_to date, p_eval boolean default true)
 returns table(athlete_id uuid, day date, source text, label text, points int, streak int)
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -101,7 +103,7 @@ begin
     athlete_id := r.athlete_id; day := r.day;
     if r.status = 'present' then
       v_streak := v_streak + 1;
-      v_voice := exists (select 1 from public.v2_coach_evals e
+      v_voice := p_eval and exists (select 1 from public.v2_coach_evals e
                           where e.athlete_id = r.athlete_id and length(btrim(coalesce(e.comment, ''))) >= 30
                             and r.day between (e.created_at at time zone 'America/Sao_Paulo')::date
                                           and (e.created_at at time zone 'America/Sao_Paulo')::date + 13);
@@ -224,10 +226,10 @@ begin
     end if;
   end loop;
 
-  -- Avaliação Mensal respondida (+20 por mês, não por técnico)
+  -- Avaliação Mensal respondida (+20 por mês, não por técnico); fora da versão do técnico
   for r in
     select e.athlete_id, e.month, min(e.created_at) at from public.v2_coach_evals e
-     where e.athlete_id = any(p_athletes) group by 1, 2
+     where p_eval and e.athlete_id = any(p_athletes) group by 1, 2
   loop
     v_day := (r.at at time zone 'America/Sao_Paulo')::date;
     if v_day between p_from and v_end then
@@ -281,10 +283,10 @@ begin
 end $$;
 
 -- Totais e posição de cada atleta da equipe (empate divide a posição); nunca abaixo de 0
-create or replace function private.league_table(p_roster uuid[], p_from date, p_to date)
+create or replace function private.league_table(p_roster uuid[], p_from date, p_to date, p_eval boolean default true)
 returns table(athlete_id uuid, full_name text, points int, pos int)
 language sql stable security definer set search_path = '' as $$
-  with led as (select l.athlete_id, sum(l.points) s from private.league_ledger(p_roster, p_from, p_to) l group by 1),
+  with led as (select l.athlete_id, sum(l.points) s from private.league_ledger(p_roster, p_from, p_to, p_eval) l group by 1),
   tot as (select a.id, a.full_name, greatest(0, coalesce(led.s, 0))::int pts
             from public.athletes a left join led on led.athlete_id = a.id where a.id = any(p_roster))
   select id, full_name, pts, (rank() over (order by pts desc))::int from tot;
@@ -384,11 +386,12 @@ begin
                          from (select l.source, sum(l.points)::int pts, count(*)::int n from private.league_ledger(array[p_athlete], v_m, v_today) l
                                 where l.points <> 0 group by 1) x), '[]'::jsonb),
     'recent', coalesce((select jsonb_agg(jsonb_build_object('day', day, 'source', source, 'label', label, 'points', points) order by day desc, points desc)
-                         from (select * from private.league_ledger(array[p_athlete], v_m - 45, v_today) l where l.points <> 0 order by l.day desc, l.points desc limit 15) x), '[]'::jsonb))
+                         from (select * from private.league_ledger(array[p_athlete], case when v_preview then v_m - 45 else greatest(v_m - 45, v_start) end, v_today) l where l.points <> 0 order by l.day desc, l.points desc limit 15) x), '[]'::jsonb))
   into v_me;
 
   -- Sequência atual (do histórico) e Voz da equipe ativa
-  select l.streak into v_streak from private.league_ledger(array[p_athlete], v_today - 60, v_today) l
+  -- na temporada, a sequência começa no início da liga (a da prévia não conta)
+  select l.streak into v_streak from private.league_ledger(array[p_athlete], case when v_preview then v_today - 60 else greatest(v_today - 60, v_start) end, v_today) l
    where l.streak is not null order by l.day desc limit 1;
   select max((e.created_at at time zone 'America/Sao_Paulo')::date + 13) into v_voice from public.v2_coach_evals e
    where e.athlete_id = p_athlete and length(btrim(coalesce(e.comment, ''))) >= 30;
@@ -441,10 +444,10 @@ begin
   return jsonb_build_object(
     'preview', v_m < date_trunc('month', v_start), 'start', v_start, 'month', v_m, 'closed', v_end < v_today,
     'ranking', coalesce((select jsonb_agg(jsonb_build_object('pos', t.pos, 'athlete_id', t.athlete_id, 'name', t.full_name, 'points', t.points) order by t.pos, t.full_name)
-                           from private.league_table(private.league_roster(p_team), v_m, v_end) t), '[]'::jsonb),
+                           from private.league_table(private.league_roster(p_team), v_m, v_end, false) t), '[]'::jsonb),
     'season', case when v_today >= v_start then
       coalesce((select jsonb_agg(jsonb_build_object('pos', t.pos, 'athlete_id', t.athlete_id, 'name', t.full_name, 'points', t.points) order by t.pos, t.full_name)
-                  from private.league_table(private.league_roster(p_team), v_start, v_today) t), '[]'::jsonb) end);
+                  from private.league_table(private.league_roster(p_team), v_start, v_today, false) t), '[]'::jsonb) end);
 end $$;
 revoke all on function public.team_league(uuid, date) from public, anon;
 grant execute on function public.team_league(uuid, date) to authenticated;

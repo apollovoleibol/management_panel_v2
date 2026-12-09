@@ -56,27 +56,74 @@ window.PortalLeague = (() => {
       parts(d), recent(d), medals(d), lastMonth(d), season(d), rules()].join('');
   }
 
+  // Medalha com fita: 1º ouro, 2º prata, 3º bronze
+  const TONES = { 1: ['#fef3c7', '#fbbf24', '#b45309'], 2: ['#f8fafc', '#cbd5e1', '#64748b'], 3: ['#fed7aa', '#fb923c', '#9a3412'] };
+  function medalIcon(pos, cls = '') {
+    const t = TONES[pos];
+    if (!t) return `<span class="lg-num${cls ? ' ' + cls : ''}">${pos}º</span>`;
+    const id = `lgm${pos}`;
+    return `<svg class="lg-mdl lg-mdl-${pos}${cls ? ' ' + cls : ''}" viewBox="0 0 36 44" role="img" aria-label="${pos}º lugar">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".5" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient></defs>
+      <path d="M8 0h8l4 15h-8Z" fill="#ef4444"/><path d="M28 0h-8l-4 15h8Z" fill="#2563eb"/>
+      <circle cx="18" cy="29" r="13" fill="url(#${id})"/><circle cx="18" cy="29" r="9.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+      <text x="18" y="33.5" text-anchor="middle" font-size="12" font-weight="800" fill="${pos === 2 ? '#334155' : '#3b1d04'}">${pos}</text></svg>`;
+  }
+
+  // Contagem animada dos pontos (uma vez por atleta a cada abertura do app)
+  const counted = new Set();
+  function animateCount(athleteId) {
+    setTimeout(() => {
+      const el = document.querySelector('[data-lg-count]');
+      if (!el) return;
+      const to = Number(el.dataset.lgCount) || 0;
+      if (counted.has(athleteId) || matchMedia('(prefers-reduced-motion: reduce)').matches || !to) { el.textContent = fmt(to); return; }
+      counted.add(athleteId);
+      const t0 = performance.now(), dur = 1100;
+      const step = now => { const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(Math.round(to * e)); if (k < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    }, 30);
+  }
+
   function hero(athlete, d, me, of) {
     const nx = NEXT.find(([n]) => d.streak < n);
-    return `<section class="panel lg-hero">
+    const top = d.month_rank?.top || [], has = me.points > 0;
+    const above = has && me.pos > 1 ? [...top].reverse().find(r => r.pos < me.pos && r.points > me.points) : null;
+    const lead = top[0]?.points || 0, ratio = has && lead ? Math.min(1, me.points / lead) : 0;
+    const today = (d.recent || []).filter(x => x.day === portalLocalDate(new Date().toISOString())).reduce((t, x) => t + x.points, 0);
+    const C = 2 * Math.PI * 46;
+    const goal = has ? (me.pos === 1 ? 'Você lidera a equipe neste mês!' : above ? `Faltam <b>${fmt(above.points - me.points + 1)}</b> pontos para passar ${esc(above.name)}` : 'Continue somando para subir no ranking') : 'Venha ao próximo treino para entrar no ranking';
+    const dots = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.min(d.streak, 10) ? 'on' : ''}${[2, 5, 9].includes(i) ? ' is-step' : ''}" style="--i:${i}"></i>`).join('');
+    animateCount(athlete.id);
+    return `<section class="panel lg-hero${me.pos <= 3 && has ? ` is-p${me.pos}` : ''}">
       ${d.preview ? `<p class="lg-preview">${ic('info')}<span><b>Prévia.</b> A Liga da Equipe começa em ${portalDate(d.start)}. Os pontos de agora mostram como seria, mas não contam.</span></p>` : ''}
       <p class="lg-eyebrow">${esc(d.team || '')} · ${month(d.month)}</p>
       <div class="lg-hero-main">
-        <div class="lg-medal${me.pos === 1 && me.points > 0 ? ' is-gold' : me.pos === 2 ? ' is-silver' : me.pos === 3 ? ' is-bronze' : ''}"><b>${me.points > 0 ? me.pos + 'º' : '—'}</b><small>${me.points > 0 ? `de ${of}` : 'sem pontos'}</small></div>
-        <div class="lg-hero-pts"><b data-count="${me.points}">${fmt(me.points)}</b><span>pontos no mês</span></div>
+        <div class="lg-orb">
+          <svg class="lg-orb-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="lg-orb-track"/><circle cx="50" cy="50" r="46" class="lg-orb-fill" style="--c:${C.toFixed(1)};--off:${(C * (1 - ratio)).toFixed(1)}"/></svg>
+          <div class="lg-orb-in">${has && me.pos <= 3 ? medalIcon(me.pos, 'lg-orb-mdl') : `<b>${has ? me.pos + 'º' : '—'}</b>`}<small>${has ? `de ${of}` : 'sem pontos'}</small></div>
+        </div>
+        <div class="lg-hero-pts">
+          <b data-lg-count="${me.points}">${counted.has(athlete.id) ? fmt(me.points) : '0'}</b><span>pontos no mês</span>
+          ${today > 0 ? `<em class="lg-today">+${today} hoje</em>` : ''}
+        </div>
       </div>
-      <div class="lg-fire${d.streak >= 3 ? ' on' : ''}">${ic('flame')}<span><b>${d.streak} ${d.streak === 1 ? 'treino seguido' : 'treinos seguidos'}</b>
-        <small>${d.mult > 1 ? `Seus treinos valem ${mult(d.mult)}. ` : ''}${nx ? `Faltam ${nx[0] - d.streak} para ${mult(nx[1])}.` : 'Multiplicador máximo!'}</small></span></div>
+      <p class="lg-goal">${ic(me.pos === 1 && has ? 'trophy' : 'target')}<span>${goal}</span></p>
+      <div class="lg-fire${d.streak >= 3 ? ' on' : ''}">
+        <div class="lg-fire-h">${ic('flame')}<span><b>${d.streak} ${d.streak === 1 ? 'treino seguido' : 'treinos seguidos'}</b>
+          <small>${d.mult > 1 ? `Seus treinos valem ${mult(d.mult)}. ` : ''}${nx ? `Faltam ${nx[0] - d.streak} para ${mult(nx[1])}.` : 'Multiplicador máximo!'}</small></span></div>
+        <div class="lg-dots" role="img" aria-label="${Math.min(d.streak, 10)} de 10 treinos para o multiplicador máximo">${dots}</div>
+      </div>
     </section>`;
   }
 
   function ranking(rank, title, me) {
     const top = rank?.top || [];
     if (!top.length) return `<section class="panel panel-pad">${portalSec('trophy', title)}<p class="muted">Ninguém pontuou ainda neste mês. Os pontos aparecem a partir da primeira chamada.</p></section>`;
-    const inTop = top.some(r => r.me);
-    const row = r => `<li class="lg-row${r.me ? ' is-me' : ''}${r.pos <= 3 ? ` is-p${r.pos}` : ''}"><span class="lg-pos">${r.pos}º</span><span class="lg-name">${esc(r.name)}${r.me && r.name !== 'Você' ? ' <em>você</em>' : ''}</span><b>${fmt(r.points)}</b></li>`;
-    return `<section class="panel panel-pad">${portalSec('trophy', title)}<ol class="lg-list">${top.map(row).join('')}
-      ${!inTop && me?.points > 0 ? `<li class="lg-gap" aria-hidden="true">···</li>${row({ ...me, name: 'Você', me: true })}` : ''}</ol>
+    const inTop = top.some(r => r.me), lead = Math.max(...top.map(r => r.points), 1);
+    const row = (r, i) => `<li class="lg-row${r.me ? ' is-me' : ''}${r.pos <= 3 ? ` is-p${r.pos}` : ''}" style="--i:${i};--w:${Math.round(100 * r.points / lead)}%">
+      <span class="lg-pos">${medalIcon(r.pos)}</span><span class="lg-name">${esc(r.name)}${r.me && r.name !== 'Você' ? ' <em>você</em>' : ''}</span><b>${fmt(r.points)}<small>pts</small></b><i class="lg-row-bar" aria-hidden="true"></i></li>`;
+    return `<section class="panel panel-pad lg-rank">${portalSec('trophy', title)}<ol class="lg-list">${top.map(row).join('')}
+      ${!inTop && me?.points > 0 ? `<li class="lg-gap" aria-hidden="true">···</li>${row({ ...me, name: 'Você', me: true }, top.length)}` : ''}</ol>
       <p class="hint">Todos veem só os 5 primeiros. A sua posição só você vê.</p></section>`;
   }
 
@@ -128,7 +175,7 @@ window.PortalLeague = (() => {
     if (!pod.length) return '';
     const order = [pod.find(x => x.pos === 2), pod.find(x => x.pos === 1), pod.find(x => x.pos === 3)].filter(Boolean);
     return `<section class="panel panel-pad">${portalSec('trophy', `Pódio de ${month(d.last_month.month)}`, d.last_month.counts ? '' : '<span class="lg-tag">Prévia</span>')}
-      <div class="lg-podium">${order.map(x => `<div class="lg-step is-p${x.pos}${x.me ? ' is-me' : ''}"><span class="lg-step-n">${esc(x.name)}</span><b>${fmt(x.points)}</b><span class="lg-step-b">${x.pos}º</span></div>`).join('')}</div>
+      <div class="lg-podium">${order.map(x => `<div class="lg-step is-p${x.pos}${x.me ? ' is-me' : ''}"><span class="lg-step-n">${esc(x.name)}</span><b>${fmt(x.points)}</b><span class="lg-step-b">${medalIcon(x.pos)}</span></div>`).join('')}</div>
       ${pod[0]?.pos === 1 && d.last_month.counts ? `<p class="hint">${esc(pod.filter(x => x.pos === 1).map(x => x.name).join(' e '))}: Atleta do Mês.</p>` : ''}</section>`;
   }
 
