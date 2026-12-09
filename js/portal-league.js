@@ -1,0 +1,171 @@
+/* Liga da Equipe no app Atleta Apollo (migração 097). Lê public.my_league(atleta), que já devolve só o top 5 e a linha
+   do próprio atleta: nada da lista inteira passa pelo aparelho. A liga vale a partir de 01/02/2027; antes disso a tela
+   mostra uma prévia rotulada. Medalhas novas soltam confete (lembradas no aparelho em localStorage). */
+'use strict';
+window.PortalLeague = (() => {
+  const cache = new Map();
+  const esc = v => portalEsc(v);
+  const ic = n => portalIcon(n);
+  const fmt = n => Number(n || 0).toLocaleString('pt-BR');
+  const mult = m => '×' + String(Number(m || 1)).replace('.', ',');
+  const SRC = {
+    treino: ['Treinos', 'calendar'], extra: ['Treinos extras', 'flame'], palavra: ['Palavra cumprida', 'check'],
+    palavra_quebrada: ['Confirmou e faltou', 'x'], falta: ['Faltas sem aviso', 'x'], semana_cheia: ['Semana cheia', 'calendar'],
+    mes_perfeito: ['Mês perfeito', 'star'], mes_forte: ['Mês forte', 'star'], virada: ['Virada', 'trend'],
+    convocado: ['Convocações', 'flag'], disponibilidade: ['Disponibilidade respondida', 'check'], vitoria: ['Vitórias', 'trophy'],
+    mvp: ['MVP', 'star'], avaliacao: ['Avaliação Mensal', 'mail'], saude: ['Ficha de saúde', 'heart'],
+    avisos: ['Avisos no celular', 'bell'], cadastro: ['Cadastro completo', 'id'] };
+  const MEDAL_ICON = { atleta_mes: 'trophy', imparavel: 'flame', mil_minutos: 'clock', cem_horas: 'hourglass', mvp: 'star',
+    voz: 'megaphone', palavra: 'check', virada: 'trend', saldo: 'target', ace: 'zap' };
+  const NEXT = [[3, 1.1], [6, 1.25], [10, 1.5]];
+  const month = iso => new Date(`${String(iso).slice(0, 7)}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' });
+
+  function load(athlete) {
+    if (!athlete || cache.has(athlete.id)) return;
+    cache.set(athlete.id, { loading: true });
+    financeDbClient().rpc('my_league', { p_athlete: athlete.id })
+      .then(({ data, error }) => cache.set(athlete.id, error || !data ? { error: true } : { data }))
+      .catch(() => cache.set(athlete.id, { error: true }))
+      .finally(() => { if (PORTAL.selected === athlete.id && ['home', 'evo'].includes(PORTAL.tab)) { portalRender(); celebrate(athlete); } });
+  }
+  const get = athlete => { load(athlete); return cache.get(athlete.id) || { loading: true }; };
+  const posLabel = p => p ? `${p}º` : '—';
+
+  // ─── Cartão na Início ───
+  function home(athlete) {
+    const s = get(athlete);
+    if (!s.data) return '';
+    const d = s.data, me = d.month_rank?.me || {}, of = d.month_rank?.of || 0;
+    return `<section class="panel panel-pad lg-home" aria-label="Liga da Equipe">
+      ${portalSec('trophy', 'Liga da Equipe', d.preview ? '<span class="lg-tag">Prévia</span>' : '')}
+      <button class="lg-home-row" data-tab="evo">
+        <span class="lg-home-pos"><b>${posLabel(me.points > 0 ? me.pos : null)}</b><small>${me.points > 0 ? `de ${of}` : 'sem pontos'}</small></span>
+        <span class="lg-home-pts"><b>${fmt(me.points)}</b><small>pontos em ${month(d.month)}</small></span>
+        <span class="lg-home-fire${d.streak >= 3 ? ' on' : ''}">${ic('flame')}<b>${d.streak}</b><small>${d.mult > 1 ? mult(d.mult) : 'seguidos'}</small></span>
+      </button>
+      ${d.preview ? `<p class="hint">A liga começa em ${portalDate(d.start)}. Até lá, os pontos são só uma prévia.</p>` : ''}</section>`;
+  }
+
+  // ─── Aba Evolução › Liga ───
+  function view(athlete) {
+    const s = get(athlete);
+    if (s.loading) return '<section class="panel panel-pad lg-wait"><span class="aa-skel"></span><span class="aa-skel"></span><span class="aa-skel"></span></section>';
+    if (s.error) return `<section class="panel panel-pad">${portalSec('trophy', 'Liga da Equipe')}<p class="muted">A liga ainda não está disponível. Tente novamente mais tarde.</p></section>`;
+    const d = s.data, me = d.month_rank?.me || { pos: null, points: 0 }, of = d.month_rank?.of || 0;
+    return [hero(athlete, d, me, of), ranking(d.month_rank, `Ranking de ${month(d.month)}`, me), boosts(d), presence(d),
+      parts(d), recent(d), medals(d), lastMonth(d), season(d), rules()].join('');
+  }
+
+  function hero(athlete, d, me, of) {
+    const nx = NEXT.find(([n]) => d.streak < n);
+    return `<section class="panel lg-hero">
+      ${d.preview ? `<p class="lg-preview">${ic('info')}<span><b>Prévia.</b> A Liga da Equipe começa em ${portalDate(d.start)}. Os pontos de agora mostram como seria, mas não contam.</span></p>` : ''}
+      <p class="lg-eyebrow">${esc(d.team || '')} · ${month(d.month)}</p>
+      <div class="lg-hero-main">
+        <div class="lg-medal${me.pos === 1 && me.points > 0 ? ' is-gold' : me.pos === 2 ? ' is-silver' : me.pos === 3 ? ' is-bronze' : ''}"><b>${me.points > 0 ? me.pos + 'º' : '—'}</b><small>${me.points > 0 ? `de ${of}` : 'sem pontos'}</small></div>
+        <div class="lg-hero-pts"><b data-count="${me.points}">${fmt(me.points)}</b><span>pontos no mês</span></div>
+      </div>
+      <div class="lg-fire${d.streak >= 3 ? ' on' : ''}">${ic('flame')}<span><b>${d.streak} ${d.streak === 1 ? 'treino seguido' : 'treinos seguidos'}</b>
+        <small>${d.mult > 1 ? `Seus treinos valem ${mult(d.mult)}. ` : ''}${nx ? `Faltam ${nx[0] - d.streak} para ${mult(nx[1])}.` : 'Multiplicador máximo!'}</small></span></div>
+    </section>`;
+  }
+
+  function ranking(rank, title, me) {
+    const top = rank?.top || [];
+    if (!top.length) return `<section class="panel panel-pad">${portalSec('trophy', title)}<p class="muted">Ninguém pontuou ainda neste mês. Os pontos aparecem a partir da primeira chamada.</p></section>`;
+    const inTop = top.some(r => r.me);
+    const row = r => `<li class="lg-row${r.me ? ' is-me' : ''}${r.pos <= 3 ? ` is-p${r.pos}` : ''}"><span class="lg-pos">${r.pos}º</span><span class="lg-name">${esc(r.name)}${r.me ? ' <em>você</em>' : ''}</span><b>${fmt(r.points)}</b></li>`;
+    return `<section class="panel panel-pad">${portalSec('trophy', title)}<ol class="lg-list">${top.map(row).join('')}
+      ${!inTop && me?.points > 0 ? `<li class="lg-gap" aria-hidden="true">···</li>${row({ ...me, name: 'Você', me: true })}` : ''}</ol>
+      <p class="hint">Todos veem só os 5 primeiros. A sua posição só você vê.</p></section>`;
+  }
+
+  function boosts(d) {
+    const voice = d.voice_until;
+    return `<section class="panel panel-pad">${portalSec('zap', 'Multiplicadores')}
+      <div class="lg-boosts">
+        <div class="lg-boost${d.mult > 1 ? ' on' : ''}">${ic('flame')}<b>${mult(d.mult)}</b><small>Sequência de treinos</small></div>
+        <div class="lg-boost${voice ? ' on' : ''}">${ic('megaphone')}<b>${voice ? '×1,2' : '—'}</b><small>${voice ? `Voz da equipe até ${portalDate(voice)}` : 'Comente na Avaliação Mensal e ganhe ×1,2 por 14 dias'}</small></div>
+      </div><p class="hint">Os multiplicadores valem sobre os pontos de treino e somados chegam no máximo a ×2.</p></section>`;
+  }
+
+  function presence(d) {
+    const { trainings: n = 0, present: p = 0 } = d.presence || {};
+    if (!n) return '';
+    const pc = Math.round(100 * p / n), perfect = p === n;
+    return `<section class="panel panel-pad">${portalSec('target', 'Rumo ao mês perfeito')}
+      <div class="lg-prog" role="img" aria-label="${p} de ${n} treinos no mês"><i style="width:${pc}%"></i></div>
+      <p class="lg-prog-t"><b>${p} de ${n}</b> treinos da equipe em ${month(d.month)} · ${pc}%</p>
+      <p class="hint">${perfect ? 'Até aqui, presença total: no fim do mês vale +40 pontos.' : pc >= 90 ? 'Acima de 90%: no fim do mês vale +20 pontos.' : 'Com 90% de presença o mês vale +20; com 100%, +40.'}</p></section>`;
+  }
+
+  function parts(d) {
+    const list = d.parts || [];
+    if (!list.length) return '';
+    const max = Math.max(...list.map(x => Math.abs(x.points)), 1);
+    return `<section class="panel panel-pad">${portalSec('chart', 'Como ganhei meus pontos')}<ul class="lg-parts">${list.map(x => {
+      const [label, icon] = SRC[x.source] || [x.source, 'star'];
+      return `<li class="${x.points < 0 ? 'is-neg' : ''}">${ic(icon)}<span>${esc(label)}<small>${x.count}×</small></span><i style="--w:${Math.round(100 * Math.abs(x.points) / max)}%"></i><b>${x.points > 0 ? '+' : ''}${fmt(x.points)}</b></li>`;
+    }).join('')}</ul></section>`;
+  }
+
+  function recent(d) {
+    const list = d.recent || [];
+    if (!list.length) return '';
+    return `<section class="panel panel-pad">${portalSec('clock', 'Últimos pontos')}<ul class="lg-feed">${list.map(x =>
+      `<li class="${x.points < 0 ? 'is-neg' : ''}"><span class="lg-feed-d">${portalDM(x.day)}</span><span class="lg-feed-l">${esc(x.label)}</span><b>${x.points > 0 ? '+' : ''}${x.points}</b></li>`).join('')}</ul></section>`;
+  }
+
+  function medals(d) {
+    const list = d.medals || [];
+    const got = list.filter(m => m.got).length;
+    return `<section class="panel panel-pad">${portalSec('star', 'Medalhas', `<span class="lg-tag">${got} de ${list.length}</span>`)}<div class="lg-medals">${list.map(m =>
+      `<div class="lg-badge${m.got ? ' got' : ''}" data-medal="${esc(m.code)}"><span class="lg-badge-ic">${ic(MEDAL_ICON[m.code] || 'star')}${m.got && m.count > 1 ? `<em>${m.count}×</em>` : ''}</span><b>${esc(m.title)}</b><small>${esc(m.got ? m.desc : m.progress ? `${m.progress} · ${m.desc}` : m.desc)}</small></div>`).join('')}</div></section>`;
+  }
+
+  function lastMonth(d) {
+    const pod = d.last_month?.podium || [];
+    if (!pod.length) return '';
+    const order = [pod.find(x => x.pos === 2), pod.find(x => x.pos === 1), pod.find(x => x.pos === 3)].filter(Boolean);
+    return `<section class="panel panel-pad">${portalSec('trophy', `Pódio de ${month(d.last_month.month)}`, d.last_month.counts ? '' : '<span class="lg-tag">Prévia</span>')}
+      <div class="lg-podium">${order.map(x => `<div class="lg-step is-p${x.pos}${x.me ? ' is-me' : ''}"><span class="lg-step-n">${esc(x.name)}</span><b>${fmt(x.points)}</b><span class="lg-step-b">${x.pos}º</span></div>`).join('')}</div>
+      ${pod[0]?.pos === 1 && d.last_month.counts ? `<p class="hint">${esc(pod.filter(x => x.pos === 1).map(x => x.name).join(' e '))}: Atleta do Mês.</p>` : ''}</section>`;
+  }
+
+  function season(d) {
+    if (!d.season) return '';
+    return ranking(d.season, 'Temporada', d.season.me);
+  }
+
+  function rules() {
+    const li = (t, v) => `<li><span>${t}</span><b>${v}</b></li>`;
+    return `<section class="panel panel-pad"><details class="lg-rules"><summary>${ic('info')}<span>Como funciona a pontuação</span></summary>
+      <ul>${li('Treino (a cada 10 minutos)', '+1')}${li('Treino extra', '×1,5')}${li('3, 6 e 10 treinos seguidos', '×1,1 · ×1,25 · ×1,5')}
+      ${li('Comentário na Avaliação Mensal (14 dias)', '×1,2')}${li('Confirmou ✓ e veio', '+2')}${li('Falta sem aviso', '−3')}${li('Confirmou ✓ e faltou sem avisar', '−5')}
+      ${li('Semana cheia', '+10')}${li('Mês com 90% / 100% de presença', '+20 / +40')}${li('Virada (+15 pontos de presença)', '+15')}
+      ${li('Convocação', '+15')}${li('Disponibilidade respondida até 48 h antes', '+5')}${li('Vitória da equipe (por jogo)', '+5')}${li('MVP', '+30')}
+      ${li('Avaliação Mensal respondida', '+20')}${li('Ficha de saúde (por semestre)', '+10')}${li('Avisos no celular / cadastro completo (uma vez)', '+10')}</ul>
+      <p class="hint">Ausência justificada não tira pontos e não quebra a sequência. O ranking zera todo mês e soma na temporada. O total do mês nunca fica negativo.</p></details></section>`;
+  }
+
+  // Confete quando aparece uma medalha nova neste aparelho
+  function celebrate(athlete) {
+    const d = cache.get(athlete.id)?.data;
+    if (!d?.medals) return;
+    const key = `aa-medals-${athlete.id}`, got = d.medals.filter(m => m.got).map(m => m.code);
+    let seen = null; try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(key, JSON.stringify(got)); } catch { /* sem armazenamento */ }
+    if (!seen) return;
+    const fresh = d.medals.filter(m => m.got && !seen.includes(m.code));
+    if (!fresh.length) return;
+    portalToast(`Nova medalha: ${fresh.map(m => m.title).join(', ')}!`);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div');
+    box.className = 'lg-confetti'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="--x:${Math.round(Math.random() * 100)}vw;--d:${(Math.random() * .6).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#fbbf5a', '#f87171', '#34d399', '#60a5fa', '#fde68a'][i % 5]}"></i>`).join('');
+    document.body.append(box); setTimeout(() => box.remove(), 2600);
+  }
+
+  const reset = () => cache.clear();
+  return { home, view, load, reset };
+})();
