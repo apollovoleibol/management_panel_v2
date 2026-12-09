@@ -172,11 +172,12 @@ test('pagar de novo e cancelar', async () => {
 
 // ---- Telas ---------------------------------------------------------------------------------
 const read = f => readFileSync(f, 'utf8');
-test('Área do Atleta: cartão Uniformes na aba de pagamentos, com a frase de período fechado', () => {
+test('Atleta Apollo: Uniformes em destaque na Início (não mais em Mensalidades), com a frase de período fechado', () => {
   const html = read('app-atleta/index.html'), live = read('js/athlete-live.js'), ui = read('js/portal-uniforms.js');
   assert.match(html, /<script src="(?:\.\.\/)?js\/portal-uniforms\.js\?v=\d+"><\/script>/);
   assert.ok(html.indexOf('portal-uniforms.js') < html.indexOf('athlete-live.js'), 'carrega antes da tela');
-  assert.match(live, /function portalPayments[\s\S]*?PortalUniforms/, 'cartão na aba de pagamentos');
+  assert.match(live, /function portalHome[\s\S]*?PortalUniforms\?\.home/, 'cartão na Início');
+  assert.doesNotMatch(live.slice(live.indexOf('function portalPayments'), live.indexOf('function portalPaymentHistory')), /PortalUniforms/, 'fora de Mensalidades');
   assert.ok(ui.includes('Aguarde a abertura das encomendas pela administração para fazer a compra do seu uniforme'));
   assert.match(ui, /rpc\('uniform_portal'\)/);
   assert.match(ui, /functions\.invoke\('uniform-order'/);

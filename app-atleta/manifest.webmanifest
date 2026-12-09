@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Apollo · Área do Atleta",
-  "short_name": "Apollo",
+  "name": "Atleta Apollo",
+  "short_name": "Atleta Apollo",
   "description": "Treinos, mensalidades e avisos do atleta Apollo, no seu celular.",
   "start_url": "./?origem=app",
   "scope": "./",

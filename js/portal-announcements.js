@@ -30,12 +30,12 @@
 
   // Início: some quando não há comunicado nenhum nos últimos 90 dias
   function section() {
-    if (!PA.data) { if (!PA.failed) load(); return ''; }
+    if (!PA.data) { if (!PA.failed) load(); return PA.failed ? '' : `<section class="panel panel-pad pa-panel" aria-busy="true">${portalSec('megaphone', 'Comunicados')}<p class="aa-none">Carregando…</p></section>`; }
     const unread = PA.data.filter(x => !x.read), read = PA.data.filter(x => x.read).slice(0, 3);
-    if (!unread.length && !read.length) return '';
+    // Bloco fixo de comunicados (app Atleta Apollo): aparece mesmo vazio, para o atleta saber onde eles chegam
     const title = unread.length ? (unread.length === 1 ? '1 comunicado novo' : `${unread.length} comunicados novos`) : 'Comunicados';
-    return `<section class="panel panel-pad pa-panel ${unread.length ? 'portal-attention is-warn' : ''}" aria-live="polite"><h2>${title}</h2>
-      <ul class="pa-list">${unread.map(row).join('')}${read.map(row).join('')}</ul></section>`;
+    return `<section class="panel panel-pad pa-panel ${unread.length ? 'portal-attention is-warn' : ''}" aria-live="polite">${portalSec('megaphone', title)}
+      ${unread.length || read.length ? `<ul class="pa-list">${unread.map(row).join('')}${read.map(row).join('')}</ul>` : '<p class="aa-none">Nenhum comunicado da Apollo por enquanto. Quando a administração enviar, ele aparece aqui.</p>'}</section>`;
   }
 
   async function open(id) {

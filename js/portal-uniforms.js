@@ -52,6 +52,20 @@ window.PortalUniforms = (() => {
     return `<section class="pk-card uni-card ${periods.length ? '' : 'is-off'}" aria-labelledby="uniTitle"><span class="pk-icon" aria-hidden="true">${SHIRT}</span><div class="uni-body">
       <strong id="uniTitle">Uniformes</strong>${head}${orders.map(orderHtml).join('')}</div></section>`;
   }
+  // Início (app Atleta Apollo): com encomendas abertas, um cartão em destaque; sem período aberto, só os pedidos em andamento
+  function home(athlete) {
+    if (!state.loaded) { if (!state.loading) load().then(() => { if (PORTAL.tab === 'home') portalRender(); }); return ''; }
+    const periods = openFor(athlete), orders = ordersOf(athlete).filter(o => o.status !== 'entregue' && o.status !== 'cancelado');
+    if (!periods.length && !orders.length) return '';
+    const head = periods.map(p => {
+      const pending = orders.find(o => o.period_id === p.id && o.status === 'pedido');
+      return `<div class="uni-open"><p><b>${esc(p.title)}</b> · encomendas até ${portalDate(p.closes_on)}${p.delivery_on ? `. Previsão de entrega: ${portalDate(p.delivery_on)}` : ''}.</p>
+        <div class="pb-auto-actions">${pending
+          ? `<button class="btn primary" data-uni-pay="${esc(pending.id)}">Pagar pedido pendente</button><button class="btn ghost" data-uni-cancel="${esc(pending.id)}">Cancelar pedido</button>`
+          : `<button class="btn primary" data-uni-open="${esc(p.id)}">Fazer pedido</button>`}</div></div>`; }).join('');
+    return `<section class="pk-card uni-card uni-home${periods.length ? ' is-hot' : ''}" aria-labelledby="uniHomeTitle"><span class="pk-icon" aria-hidden="true">${SHIRT}</span><div class="uni-body">
+      <span class="uni-kicker">${periods.length ? 'Encomendas abertas' : 'Seu pedido'}</span><strong id="uniHomeTitle">Uniformes</strong>${head}${orders.map(orderHtml).join('')}</div></section>`;
+  }
   function orderHtml(o) {
     const idx = STEPS.findIndex(s => s[0] === o.status);
     const lines = (o.items || []).map(l => `${l.quantity}× ${esc(l.name)} (${esc(l.size)})`).join(' · ');
@@ -160,5 +174,5 @@ window.PortalUniforms = (() => {
       portalToast(o && o.status !== 'pedido' ? 'Pagamento confirmado! Acompanhe o pedido aqui.' : 'Ainda não recebemos a confirmação do Asaas. Se já pagou, aguarde alguns instantes e atualize.');
     }
   });
-  return { load, render, CLOSED };
+  return { load, render, home, CLOSED };
 })();

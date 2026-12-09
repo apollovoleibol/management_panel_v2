@@ -177,7 +177,7 @@ window.PortalBilling = (() => {
     return `Vence em: ${portalDate(due)} - ${days===0?'hoje':days>0?`em ${n} ${unit}`:`há ${n} ${unit}`}`;
   }
   // Situação de cada mês do ano: [rótulo curto, ícone, descrição para leitor de tela]
-  const MONTH_TILE = { late:['Atrasada','alert','Mensalidade em atraso'], open:['Em aberto','clock','Mensalidade em aberto, já disponível para pagar'], paid:['Paga','check','Mensalidade paga'], pkg:['Pacote','box','Mês coberto por pacote contratado'], pkgwait:['Pacote aguardando','hourglass','Pacote aguardando confirmação do pagamento'], refunded:['Estornada','undo','Mês estornado'], canceled:['Cancelada','ban','Cobrança cancelada'], soon:['Em breve','','Mês futuro: a cobrança ainda não está disponível'], before:['Antes da sua entrada','','Antes da sua entrada na Apollo: não havia mensalidade'], none:['—','','Sem cobrança neste mês'] };
+  const MONTH_TILE = { late:['Atrasada','alert','Mensalidade em atraso'], open:['Em aberto','clock','Mensalidade em aberto, já disponível para pagar'], paid:['Paga','check','Mensalidade paga'], pkg:['Pacote','box','Mês coberto por pacote contratado'], pkgwait:['Pacote aguardando','hourglass','Pacote aguardando confirmação do pagamento'], refunded:['Estornada','undo','Mês estornado'], canceled:['Cancelada','ban','Cobrança cancelada'], soon:['Em breve','','Mês futuro: a cobrança ainda não está disponível'], exempt:['Isento','shield','Atleta isento: não há mensalidade a pagar neste mês'], before:['Antes da sua entrada','','Antes da sua entrada na Apollo: não havia mensalidade'], none:['—','','Sem cobrança neste mês'] };
   function monthStatus(rows, key, pk) {
     const inMonth=rows.filter(p=>monthKey(p)===key);
     if(inMonth.some(isOverdue)) return 'late';
@@ -195,8 +195,9 @@ window.PortalBilling = (() => {
     const today=todayKey(), year=today.slice(0,4), now=today.slice(0,7), pk=window.PortalPackages?.monthsOf?.(athlete.id) || {};
     const names=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
     // Entrada na Apollo durante o ano exibido: marca o mês e explica por que os anteriores estão vazios
-    const joined=String(athlete.joined_at||'').slice(0,7), joinKey=/^\d{4}-(0[1-9]|1[0-2])$/.test(joined) && joined.slice(0,4)===year ? joined : '';
-    const tiles=names.map((n,i)=>{ const key=`${year}-${String(i+1).padStart(2,'0')}`, raw=monthStatus(rows,key,pk), st=joinKey && key<joinKey && raw==='none' ? 'before' : raw, [,glyph,desc]=MONTH_TILE[st];
+    const joined=String(athlete.joined_at||'').slice(0,7), joinKey=/^\d{4}-(0[1-9]|1[0-2])$/.test(joined) && joined.slice(0,4)===year && joined>='2026-05' ? joined : '';
+    const exempt=PORTAL.exempt?.has?.(athlete.id);
+    const tiles=names.map((n,i)=>{ const key=`${year}-${String(i+1).padStart(2,'0')}`, raw=exempt ? (joinKey && key<joinKey ? 'none' : 'exempt') : monthStatus(rows,key,pk), st=joinKey && key<joinKey && raw==='none' ? 'before' : raw, [,glyph,desc]=MONTH_TILE[st];
       // Só vira botão o mês que tem algo a mostrar logo abaixo; mês de pacote não tem cobrança própria para abrir
       const jump=!['none','before','pkg','pkgwait'].includes(st) && rows.some(p=>monthKey(p)===key);
       const join=key===joinKey;
@@ -348,7 +349,16 @@ window.PortalBilling = (() => {
       }
     }catch(error){message(error.message);}finally{state.busy=false;target.disabled=false;loading(target,false);}
   }
+  // Atleta isento (v2_athlete_payment_settings.exempt, migração 096): mês a mês marcado como isento, sem cobranças
+  function exemptView(athlete) {
+    return `<section class="portal-billing pb" aria-labelledby="billingTitle">
+      <div class="pb-head"><h2 id="billingTitle">Mensalidades</h2></div>
+      <section class="pb-sum is-ok"><div class="pb-sum-main"><span class="pb-sum-pill">${ico('shield','pb-i pb-i-sm')}Atleta isento(a)</span>
+        <div class="pb-sum-big"><b>Sem mensalidades</b></div><p class="pb-sum-note">Não há mensalidades a pagar enquanto a isenção estiver valendo. Despesas de competições, viagens e uniformes seguem à parte.</p></div>
+      ${yearStrip([], athlete)}</section></section>`;
+  }
   function render(athlete) {
+    if (PORTAL.exempt?.has?.(athlete.id)) return exemptView(athlete);
     // Cobranças removidas pelo sistema (ex.: troca de forma de pagamento) não fazem parte do histórico
     const rows=state.payments.filter(p=>p.athlete_id===athlete.id && up(p)!=='DELETED');
     const open=rows.filter(p=>payable.has(up(p))).sort((a,b)=>String(a.due_date||'').localeCompare(String(b.due_date||'')));

@@ -59,11 +59,13 @@
     finally { PP.loading[id] = false; if (['cad', 'home'].includes(PORTAL.tab) && PORTAL.selected === id) portalRender(); }
   }
 
-  const row = (label, value) => `<div class="stat-line"><span>${label}</span><b>${value ? esc(value) : '<span class="muted">Não informado</span>'}</b></div>`;
+  const row = (label, value, icon = '') => `<div class="stat-line${icon ? ' pp-line' : ''}"><span>${icon ? portalIcon(icon, 'pp-li') : ''}${label}</span><b>${value ? esc(value) : '<span class="muted">Não informado</span>'}</b></div>`;
+  // Título de cada cartão com ícone (app Atleta Apollo)
+  const head = (icon, title) => `<h2><span class="pp-ic" aria-hidden="true">${portalIcon(icon)}</span>${title}</h2>`;
   function historyHTML(p) {
     const list = (p.history || []).slice(0, 6);
     if (!list.length) return '';
-    return `<section class="panel panel-pad mt"><h2>Últimas alterações</h2>${list.map(h => `<div class="stat-line"><span>${esc(SECTIONS[h.section] || h.section)}<br><small class="muted">${fmtDate(h.at)}${h.by ? ` · ${esc(h.by)}` : ''}${h.note ? ` · ${esc(h.note)}` : ''}</small></span>
+    return `<section class="panel panel-pad mt"><div class="pp-head">${head('clock', 'Últimas alterações')}</div>${list.map(h => `<div class="stat-line"><span>${esc(SECTIONS[h.section] || h.section)}<br><small class="muted">${fmtDate(h.at)}${h.by ? ` · ${esc(h.by)}` : ''}${h.note ? ` · ${esc(h.note)}` : ''}</small></span>
       <b class="${h.status === 'recusado' ? 'pp-bad' : h.status === 'pendente' ? 'pp-wait' : ''}">${esc(STATUS[h.status] || h.status)}</b></div>`).join('')}</section>`;
   }
 
@@ -79,20 +81,20 @@
     const em = parseEmergency(p.emergency_contact);
     return `${lock ? `<div class="banner warn"><span><b>Sua rematrícula 2027 está em andamento.</b> Os dados mudam por ela. Depois de concluir, você atualiza tudo por aqui.</span> <a class="btn sm primary" href="${APOLLO_SITE.panel}rematricula.html">Continuar rematrícula</a></div>` : ''}
       <div class="agrid"><div class="stack">
-      <section class="panel panel-pad"><div class="pp-head"><h2>Dados ${p.minor ? 'do(a) atleta' : 'pessoais'}</h2>${edit('identificacao', 'Pedir correção')}</div>
-        ${row('Nome', p.full_name)}${row('Nascimento', p.birth_date ? fmtDate(p.birth_date) : '')}${row('CPF', p.cpf)}
-        ${hasParent || p.minor ? `<h3 class="mt">Responsável</h3>${row('Nome', p.parent_name)}${row('CPF', p.parent_cpf)}` : ''}
+      <section class="panel panel-pad"><div class="pp-head">${head('id', `Dados ${p.minor ? 'do(a) atleta' : 'pessoais'}`)}${edit('identificacao', 'Pedir correção')}</div>
+        ${row('Nome', p.full_name, 'athlete')}${row('Nascimento', p.birth_date ? fmtDate(p.birth_date) : '', 'calendar')}${row('CPF', p.cpf, 'id')}
+        ${hasParent || p.minor ? `<h3 class="mt pp-sub">Responsável</h3>${row('Nome', p.parent_name, 'team')}${row('CPF', p.parent_cpf, 'id')}` : ''}
         <p class="hint">Nome, nascimento e CPF mudam com a conferência da secretaria.</p>${pend}</section>
-      <section class="panel panel-pad mt"><div class="pp-head"><h2>Contato</h2>${edit('contato', 'Editar')}</div>
-        ${row(p.minor ? 'WhatsApp do(a) atleta' : 'WhatsApp', p.phone)}${row(p.minor ? 'E-mail do(a) atleta' : 'E-mail', p.email)}
-        ${hasParent ? `${row('WhatsApp do(a) responsável', p.parent_phone)}${row('E-mail do(a) responsável', p.parent_email)}` : ''}</section>
-      <section class="panel panel-pad mt"><div class="pp-head"><h2>Endereço</h2>${edit('endereco', 'Atualizar')}</div><p>${p.address ? esc(p.address) : '<span class="muted">Não informado</span>'}</p></section>
+      <section class="panel panel-pad mt"><div class="pp-head">${head('phone', 'Contato')}${edit('contato', 'Editar')}</div>
+        ${row(p.minor ? 'WhatsApp do(a) atleta' : 'WhatsApp', p.phone, 'phone')}${row(p.minor ? 'E-mail do(a) atleta' : 'E-mail', p.email, 'mail')}
+        ${hasParent ? `${row('WhatsApp do(a) responsável', p.parent_phone, 'phone')}${row('E-mail do(a) responsável', p.parent_email, 'mail')}` : ''}</section>
+      <section class="panel panel-pad mt"><div class="pp-head">${head('pin', 'Endereço')}${edit('endereco', 'Atualizar')}</div><p class="pp-addr">${p.address ? esc(p.address) : '<span class="muted">Não informado</span>'}</p></section>
       </div><div class="stack">
-      <section class="panel panel-pad"><div class="pp-head"><h2>Contato de emergência</h2>${edit('emergencia', 'Editar')}</div>
-        ${p.emergency_contact ? `${row('Nome', em.name || p.emergency_contact)}${em.relation ? row('Parentesco', em.relation) : ''}${em.phone ? row('Telefone', em.phone) : ''}` : '<p class="muted">Não informado</p>'}
+      <section class="panel panel-pad"><div class="pp-head">${head('siren', 'Contato de emergência')}${edit('emergencia', 'Editar')}</div>
+        ${p.emergency_contact ? `${row('Nome', em.name || p.emergency_contact, 'athlete')}${em.relation ? row('Parentesco', em.relation, 'team') : ''}${em.phone ? row('Telefone', em.phone, 'phone') : ''}` : '<p class="muted">Não informado</p>'}
         <p class="hint">O técnico vê este contato no treino.</p></section>
-      <section class="panel panel-pad mt${p.health_due ? ' pp-due' : ''}"><div class="pp-head"><h2>Ficha de saúde</h2>${edit('saude', p.health_due ? 'Revisar agora' : 'Revisar')}</div>
-        <p>${p.health_at ? `Última revisão em ${fmtDate(p.health_at)}.` : 'Ainda sem revisão por aqui.'}${p.health_due ? ' <b>Passou de 12 meses: revise para manter a ficha em dia.</b>' : ''}</p>
+      <section class="panel panel-pad mt${p.health_due ? ' pp-due' : ''}"><div class="pp-head">${head('heart', 'Ficha de saúde')}${edit('saude', p.health_due ? 'Revisar agora' : 'Revisar')}</div>
+        <p class="pp-health"><span class="aa-pill ${p.health_due || !p.health_at ? 'aa-pill-warn' : 'aa-pill-ok'}">${portalIcon(p.health_due || !p.health_at ? 'info' : 'check')}${p.health_due ? 'Revisão vencida' : p.health_at ? 'Em dia' : 'Sem revisão'}</span></p><p>${p.health_at ? `Última revisão em ${fmtDate(p.health_at)}.` : 'Ainda sem revisão por aqui.'}${p.health_due ? ' <b>Passou de 12 meses: revise para manter a ficha em dia.</b>' : ''}</p>
         <p class="hint">As respostas ficam restritas à comissão técnica e à administração.</p></section>
       ${historyHTML(p)}
       </div></div>`;

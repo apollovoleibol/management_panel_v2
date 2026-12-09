@@ -38,8 +38,8 @@ test('páginas do app: marca da Área do Atleta, sem Huddle, Gestão ou "famíli
     assert.doesNotMatch(html, /Huddle|Gestão/, f); assert.doesNotMatch(html, /fam[ií]lia/i, f);
     assert.match(html, /location\.replace\('https:\/\/apollovoleibol\.github\.io\/area-do-atleta\/'/, f);
   }
-  assert.match(read('app-atleta/login.html'), /<title>Apollo · Área do Atleta<\/title>/);
-  assert.match(read('app-atleta/login.html'), /login-app">Área do Atleta</);
+  assert.match(read('app-atleta/login.html'), /<title>Atleta Apollo<\/title>/);
+  assert.match(read('app-atleta/login.html'), /login-app">Atleta Apollo</);
   assert.equal(flatten('<a href="../js/x.js">'), '<a href="js/x.js">');
 });
 

@@ -354,3 +354,117 @@ html[data-app="atleta"] .pb-head{justify-content:flex-end;margin-bottom:-6px}
 html[data-app="atleta"] .pb-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 html[data-app="atleta"] dialog .d-head{border-bottom-color:rgba(255,255,255,.08)}
 html[data-app="atleta"] dialog .d-foot{background:rgba(0,0,0,.18);border-top-color:rgba(255,255,255,.08);padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+
+/* ─── v2.30 · Atleta Apollo: competições em destaque, preparatórios, evolução, meus dados e notificações ─── */
+/* Competição da equipe na Início (tom dourado, distinto do treino em vermelho) */
+.aa-comp{display:grid;gap:12px;margin-bottom:14px}
+.aa-comp-card{position:relative;overflow:hidden;border-radius:22px;padding:18px;border:1px solid rgba(251,191,90,.28);
+  background:linear-gradient(150deg,rgba(251,191,90,.16),rgba(30,41,59,.55) 55%);box-shadow:var(--aa-shadow)}
+.aa-comp-card::after{content:"";position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(251,191,90,.28),transparent 65%);pointer-events:none}
+.aa-comp-card>*{position:relative;z-index:1}
+.aa-comp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.aa-comp-card .aa-hero-label .aa-i{color:#fcd34d}
+.aa-comp-card h2{margin:0;font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
+.aa-comp-vs{margin:2px 0 0;font-size:14px;color:var(--aa-text-2)}
+.aa-comp-card .aa-when{margin:4px 0 0;font-size:14px;color:#fde68a;font-variant-numeric:tabular-nums}
+.aa-comp-called{display:flex;gap:8px;align-items:center;margin:12px 0 0;padding:8px 12px;border-radius:12px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.28);color:#a7f3d0;font-size:14px;font-weight:600}
+.aa-comp-called .aa-i{width:17px;height:17px}
+.aa-pill-gold{background:rgba(251,191,90,.18);border-color:rgba(251,191,90,.4);color:#fde68a}
+.aa-pill-warn{background:rgba(251,191,90,.14);border-color:rgba(251,191,90,.32);color:#fde68a}
+.aa-date.aa-date-gold{background:rgba(251,191,90,.14);border-color:rgba(251,191,90,.35)}
+.aa-vs{font-weight:500;color:var(--aa-text-3)}
+.aa-ok{color:#a7f3d0}
+/* Treino preparatório: linha discreta à esquerda e um rótulo pequeno */
+.aa-row.is-prep{position:relative;margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:14px;background:linear-gradient(90deg,rgba(251,191,90,.09),transparent 70%)}
+.aa-row.is-prep::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:#fbbf5a}
+.aa-row.is-prep .aa-date{border-color:rgba(251,191,90,.45)}
+.aa-prep{display:inline-flex;align-items:center;gap:5px;margin-top:3px;white-space:nowrap;font-size:12px;font-weight:600;color:#fde68a}
+.aa-prep .aa-i{width:13px;height:13px}
+.aa-hero-prep{display:flex;gap:8px;align-items:center;margin:14px 0 0;padding:8px 12px;border-radius:12px;background:rgba(251,191,90,.12);border:1px solid rgba(251,191,90,.3);font-size:14px;color:#fde68a}
+.aa-hero-prep .aa-i{width:17px;height:17px}
+/* Evolução */
+.aa-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.aa-stat{border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.aa-stat .aa-i{width:18px;height:18px;color:var(--aa-red-light);margin-bottom:4px}
+.aa-stat small{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--aa-text-3)}
+.aa-stat b{font-size:24px;line-height:1.2;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.aa-stat span{font-size:12.5px;color:var(--aa-text-3)}
+.aa-stat em{font-style:normal;font-weight:700}
+.aa-up{color:#6ee7b7}.aa-down{color:#fca5a5}
+.aa-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:150px}
+.aa-bar{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.aa-bar-v{font-size:11.5px;font-weight:650;color:var(--aa-text-2);font-variant-numeric:tabular-nums}
+.aa-bar-track{flex:1;width:100%;max-width:34px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:flex-end;overflow:hidden}
+.aa-bar-track i{display:block;width:100%;height:var(--h);border-radius:10px;background:linear-gradient(180deg,var(--aa-red-light),var(--aa-red-dark));transform-origin:bottom;animation:aa-grow .8s var(--aa-spring) both}
+.aa-bar.is-empty .aa-bar-v{color:var(--aa-text-3)}
+.aa-bar small{font-size:11.5px;color:var(--aa-text-3);text-transform:capitalize}
+@keyframes aa-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+/* Meus dados */
+.aa-id{display:flex;align-items:center;gap:16px;margin-bottom:14px;padding:18px;border-radius:22px;border:1px solid var(--aa-border-hi);
+  background:linear-gradient(140deg,rgba(238,64,54,.18),rgba(30,41,59,.5) 60%);box-shadow:var(--aa-shadow)}
+.aa-id-av{width:64px;height:64px;flex-shrink:0;border-radius:20px;display:grid;place-items:center;font-size:24px;font-weight:800;letter-spacing:-.02em;color:#fff;
+  background:linear-gradient(135deg,var(--aa-red-light),var(--aa-red-dark));box-shadow:0 10px 24px -8px rgba(238,64,54,.6)}
+.aa-id-main{min-width:0}
+.aa-id h2{margin:0;font-size:19px;line-height:1.25;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
+.aa-id p{margin:2px 0 0;font-size:14px;color:var(--aa-text-2)}
+.aa-id-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.aa-facts{display:grid;gap:8px}
+.aa-fact{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.05)}
+.aa-fact>.aa-i{width:34px;height:34px;padding:8px;border-radius:10px;background:rgba(238,64,54,.14);color:#ffb0aa}
+.aa-fact span{display:flex;flex-direction:column;min-width:0}
+.aa-fact small{font-size:12px;color:var(--aa-text-3)}
+.aa-fact b{font-size:15px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+.aa-callout{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:14px;background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.24);font-size:13.5px;color:#bfdbfe}
+.aa-callout .aa-i{width:17px;height:17px;margin-top:1px}
+html[data-app="atleta"] .pp-head h2{display:flex;align-items:center;gap:10px;margin:0;font-size:16px;font-weight:700}
+html[data-app="atleta"] .pp-ic{width:34px;height:34px;flex-shrink:0;display:grid;place-items:center;border-radius:11px;background:rgba(238,64,54,.14);color:#ffb0aa}
+html[data-app="atleta"] .pp-ic .aa-i{width:18px;height:18px}
+html[data-app="atleta"] .pp-line>span{display:flex;align-items:center;gap:8px}
+html[data-app="atleta"] .pp-li{width:16px;height:16px;color:var(--aa-text-3)}
+html[data-app="atleta"] .pp-sub{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--aa-text-3);font-weight:650}
+html[data-app="atleta"] .pp-addr{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.05);margin:0}
+html[data-app="atleta"] .pp-health{margin:0 0 8px}
+/* Uniformes em destaque na Início */
+html[data-app="atleta"] .uni-home{margin-bottom:14px}
+html[data-app="atleta"] .uni-home.is-hot{border-color:rgba(96,165,250,.4);background:linear-gradient(150deg,rgba(96,165,250,.16),rgba(30,41,59,.5) 60%)}
+html[data-app="atleta"] .uni-kicker{display:block;font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:#bfdbfe}
+/* Sino e notificações */
+.aa-bell{position:relative}
+.aa-bell-n{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--aa-red);color:#fff;font:700 10.5px/18px var(--font);text-align:center;box-shadow:0 0 0 2px #0F1332;animation:aa-pop .4s var(--aa-spring)}
+html[data-app="atleta"] .pn-head{align-items:center}
+html[data-app="atleta"] .pn-body{display:flex;flex-direction:column;gap:12px}
+html[data-app="atleta"] .pn-device{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+html[data-app="atleta"] .pn-device.is-on{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.26)}
+html[data-app="atleta"] .pn-device>.aa-i{width:22px;height:22px;color:#ffb0aa}
+html[data-app="atleta"] .pn-device.is-on>.aa-i{color:#6ee7b7}
+html[data-app="atleta"] .pn-device span{flex:1;display:flex;flex-direction:column;min-width:0}
+html[data-app="atleta"] .pn-device small{font-size:12.5px;color:var(--aa-text-3)}
+html[data-app="atleta"] .pn-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+html[data-app="atleta"] .pn-item button{width:100%;display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:16px;border:1px solid transparent;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:background .2s}
+html[data-app="atleta"] .pn-item button:hover{background:rgba(255,255,255,.05)}
+html[data-app="atleta"] .pn-item.is-new button{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08)}
+html[data-app="atleta"] .pn-ic{width:36px;height:36px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;background:rgba(255,255,255,.08);color:var(--aa-text-2)}
+html[data-app="atleta"] .pn-ic .aa-i{width:18px;height:18px}
+html[data-app="atleta"] .pn-item[class*="is-competition"] .pn-ic,html[data-app="atleta"] .pn-item.is-callup .pn-ic{background:rgba(251,191,90,.16);color:#fde68a}
+html[data-app="atleta"] .pn-item.is-training_tomorrow .pn-ic{background:rgba(238,64,54,.16);color:#ffb0aa}
+html[data-app="atleta"] .pn-item.is-payment_late .pn-ic{background:rgba(248,113,113,.16);color:#fca5a5}
+html[data-app="atleta"] .pn-item.is-payment_ok .pn-ic{background:rgba(52,211,153,.16);color:#6ee7b7}
+html[data-app="atleta"] .pn-item.is-announcement .pn-ic{background:rgba(96,165,250,.16);color:#bfdbfe}
+html[data-app="atleta"] .pn-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+html[data-app="atleta"] .pn-text small{font-size:12px;color:var(--aa-text-3)}
+html[data-app="atleta"] .pn-text b{font-size:15px;font-weight:650;color:#fff}
+html[data-app="atleta"] .pn-text span{font-size:13.5px;color:var(--aa-text-2)}
+html[data-app="atleta"] .pn-dot{width:9px;height:9px;margin-top:6px;border-radius:50%;background:var(--aa-red);flex-shrink:0}
+html[data-app="atleta"] .pn-empty{text-align:center;padding:24px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--aa-text-3)}
+html[data-app="atleta"] .pn-empty b{color:#fff}
+html[data-app="atleta"] .pn-empty p{margin:0;font-size:14px}
+.aa-invite{display:flex;gap:14px;align-items:flex-start}
+.aa-invite-i{width:40px;height:40px;padding:9px;border-radius:13px;background:rgba(238,64,54,.16);color:#ffb0aa}
+html[data-app="atleta"] .aa-invite h2{margin:0;font-size:16px}
+html[data-app="atleta"] .aa-invite p{margin:4px 0 0;font-size:14px;color:var(--aa-text-2)}
+.aa-invite-act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+html[data-app="atleta"] .pa-panel .aa-sec{margin-bottom:8px}
+.aa-exempt-note p{margin:0}
+@media(prefers-reduced-motion:reduce){.aa-bar-track i,.aa-bell-n{animation:none}}
+html[data-app="atleta"] .pb-mt.is-exempt{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.3);color:#a7f3d0}
+html[data-app="atleta"] .pb-legend li.is-exempt i{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.35);color:#a7f3d0}
