@@ -70,6 +70,16 @@ function makeStore(admin: any, today: string) {
       const { data: a } = await admin.from('athletes').select('full_name').eq('id', data.athlete_id).maybeSingle();
       return { ...data, athlete_name: a?.full_name || null };
     },
+    // Mesmo atleta (CPF do atleta, ou CPF do responsável + nascimento) já ativo, ou com cobrança da rematrícula / matrícula do zero gerada.
+    async existingAthlete({ cpf, parentCpf, birthDate }: any) {
+      const only = (v: any) => String(v ?? '').replace(/\D/g, '');
+      const { data } = await admin.from('athletes').select('id,is_active,cpf,parent_cpf').eq('birth_date', birthDate).throwOnError();
+      const same = (data || []).filter((a: any) => (cpf && only(a.cpf) === cpf) || (parentCpf && only(a.parent_cpf) === parentCpf));
+      if (same.some((a: any) => a.is_active)) return true;
+      if (!same.length) return false;
+      const { data: re } = await admin.from('reenrollments').select('id').in('athlete_id', same.map((a: any) => a.id)).not('asaas_payment_id', 'is', null).limit(1).throwOnError();
+      return (re || []).length > 0;
+    },
     async commit(athlete: any, enrollment: any) {
       const { data } = await admin.rpc('enroll_commit', { p_athlete: athlete, p_enrollment: enrollment }).throwOnError();
       return { enrollmentId: data.enrollment_id, athleteId: data.athlete_id };

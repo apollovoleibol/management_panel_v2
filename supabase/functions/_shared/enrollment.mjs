@@ -123,13 +123,14 @@ async function plan({ store, tryout, today, input }) {
   if (!team) throw new UserError('Não conseguimos identificar a equipe. Fale com a secretaria da Apollo.');
   const plans = parsePlans(team.plans);
   if (!plans.length) throw new UserError('Os planos desta equipe ainda não foram cadastrados. Fale com a secretaria da Apollo.');
-  const win = trainingWindow(store.seasons ? await store.seasons() : [], today);
+  const seasons = store.seasons ? await store.seasons() : [];
+  const win = trainingWindow(seasons, today);
   const candidates = [win.fromDate, ...(win.endsOn && win.resumeOn ? [win.resumeOn] : [])];
   let last = null;
   for (const fromDate of candidates) {
     const days = teamDays(team, fromDate);
     const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
-    const base = { team, plans, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
+    const base = { team, plans, seasons, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
     if (!chosen) return { ...base, needs: 'plan' };
     // Plano com menos treinos que os dias da equipe: a família escolhe em quais dias vai treinar.
     let weekdays = days;
@@ -141,7 +142,8 @@ async function plan({ store, tryout, today, input }) {
     const schedule = gridOf(team, fromDate).filter(s => weekdays.includes(Number(s.day)));
     const to = new Date(Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
     const cancelled = await store.cancellations(team.id, fromDate, to);
-    let opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, fromDate });
+    // Os treinos do recesso (fora do período de treinos do ciclo) não contam na conta: nem previstos, nem restantes.
+    let opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, seasons, fromDate });
     if (fromDate === win.fromDate && win.endsOn) opts = opts.filter(o => o.startDate <= win.endsOn);
     last = { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
     if (opts.length) { if (!opts.some(o => o.soonest)) opts[0].soonest = true; return last; }
@@ -208,7 +210,7 @@ export async function handleEnrollment(ctx) {
 
   const chosen = opts.find(o => o.startDate === input.startDate);
   if (!chosen) throw new UserError('Escolha uma das datas de início oferecidas.');
-  const quote = quoteEnrollment({ monthlyCents: monthly, schedule: pl.schedule, cancelled, startDate: chosen.startDate });
+  const quote = quoteEnrollment({ monthlyCents: monthly, schedule: pl.schedule, cancelled, seasons: pl.seasons, startDate: chosen.startDate });
   if (quote.cents < MIN_CHARGE_CENTS) throw new UserError('O valor desta data é menor que o mínimo de R$ 5,00 do pagamento. Escolha outra data de início.');
   if (input.acceptedCents !== undefined && Number(input.acceptedCents) !== quote.cents) throw new UserError('O valor mudou. Confira o novo valor e confirme de novo.');
   assertValueWithinLimits({ valueCents: quote.cents, baseCents: monthly });
@@ -219,6 +221,9 @@ export async function handleEnrollment(ctx) {
   if (!emailOk(email)) throw new UserError('Informe o e-mail da conta Google que vai usar para entrar na área do atleta.');
   if (!cpfOk(input.payerCpf)) throw new UserError('CPF de quem paga inválido.');
   assertPayer({ payerDoc: input.payerCpf, athlete: { cpf: row.cpf, parent_cpf: row.parent_cpf } });
+  // Já é atleta da Apollo (ativo ou com cobrança da rematrícula/matrícula do zero gerada): não cria outro cadastro nem cobra de novo.
+  if (store.existingAthlete && await store.existingAthlete({ cpf: digits(row.cpf), parentCpf: digits(row.parent_cpf), birthDate: row.birth_date }))
+    throw new UserError('Este(a) atleta já tem matrícula na Apollo, então não é preciso pagar de novo por aqui. Fale com a secretaria da Apollo.');
   const contract = input.contract || {};
   if (contract.version !== CONTRACT_VERSION || !/^[0-9a-f]{64}$/.test(String(contract.hash || ''))) throw new UserError('Leia e aceite o contrato 2027 para continuar.');
   const consents = { contract: input.consents?.contract === true, health: input.consents?.health === true, image: input.consents?.image === true };

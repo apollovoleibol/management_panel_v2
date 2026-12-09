@@ -7,7 +7,7 @@ Proposta de 01/12/2026. Nada aqui foi aplicado no Supabase de produção nem pub
 | Tema | Decisão |
 |---|---|
 | Login da família | Só Google, como hoje. A matrícula pede o **e-mail Google** do atleta adulto ou do responsável. |
-| Primeira mensalidade | **Cobra só o que resta do mês:** mensalidade × treinos restantes ÷ (treinos previstos − treinos cancelados). Arredondamento ao centavo mais próximo. Quem começa no primeiro treino do mês paga a mensalidade inteira. A conta aparece completa para o atleta antes de pagar. Código e testes: `supabase/functions/_shared/enrollment-proration.mjs` e `enrollment-proration.test.mjs`. |
+| Primeira mensalidade | **Cobra só o que resta do mês:** mensalidade × treinos restantes ÷ (treinos previstos − treinos cancelados). Arredondamento ao centavo mais próximo. Quem começa no primeiro treino do mês paga a mensalidade inteira. Treinos fora do período de treinos do ciclo (recesso: depois de `trainings_until` ou antes de `trainings_from` em `seasons`) não contam nem nos previstos nem nos restantes (correção de 09/12/2026). A conta aparece completa para o atleta antes de pagar. Código e testes: `supabase/functions/_shared/enrollment-proration.mjs` e `enrollment-proration.test.mjs`. |
 | Data de início | A família **escolhe a data**: o próximo treino ou uma data mais adiante (os 3 próximos treinos e o primeiro do mês seguinte), para não haver correria quando a aprovação sai na véspera do treino. Cada opção já mostra o valor da primeira cobrança. |
 | Contrato e taxa | Contrato 2027 (`contrato-2027-v1`), aceite com hash, **sem taxa de matrícula**. |
 | Segurança | O acesso automático de atletas só liga depois de confirmado o isolamento de `payment_plan` e `payment_bank` (pendência de `IMPLEMENTACAO_REAL.md`, itens 1 e 2). |

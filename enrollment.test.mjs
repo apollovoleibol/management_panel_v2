@@ -235,3 +235,34 @@ test('matrícula antes do fim de 2026: nenhuma data no recesso nem em janeiro na
   assert.ok(late.length > 0 && late.every(d => d >= '2027-01-18'), `só depois do retorno: ${late}`);
   assert.ok(late.every(d => [2, 4].includes(new Date(`${d}T12:00:00Z`).getUTCDay())), `na grade de 2027 (terça e quinta): ${late}`);
 });
+
+test('caso real (Dandara): opções e conclusão em 09/12 cobram R$ 59,95, sem contar o recesso', async () => {
+  const mk = () => {
+    const w = world({ seasons: SEASONS });
+    const team = w.store.team;
+    w.store.team = async () => ({ ...(await team()), training_schedule: [{ day: 1, start: '19:00', end: '20:00' }, { day: 3, start: '19:00', end: '20:00' }, { day: 6, start: '09:00', end: '10:15' }],
+      plans: ['1x por semana - R$ 119,90 - sem taxa de matrícula', '2x por semana - R$ 169,90 - sem taxa de matrícula', '3x por semana - R$ 199,90 - sem taxa de matrícula'] });
+    w.store.cancellations = async () => [];
+    return w;
+  };
+  const r = await run(mk(), { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 1, weekdays: [6] }, '2026-12-09');
+  assert.deepEqual(r.options.map(o => [o.startDate, o.cents]), [['2026-12-12', 5995]]);
+  assert.match(r.options[0].explanation.join(' '), /× 1 ÷ 2 = R\$\s?59,95/);
+  const w = mk();
+  await run(w, { action: 'finish', ...adultForm({ startDate: '2026-12-12', planDays: 1, weekdays: [6], acceptedCents: 5995 }) }, '2026-12-09');
+  const pay = w.calls.asaas.find(c => c.path === '/payments' && c.method === 'POST');
+  assert.equal(pay.body.value, 59.95); assert.match(pay.body.description, /\(1 de 2 treinos de 2026-12\)/);
+  assert.equal(w.calls.committed[0].enrollment.quote.held, 2);
+});
+
+test('já é atleta (rematrícula ou matrícula do zero feita): o chat não cria outro cadastro nem cobra de novo', async () => {
+  const w = world();
+  const seen = [];
+  w.store.existingAthlete = async q => { seen.push(q); return true; };
+  await assert.rejects(run(w, { action: 'finish', ...adultForm() }), /já tem matrícula na Apollo/);
+  assert.deepEqual(seen[0], { cpf: '52998224725', parentCpf: '', birthDate: '1990-05-20' });
+  assert.equal(w.calls.committed.length, 0); assert.equal(w.calls.asaas.filter(c => c.method === 'POST').length, 0);
+  const ok = world(); ok.store.existingAthlete = async () => false;
+  await run(ok, { action: 'finish', ...adultForm() });
+  assert.equal(ok.calls.committed.length, 1);
+});

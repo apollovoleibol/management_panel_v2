@@ -3,6 +3,8 @@
 //   valor = mensalidade × treinos restantes no mês ÷ (treinos previstos no mês − treinos cancelados)
 //
 // "Restantes" são os treinos do mês a partir da data de início escolhida (inclusive) que não foram cancelados.
+// Treinos fora do período de treinos do ciclo (antes de seasons.trainings_from ou depois de seasons.trainings_until, o recesso)
+// não existem: não entram nem nos previstos nem nos restantes (correção de 09/12/2026).
 // Arredonda ao centavo mais próximo (metade para cima). Quem começa no primeiro treino do mês paga a mensalidade inteira.
 // Só datas "AAAA-MM-DD" e dias da semana (0 = domingo): sem fuso horário, igual no navegador e no servidor.
 
@@ -14,6 +16,16 @@ const daysIn = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 const isoOk = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 const nextMonth = (y, m) => (m === 12 ? [y + 1, 1] : [y, m + 1]);
 
+// O dia está dentro do período de treinos do ciclo do seu ano? Sem ciclo cadastrado ou sem data, não há limite.
+// seasons: [{ year, trainings_from, trainings_until }] (datas ISO ou null).
+export function inSeason(date, seasons = []) {
+  const s = (seasons || []).find(x => Number(x.year) === Number(String(date).slice(0, 4)));
+  if (!s) return true;
+  if (s.trainings_from && date < String(s.trainings_from).slice(0, 10)) return false;
+  if (s.trainings_until && date > String(s.trainings_until).slice(0, 10)) return false;
+  return true;
+}
+
 // Normaliza a grade: [{day, start, end}] ou {dia: {start, end}}.
 function slots(schedule) {
   const raw = Array.isArray(schedule) ? schedule : Object.entries(schedule || {}).map(([day, t]) => ({ day: Number(day), ...t }));
@@ -21,29 +33,30 @@ function slots(schedule) {
     .map(s => ({ day: Number(s.day), start: s.start || '', end: s.end || '' }));
 }
 
-// Treinos previstos de um mês (antes dos cancelamentos), em ordem.
-export function plannedSessions(schedule, year, month) {
+// Treinos previstos de um mês (antes dos cancelamentos), em ordem. Dias fora do período de treinos do ciclo ficam de fora.
+export function plannedSessions(schedule, year, month, seasons = []) {
   const grid = slots(schedule), out = [];
   for (let d = 1; d <= daysIn(year, month); d++) {
     const date = key(year, month, d), wd = weekday(date);
+    if (!inSeason(date, seasons)) continue;
     for (const s of grid.filter(x => x.day === wd)) out.push({ date, start: s.start, end: s.end });
   }
   return out;
 }
 
 // Treinos que de fato acontecem no mês: previstos menos cancelados (lista de datas "AAAA-MM-DD").
-export function monthSessions(schedule, year, month, cancelled = []) {
+export function monthSessions(schedule, year, month, cancelled = [], seasons = []) {
   const off = new Set(cancelled);
-  return plannedSessions(schedule, year, month).filter(s => !off.has(s.date));
+  return plannedSessions(schedule, year, month, seasons).filter(s => !off.has(s.date));
 }
 
 // Cotação para um início em `startDate` (precisa ser um dia de treino não cancelado).
-export function quoteEnrollment({ monthlyCents, schedule, cancelled = [], startDate }) {
+export function quoteEnrollment({ monthlyCents, schedule, cancelled = [], seasons = [], startDate }) {
   if (!Number.isInteger(monthlyCents) || monthlyCents <= 0) throw new Error('Mensalidade inválida.');
   if (!isoOk(startDate)) throw new Error('Data de início inválida.');
   const { y, m } = parts(startDate);
-  const planned = plannedSessions(schedule, y, m);
-  const held = monthSessions(schedule, y, m, cancelled);
+  const planned = plannedSessions(schedule, y, m, seasons);
+  const held = monthSessions(schedule, y, m, cancelled, seasons);
   if (!held.length) throw new Error('A equipe não tem treinos neste mês.');
   const remaining = held.filter(s => s.date >= startDate);
   if (!held.some(s => s.date === startDate)) throw new Error('A data de início precisa ser um dia de treino.');
@@ -58,17 +71,17 @@ export function quoteEnrollment({ monthlyCents, schedule, cancelled = [], startD
 // Datas que a família pode escolher para começar: os próximos `count` treinos a partir de `fromDate`
 // (data da aprovação/matrícula) mais o primeiro treino do mês seguinte, sem repetir.
 // A primeira opção é a mais próxima (`soonest`); as outras dão tempo de a família se organizar.
-export function startOptions({ monthlyCents, schedule, cancelled = [], fromDate, count = 3 }) {
+export function startOptions({ monthlyCents, schedule, cancelled = [], seasons = [], fromDate, count = 3 }) {
   if (!isoOk(fromDate)) throw new Error('Data inválida.');
   const dates = [];
   let [y, m] = [parts(fromDate).y, parts(fromDate).m];
   for (let i = 0; i < 3 && dates.length < count; i++, [y, m] = nextMonth(y, m)) {
-    for (const s of monthSessions(schedule, y, m, cancelled)) if (s.date >= fromDate && dates.length < count) dates.push(s.date);
+    for (const s of monthSessions(schedule, y, m, cancelled, seasons)) if (s.date >= fromDate && dates.length < count) dates.push(s.date);
   }
   const [ny, nm] = nextMonth(parts(fromDate).y, parts(fromDate).m);
-  const first = monthSessions(schedule, ny, nm, cancelled)[0];
+  const first = monthSessions(schedule, ny, nm, cancelled, seasons)[0];
   if (first && !dates.includes(first.date)) dates.push(first.date);
-  return dates.map((date, i) => ({ ...quoteEnrollment({ monthlyCents, schedule, cancelled, startDate: date }), soonest: i === 0 }));
+  return dates.map((date, i) => ({ ...quoteEnrollment({ monthlyCents, schedule, cancelled, seasons, startDate: date }), soonest: i === 0 }));
 }
 
 const BRL = c => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100);

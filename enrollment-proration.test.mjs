@@ -62,3 +62,32 @@ test('o texto mostra a conta inteira, em português', () => {
   const full = explainProration(quoteEnrollment({ ...base, startDate: '2027-02-02' })).join(' ');
   assert.match(full, /paga a mensalidade inteira/);
 });
+
+// ── Recesso (correção de 09/12/2026): treinos fora do período de treinos do ciclo não contam ──
+const CICLOS = [{ year: 2026, trainings_from: null, trainings_until: '2026-12-12' }, { year: 2027, trainings_from: '2027-01-18', trainings_until: null }];
+const ARMSTRONG = [{ day: 1, start: '19:00', end: '20:00' }, { day: 3, start: '19:00', end: '20:00' }, { day: 6, start: '09:00', end: '10:15' }];
+test('caso real (Dandara, 09/12): 1x no sábado, começa em 12/12, último treino do ano: 1 de 2 = R$ 59,95', () => {
+  const q = quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG.filter(s => s.day === 6), seasons: CICLOS, startDate: '2026-12-12' });
+  assert.equal(q.held, 2); assert.equal(q.planned, 2); assert.equal(q.remaining, 1); assert.equal(q.cents, 5995);
+  assert.deepEqual(q.sessions, ['2026-12-12']);
+  assert.match(explainProration(q).join(' '), /2 treinos\./); assert.doesNotMatch(explainProration(q).join(' '), /previstos/);
+  // sem os ciclos, a conta antiga contava 19/12 e 26/12 (o erro): 3 de 4 = R$ 89,93
+  assert.equal(quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG.filter(s => s.day === 6), startDate: '2026-12-12' }).cents, 8993);
+});
+test('caso real (Emily, 02/12): começa no primeiro treino do mês, paga a mensalidade inteira', () => {
+  const q = quoteEnrollment({ monthlyCents: 9890, schedule: [{ day: 3, start: '18:00', end: '19:00' }], seasons: CICLOS, startDate: '2026-12-02' });
+  assert.equal(q.cents, 9890); assert.equal(q.full, true); assert.deepEqual(q.sessions, ['2026-12-02', '2026-12-09']);
+});
+test('janeiro: os treinos antes do retorno (18/01) não contam; quem começa no retorno paga janeiro inteiro', () => {
+  const sat = [{ day: 6, start: '09:00', end: '10:15' }];
+  const first = quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG, seasons: CICLOS, startDate: '2027-01-18' });
+  assert.equal(first.full, true); assert.equal(first.cents, 11990); assert.equal(first.sessions[0], '2027-01-18');
+  const late = quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2027-01-30' });
+  assert.equal(late.held, 2); assert.equal(late.remaining, 1); assert.equal(late.cents, 5995);
+  assert.throws(() => quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2027-01-09' }), /dia de treino/);
+  assert.throws(() => quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2026-12-19' }), /dia de treino/);
+});
+test('opções de início em 09/12 (Armstrong 1x sábado): nenhuma data no recesso nem antes do retorno', () => {
+  const opts = startOptions({ monthlyCents: 11990, schedule: [{ day: 6, start: '09:00', end: '10:15' }], seasons: CICLOS, fromDate: '2026-12-09' });
+  assert.deepEqual(opts.map(o => [o.startDate, o.cents]), [['2026-12-12', 5995], ['2027-01-23', 11990], ['2027-01-30', 5995]]);
+});
