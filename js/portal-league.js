@@ -56,21 +56,32 @@ window.PortalLeague = (() => {
       parts(d), recent(d), medals(d), lastMonth(d), season(d), rules()].join('');
   }
 
-  // Troféu na cor do lugar: 1º ouro, 2º prata, 3º bronze
-  const TONES = { 1: ['#fef3c7', '#fbbf24', '#b45309', '#78350f'], 2: ['#ffffff', '#cbd5e1', '#64748b', '#334155'], 3: ['#ffedd5', '#fb923c', '#9a3412', '#7c2d12'] };
+  // Troféu em estilo levemente 3D (gradientes suaves, luz no alto à direita), na cor do lugar
+  const TONES = {
+    1: { hi: '#fff6a8', mid: '#fbbf24', lo: '#f59e0b', edge: '#ea6f5a', b1: '#a8647f', b2: '#6f3f5f', plate: '#ffd36a', num: '#9a4a0b' },
+    2: { hi: '#ffffff', mid: '#dfe6ef', lo: '#a9b6c8', edge: '#7d8aa3', b1: '#6b7a93', b2: '#414c62', plate: '#eef2f7', num: '#4b5568' },
+    3: { hi: '#ffe0bf', mid: '#f3a463', lo: '#d07638', edge: '#a24c2e', b1: '#8a5545', b2: '#56322a', plate: '#f7bb88', num: '#7a3416' } };
   function medalIcon(pos, cls = '') {
     const t = TONES[pos];
     if (!t) return `<span class="lg-num${cls ? ' ' + cls : ''}">${pos}º</span>`;
-    const id = `lgt${pos}`;
-    return `<svg class="lg-mdl lg-mdl-${pos}${cls ? ' ' + cls : ''}" viewBox="0 0 36 40" role="img" aria-label="${pos}º lugar">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".45" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient></defs>
-      <path d="M9 7H5.5a3.6 3.6 0 0 0 0 7.2H9.5M27 7h3.5a3.6 3.6 0 0 1 0 7.2h-4" fill="none" stroke="url(#${id})" stroke-width="2.6" stroke-linecap="round"/>
-      <path d="M8.5 3h19v10a9.5 9.5 0 0 1-19 0Z" fill="url(#${id})"/>
-      <path d="M12 5.5h2.6v7.2a5.6 5.6 0 0 0 1.6 3.9 6.5 6.5 0 0 1-4.2-5.9Z" fill="rgba(255,255,255,.5)"/>
-      <path d="M16 22h4v5h-4Z" fill="url(#${id})"/>
-      <rect x="11" y="27" width="14" height="4" rx="1.5" fill="url(#${id})"/>
-      <rect x="8.5" y="31" width="19" height="6" rx="1.8" fill="${t[3]}"/>
-      <text x="18" y="15" text-anchor="middle" font-size="10" font-weight="800" fill="${t[3]}">${pos}</text></svg>`;
+    const k = `lgt${pos}`;
+    return `<svg class="lg-mdl lg-mdl-${pos}${cls ? ' ' + cls : ''}" viewBox="0 0 64 64" role="img" aria-label="${pos}º lugar">
+      <defs>
+        <radialGradient id="${k}c" cx=".72" cy=".08" r="1.05"><stop offset="0" stop-color="${t.hi}"/><stop offset=".38" stop-color="${t.mid}"/><stop offset=".78" stop-color="${t.lo}"/><stop offset="1" stop-color="${t.edge}"/></radialGradient>
+        <linearGradient id="${k}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.lo}"/></linearGradient>
+        <linearGradient id="${k}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.mid}"/><stop offset="1" stop-color="${t.lo}"/></linearGradient>
+        <linearGradient id="${k}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${t.b1}"/><stop offset="1" stop-color="${t.b2}"/></linearGradient>
+        <radialGradient id="${k}g" cx=".3" cy=".25" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      </defs>
+      <path d="M15.5 12.5c-6 0-8.6 3.4-7.4 8.2 1.1 4.5 6 7.6 11.6 8.8" fill="none" stroke="url(#${k}h)" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M48.5 12.5c6 0 8.6 3.4 7.4 8.2-1.1 4.5-6 7.6-11.6 8.8" fill="none" stroke="url(#${k}h)" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M28.6 37.5h6.8c.2 4.6 2.2 7.6 6.2 9.6H22.4c4-2 6-5 6.2-9.6Z" fill="url(#${k}s)"/>
+      <path d="M16.4 6.5h31.2a1.6 1.6 0 0 1 1.6 1.6v12.4c0 10.2-7.4 18.6-17.2 18.6S14.8 30.7 14.8 20.5V8.1a1.6 1.6 0 0 1 1.6-1.6Z" fill="url(#${k}c)"/>
+      <ellipse cx="24" cy="16" rx="6.5" ry="9" fill="url(#${k}g)"/>
+      <path d="M18.6 45.5h26.8c1.4 0 2.6.9 3 2.3l2.7 10.4c.5 1.9-.9 3.8-2.9 3.8H15.8c-2 0-3.4-1.9-2.9-3.8l2.7-10.4c.4-1.4 1.6-2.3 3-2.3Z" fill="url(#${k}b)"/>
+      <rect x="24" y="50.5" width="16" height="7" rx="2" fill="${t.plate}"/>
+      <text x="32" y="56.4" text-anchor="middle" font-size="6.4" font-weight="800" fill="${t.num}">${pos}º</text>
+    </svg>`;
   }
 
   // Contagem animada dos pontos (uma vez por atleta a cada abertura do app)
