@@ -668,3 +668,5 @@ html[data-app="atleta"] .lg-row.is-me{border-color:rgba(239,68,68,.55);animation
 @keyframes lgGlow{50%{box-shadow:0 0 0 3px rgba(239,68,68,.18),0 8px 24px -10px rgba(239,68,68,.6)}}
 html[data-app="atleta"] .lg-step-b .lg-mdl{width:28px;height:32px}
 @media (prefers-reduced-motion:reduce){html[data-app="atleta"] .lg-hero::before,html[data-app="atleta"] .lg-hero::after,html[data-app="atleta"] .lg-orb::before,html[data-app="atleta"] .lg-orb-mdl,html[data-app="atleta"] .lg-row,html[data-app="atleta"] .lg-row.is-p1::after,html[data-app="atleta"] .lg-row.is-p1 .lg-mdl,html[data-app="atleta"] .lg-row.is-me,html[data-app="atleta"] .lg-dots i.on,html[data-app="atleta"] .lg-today,html[data-app="atleta"] .lg-row-bar{animation:none}html[data-app="atleta"] .lg-orb-fill{animation:none;stroke-dashoffset:var(--off)}html[data-app="atleta"] .lg-hero::after{display:none}}
+/* Sem palavra órfã no fim dos textos */
+html[data-app="atleta"] :is(p,small,h1,h2,h3,li,b,em,span,label){text-wrap:pretty}

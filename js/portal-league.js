@@ -95,7 +95,7 @@ window.PortalLeague = (() => {
     const lead = top[0]?.points || 0, ratio = has && lead ? Math.min(1, me.points / lead) : 0;
     const today = (d.recent || []).filter(x => x.day === portalLocalDate(new Date().toISOString())).reduce((t, x) => t + x.points, 0);
     const C = 2 * Math.PI * 46;
-    const goal = has ? (me.pos === 1 ? 'Você lidera a equipe neste mês!' : above ? `Faltam <b>${fmt(above.points - me.points + 1)}</b> pontos para passar ${esc(above.name)}` : 'Continue somando para subir no ranking') : 'Venha ao próximo treino para entrar no ranking';
+    const goal = has ? (me.pos === 1 ? 'Você lidera a equipe neste mês!' : above ? `Faltam <b>${fmt(above.points - me.points + 1)}</b> pontos para passar&nbsp;${esc(above.name).replace(/ /g, "&nbsp;")}` : 'Continue somando para subir no ranking') : 'Venha ao próximo treino para entrar no ranking';
     const dots = Array.from({ length: 10 }, (_, i) => `<i class="${i < Math.min(d.streak, 10) ? 'on' : ''}${[2, 5, 9].includes(i) ? ' is-step' : ''}" style="--i:${i}"></i>`).join('');
     animateCount(athlete.id);
     return `<section class="panel lg-hero${me.pos <= 3 && has ? ` is-p${me.pos}` : ''}">
@@ -114,7 +114,7 @@ window.PortalLeague = (() => {
       <p class="lg-goal">${ic(me.pos === 1 && has ? 'trophy' : 'target')}<span>${goal}</span></p>
       <div class="lg-fire${d.streak >= 3 ? ' on' : ''}">
         <div class="lg-fire-h">${ic('flame')}<span><b>${d.streak} ${d.streak === 1 ? 'treino seguido' : 'treinos seguidos'}</b>
-          <small>${d.mult > 1 ? `Seus treinos valem ${mult(d.mult)}. ` : ''}${nx ? `Faltam ${nx[0] - d.streak} para ${mult(nx[1])}.` : 'Multiplicador máximo!'}</small></span></div>
+          ${d.mult > 1 ? `<small>Seus treinos valem&nbsp;${mult(d.mult)}.</small>` : ''}<small>${nx ? `Faltam ${nx[0] - d.streak} para&nbsp;${mult(nx[1])}.` : 'Multiplicador máximo!'}</small></span></div>
         <div class="lg-dots" role="img" aria-label="${Math.min(d.streak, 10)} de 10 treinos para o multiplicador máximo">${dots}</div>
       </div>
     </section>`;
@@ -136,7 +136,7 @@ window.PortalLeague = (() => {
     return `<section class="panel panel-pad">${portalSec('zap', 'Multiplicadores')}
       <div class="lg-boosts">
         <div class="lg-boost${d.mult > 1 ? ' on' : ''}">${ic('flame')}<b>${mult(d.mult)}</b><small>Sequência de treinos</small></div>
-        <div class="lg-boost${voice ? ' on' : ''}">${ic('megaphone')}<b>${voice ? '×1,2' : '—'}</b><small>${voice ? `Voz da equipe até ${portalDate(voice)}` : 'Comente na Avaliação Mensal e ganhe ×1,2 por 14 dias'}</small></div>
+        <div class="lg-boost${voice ? ' on' : ''}">${ic('megaphone')}<b>${voice ? '×1,2' : '—'}</b><small>${voice ? `Voz da equipe até&nbsp;${portalDate(voice)}` : 'Comente na Avaliação Mensal e ganhe ×1,2 por 14 dias'}</small></div>
       </div><p class="hint">Os multiplicadores valem sobre os pontos de treino e somados chegam no máximo a ×2.</p></section>`;
   }
 
