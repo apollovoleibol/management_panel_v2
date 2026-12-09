@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## Huddle: aviso de ciclo nas datas sem novos testes (09/12/2026)
+
+- **Datas de outro ciclo:** na aba "Sem novos testes" da equipe, um aviso explica que só aparecem as datas do ciclo selecionado e que as de outro ciclo (por exemplo, dezembro de 2026 visto no Ciclo 2027) se alteram trocando o ciclo no seletor do alto do menu.
+
 ## Atleta Apollo: entrada com código por e-mail (09/12/2026)
 
 - **Sem senha e sem conta Google:** na tela de login, "Entrar com código por e-mail". O responsável digita o e-mail, recebe um código de 6 números e entra. O vínculo com o atleta é o mesmo do Google (e-mail do cadastro, depois CPF no primeiro acesso).
