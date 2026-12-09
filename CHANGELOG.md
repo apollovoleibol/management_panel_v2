@@ -1,8 +1,9 @@
 # Histórico de versões
 
-## Huddle: aviso de ciclo nas datas sem novos testes (09/12/2026)
+## Huddle: datas sem novos testes em qualquer ciclo (09/12/2026)
 
-- **Datas de outro ciclo:** na aba "Sem novos testes" da equipe, um aviso explica que só aparecem as datas do ciclo selecionado e que as de outro ciclo (por exemplo, dezembro de 2026 visto no Ciclo 2027) se alteram trocando o ciclo no seletor do alto do menu.
+- **Sem trocar de ciclo:** a aba "Sem novos testes" da equipe mostra e altera as datas de todos os ciclos. No Ciclo 2027 dá para bloquear ou liberar dezembro de 2026, e no Ciclo 2026 as datas de janeiro de 2027. A mudança vale nos dois ciclos e no chatbot, porque a data é uma só no banco.
+- Sai o aviso "Aqui aparecem só as datas do ciclo…", publicado antes no mesmo dia (PR #54).
 
 ## Atleta Apollo: entrada com código por e-mail (09/12/2026)
 
