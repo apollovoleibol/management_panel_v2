@@ -192,7 +192,8 @@ async function saveTeam() {
       if (error) throw error;
     }
     for (const date of newDates) if (!oldDates.has(date)) {
-      const { error } = await financeDbClient().from('team_unavailable_dates').insert({ team_id: teamId, date });
+      // upsert: a data pode já existir no banco (lista local filtrada por ciclo, outra aba ou o Manager App); duplicada não é erro
+      const { error } = await financeDbClient().from('team_unavailable_dates').upsert({ team_id: teamId, date }, { onConflict: 'team_id,date', ignoreDuplicates: true });
       if (error) throw error;
     }
     $('#dlg').dataset.dirty = '0'; closeDialog(); await liveReload(); toast(isNew ? 'Equipe criada.' : 'Equipe atualizada.');

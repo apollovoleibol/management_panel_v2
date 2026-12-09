@@ -45,7 +45,7 @@ test('Huddle: classificação só por administrador, enviada só quando muda, e 
   assert.match(main, /case 'te-pos'/);
   assert.match(live, /liveAll\('team_open_positions'[^)]*\)\.catch\(\(\) => \[\]\)/);   // não quebra antes da migração
   const html = read('index.html');
-  for (const f of ['pages-config.js?v=2.25.0', 'live-data.js?v=2.26.1', 'main.js?v=2.29.3']) assert.ok(html.includes(f), f);
+  for (const f of ['pages-config.js?v=2.25.1', 'live-data.js?v=2.26.1', 'main.js?v=2.29.3']) assert.ok(html.includes(f), f);
 });
 
 test('a assinatura da matrícula nunca cobra o mês já pago: data mínima respeitada em todos os caminhos', () => {
