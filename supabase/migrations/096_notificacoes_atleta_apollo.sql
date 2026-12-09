@@ -139,18 +139,27 @@ create or replace function private.portal_when(p_at timestamptz) returns text la
 $$;
 
 -- ─── Competição nova: todos os atletas ativos da equipe (não só os convocados) ───
+-- O Manager App grava uma linha por jogo: jogos da mesma equipe, no mesmo dia (Brasília) e com o mesmo nome são um evento só.
+-- O aviso sai uma vez por evento, com o horário do primeiro jogo (o gatilho roda no fim do comando, com todas as linhas gravadas).
+create or replace function private.portal_comp_key(p_team uuid, p_at timestamptz, p_name text) returns text language sql stable set search_path = '' as $$
+  select p_team || ':' || to_char(p_at at time zone 'America/Sao_Paulo', 'YYYY-MM-DD') || ':' || md5(lower(btrim(coalesce(p_name, ''))));
+$$;
 create or replace function private.portal_on_competition()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare a record; v_team text;
+declare a record; v_team text; v_first timestamptz; v_games integer; v_opp text;
 begin
   begin
     if new.scheduled_at is null or new.scheduled_at < now() then return new; end if;
     select name into v_team from public.teams where id = new.team_id;
+    select min(c.scheduled_at), count(*), string_agg(distinct nullif(btrim(c.opponent), ''), ', ')
+      into v_first, v_games, v_opp
+      from public.competitions c
+     where c.team_id = new.team_id and private.portal_comp_key(c.team_id, c.scheduled_at, c.name) = private.portal_comp_key(new.team_id, new.scheduled_at, new.name);
     for a in select id from public.athletes where team_id = new.team_id and is_active loop
       perform private.portal_notify(a.id, 'competition_new', 'Nova competição: ' || btrim(new.name),
-        concat_ws(' · ', v_team, private.portal_when(new.scheduled_at), nullif('vs ' || btrim(coalesce(new.opponent, '')), 'vs '))
-          || '. Confirme se vai participar.',
-        './?aba=inicio', 'comp_new:' || new.id || ':' || a.id);
+        concat_ws(' · ', v_team, private.portal_when(v_first) || case when v_games > 1 then ' (' || v_games || ' jogos)' else '' end,
+                  case when v_opp is not null then 'vs ' || v_opp end) || '. Confirme se vai participar.',
+        './?aba=inicio', 'comp_new:' || private.portal_comp_key(new.team_id, new.scheduled_at, new.name) || ':' || a.id);
     end loop;
   exception when others then null;
   end;
@@ -202,16 +211,18 @@ grant execute on function public.record_callup(uuid, jsonb) to authenticated;
 
 create or replace function private.portal_on_callup()
 returns trigger language plpgsql security definer set search_path = '' as $$
-declare c record; v_name text;
+declare c record; v_name text; v_first timestamptz;
 begin
   begin
     select * into c from public.competitions where id = new.competition_id;
     if c.scheduled_at is null or c.scheduled_at < now() then return new; end if;
+    select min(x.scheduled_at) into v_first from public.competitions x
+     where x.team_id = c.team_id and private.portal_comp_key(x.team_id, x.scheduled_at, x.name) = private.portal_comp_key(c.team_id, c.scheduled_at, c.name);
     select private.portal_first(full_name) into v_name from public.athletes where id = new.athlete_id;
     perform private.portal_notify(new.athlete_id, 'callup', v_name || ' foi convocado(a)!',
-      btrim(c.name) || ' · ' || private.portal_when(c.scheduled_at) || '. Chegue às '
-        || to_char((c.scheduled_at - interval '1 hour') at time zone 'America/Sao_Paulo', 'HH24:MI') || ', 1h antes.',
-      './?aba=inicio', 'callup:' || new.competition_id || ':' || new.athlete_id);
+      btrim(c.name) || ' · ' || private.portal_when(v_first) || '. Chegue às '
+        || to_char((v_first - interval '1 hour') at time zone 'America/Sao_Paulo', 'HH24:MI') || ', 1h antes.',
+      './?aba=inicio', 'callup:' || private.portal_comp_key(c.team_id, c.scheduled_at, c.name) || ':' || new.athlete_id);
   exception when others then null;
   end;
   return new;
@@ -274,34 +285,61 @@ drop trigger if exists portal_on_payment on public.billing_payments;
 create trigger portal_on_payment after insert or update of status on public.billing_payments
   for each row execute function private.portal_on_payment();
 
--- Rotina das mensalidades (uma vez por dia): disponível, vence em 3 dias, em atraso
+-- Contrato 2027, cláusula 4.2: vencimento em fim de semana ou feriado nacional → o primeiro dia útil seguinte ainda é em dia
+-- (cobranças com desconto de pontualidade). Mesma regra de js/portal-billing.js (businessDue) e de billing-payment.mjs.
+create or replace function private.portal_easter(y integer) returns date language plpgsql immutable set search_path = '' as $$
+declare a int := y % 19; b int := y / 100; c int := y % 100; d int := b / 4; e int := b % 4; f int := (b + 8) / 25; g int := (b - f + 1) / 3;
+  h int := (19 * a + b - d - g + 15) % 30; i int := c / 4; k int := c % 4; l int := (32 + 2 * e + 2 * i - h - k) % 7; m int := (a + 11 * h + 22 * l) / 451;
+begin
+  return make_date(y, (h + l - 7 * m + 114) / 31, ((h + l - 7 * m + 114) % 31) + 1);
+end $$;
+create or replace function private.portal_business_due(p_due date) returns date language plpgsql immutable set search_path = '' as $$
+declare d date := p_due; e date;
+begin
+  for i in 1 .. 10 loop
+    e := private.portal_easter(extract(year from d)::int);
+    if extract(isodow from d) < 6 and to_char(d, 'MM-DD') <> all (array['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'])
+       and d <> all (array[e - 48, e - 47, e - 2, e + 60]) then return d; end if;
+    d := d + 1;
+  end loop;
+  return d;
+end $$;
+
+-- Rotina das mensalidades (uma vez por dia). Cada aviso tem a própria chave, então vale uma vez por cobrança:
+-- disponível (mês já chegou), vence em 3 dias e em atraso. Isento não recebe aviso de mensalidade (outras cobranças, sim).
 create or replace function private.portal_billing_tick()
 returns integer language plpgsql security definer set search_path = '' as $$
-declare p public.billing_payments; v_today date := (now() at time zone 'America/Sao_Paulo')::date; n integer := 0; v_auto boolean;
+declare p public.billing_payments; v_today date := (now() at time zone 'America/Sao_Paulo')::date; n integer := 0; v_auto boolean; v_late boolean;
 begin
   for p in select * from public.billing_payments
             where env = 'production' and athlete_id is not null and status in ('PENDING', 'OVERDUE')
               and due_date is not null and due_date >= v_today - 60 loop
-    if private.portal_exempt(p.athlete_id) then continue; end if;
+    if p.kind = 'mensalidade' and private.portal_exempt(p.athlete_id) then continue; end if;
+    v_auto := false;
     select coalesce(s.method = 'CREDIT_CARD' or s.automatic_mode = 'PIX_AUTOMATIC', false) into v_auto
       from public.billing_subscriptions s where s.id = p.subscription_id;
     v_auto := coalesce(v_auto, false);
-    if p.status = 'OVERDUE' or p.due_date < v_today then
+    v_late := case when coalesce(case when p.policy_snapshot->>'punctuality' ~ '^[0-9]+(\.[0-9]+)?$' then (p.policy_snapshot->>'punctuality')::numeric end, 0) > 0 then v_today > private.portal_business_due(p.due_date)
+                   else p.status = 'OVERDUE' or p.due_date < v_today end;
+    if v_late then
       if not v_auto then
         n := n + private.portal_notify(p.athlete_id, 'payment_late', 'Mensalidade em atraso',
           private.portal_charge_label(p) || ' venceu em ' || to_char(p.due_date, 'DD/MM') || '. Pague pelo app para evitar novos encargos.',
           './?aba=mensalidades', 'pay_late:' || p.id);
       end if;
-    elsif p.due_date = v_today + 3 then
-      n := n + private.portal_notify(p.athlete_id, 'payment_due', 'Vencimento em 3 dias',
-        private.portal_charge_label(p) || ' · ' || private.portal_money(p.value_cents) || ', vence em ' || to_char(p.due_date, 'DD/MM') || '.'
-          || case when v_auto then ' Será cobrada automaticamente.' else '' end,
-        './?aba=mensalidades', 'pay_due:' || p.id);
-    elsif coalesce(case when p.reference_month ~ '^\d{4}-\d{2}' then left(p.reference_month, 7) end, to_char(p.due_date, 'YYYY-MM')) <= to_char(v_today, 'YYYY-MM') and not v_auto then
-      -- Disponível: a cobrança do mês já pode ser paga (meses futuros ainda aparecem como "prevista" no app)
+      continue;
+    end if;
+    if not v_auto and coalesce(case when p.reference_month ~ '^\d{4}-\d{2}' then left(p.reference_month, 7) end, to_char(p.due_date, 'YYYY-MM')) <= to_char(v_today, 'YYYY-MM') then
+      -- Disponível: a cobrança do mês já pode ser paga (meses futuros aparecem como "prevista" no app)
       n := n + private.portal_notify(p.athlete_id, 'payment_open', private.portal_charge_label(p) || ' disponível',
         private.portal_money(p.value_cents) || ', vence em ' || to_char(p.due_date, 'DD/MM') || '. Já dá para pagar pelo app.',
         './?aba=mensalidades', 'pay_open:' || p.id);
+    end if;
+    if p.due_date between v_today + 1 and v_today + 3 then
+      n := n + private.portal_notify(p.athlete_id, 'payment_due', 'Vencimento em ' || (p.due_date - v_today) || case when p.due_date - v_today = 1 then ' dia' else ' dias' end,
+        private.portal_charge_label(p) || ' · ' || private.portal_money(p.value_cents) || ', vence em ' || to_char(p.due_date, 'DD/MM') || '.'
+          || case when v_auto then ' Será cobrada automaticamente.' else '' end,
+        './?aba=mensalidades', 'pay_due:' || p.id);
     end if;
   end loop;
   return n;
@@ -338,7 +376,7 @@ end $$;
 
 create or replace function private.portal_eve_tick()
 returns integer language plpgsql security definer set search_path = '' as $$
-declare v_day date := (now() at time zone 'America/Sao_Paulo')::date + 1; t record; a record; c record; v_slots text; v_place text; n integer := 0;
+declare v_day date := (now() at time zone 'America/Sao_Paulo')::date + 1; t record; a record; c record; v_slots text; n integer := 0;
 begin
   -- Treino amanhã: equipes ativas com treino no dia; quem já avisou ausência não recebe
   for t in select tm.id, tm.name, coalesce(l.venue, l.name) as place from public.teams tm left join public.training_locations l on l.id = tm.location_id
@@ -352,22 +390,28 @@ begin
         './?aba=agenda', 'train:' || v_day || ':' || a.id);
     end loop;
   end loop;
-  -- Competição amanhã: os convocados; sem convocação gravada, toda a equipe (menos quem respondeu que não vai)
-  for c in select * from public.competitions
-            where (scheduled_at at time zone 'America/Sao_Paulo')::date = v_day and coalesce(status, '') not in ('cancelled', 'canceled', 'finished', 'completed') loop
-    v_place := nullif(btrim(coalesce(c.venue_name, '')), '');
+  -- Competição amanhã (um aviso por evento: jogos da equipe no mesmo dia e com o mesmo nome; horário do primeiro jogo).
+  -- Recebem os convocados; sem convocação gravada, toda a equipe, menos quem respondeu que não vai e não confirmou nenhum jogo.
+  for c in select private.portal_comp_key(team_id, scheduled_at, name) as gkey, team_id, min(btrim(name)) as name, min(scheduled_at) as first_at,
+                  array_agg(id) as ids, min(nullif(btrim(coalesce(venue_name, '')), '')) as place
+             from public.competitions
+            where (scheduled_at at time zone 'America/Sao_Paulo')::date = v_day and coalesce(status, '') not in ('cancelled', 'canceled', 'finished', 'completed')
+            group by 1, 2 loop
     for a in select ath.id from public.athletes ath
               where ath.team_id = c.team_id and ath.is_active
-                and (not exists (select 1 from public.v2_competition_callups k where k.competition_id = c.id)
-                     or exists (select 1 from public.v2_competition_callups k where k.competition_id = c.id and k.athlete_id = ath.id))
-                and not exists (select 1 from public.v2_portal_notices pn where pn.athlete_id = ath.id and pn.kind = 'event_response'
-                                  and pn.value->>'competitionId' = c.id::text and (pn.value->>'attending') = 'false'
-                                  and pn.created_at = (select max(p2.created_at) from public.v2_portal_notices p2 where p2.athlete_id = ath.id
-                                                         and p2.kind = 'event_response' and p2.value->>'competitionId' = c.id::text)) loop
+                and (not exists (select 1 from public.v2_competition_callups k where k.competition_id = any(c.ids))
+                     or exists (select 1 from public.v2_competition_callups k where k.competition_id = any(c.ids) and k.athlete_id = ath.id))
+                and not (
+                  exists (select 1 from (select distinct on (pn.value->>'competitionId') pn.value->>'attending' as att from public.v2_portal_notices pn
+                                          where pn.athlete_id = ath.id and pn.kind = 'event_response' and pn.value->>'competitionId' = any(c.ids::text[])
+                                          order by pn.value->>'competitionId', pn.created_at desc) r where r.att = 'false')
+                  and not exists (select 1 from (select distinct on (pn.value->>'competitionId') pn.value->>'attending' as att from public.v2_portal_notices pn
+                                          where pn.athlete_id = ath.id and pn.kind = 'event_response' and pn.value->>'competitionId' = any(c.ids::text[])
+                                          order by pn.value->>'competitionId', pn.created_at desc) r where r.att = 'true')) loop
       n := n + private.portal_notify(a.id, 'competition_tomorrow', 'Amanhã é dia de competição!',
-        btrim(c.name) || ' às ' || to_char(c.scheduled_at at time zone 'America/Sao_Paulo', 'HH24:MI') || coalesce(' · ' || v_place, '')
-          || '. Chegue com 1h de antecedência, às ' || to_char((c.scheduled_at - interval '1 hour') at time zone 'America/Sao_Paulo', 'HH24:MI') || '.',
-        './?aba=inicio', 'comp_eve:' || c.id || ':' || a.id);
+        c.name || ' às ' || to_char(c.first_at at time zone 'America/Sao_Paulo', 'HH24:MI') || coalesce(' · ' || c.place, '')
+          || '. Chegue com 1h de antecedência, às ' || to_char((c.first_at - interval '1 hour') at time zone 'America/Sao_Paulo', 'HH24:MI') || '.',
+        './?aba=inicio', 'comp_eve:' || c.gkey || ':' || a.id);
     end loop;
   end loop;
   return n;

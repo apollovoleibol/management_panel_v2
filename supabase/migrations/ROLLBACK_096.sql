@@ -34,5 +34,8 @@ drop function if exists private.portal_money(bigint);
 drop function if exists private.portal_exempt(uuid);
 drop function if exists private.portal_when(timestamptz);
 drop function if exists private.portal_first(text);
+drop function if exists private.portal_comp_key(uuid, timestamptz, text);
+drop function if exists private.portal_business_due(date);
+drop function if exists private.portal_easter(integer);
 
 commit;

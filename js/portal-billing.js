@@ -358,7 +358,8 @@ window.PortalBilling = (() => {
       ${yearStrip([], athlete)}</section></section>`;
   }
   function render(athlete) {
-    if (PORTAL.exempt?.has?.(athlete.id)) return exemptView(athlete);
+    // Isento: a isenção cobre só mensalidades (contrato, 4.11); outra cobrança em aberto (competição, evento) segue na tela normal
+    if (PORTAL.exempt?.has?.(athlete.id) && !state.payments.some(p=>p.athlete_id===athlete.id && payable.has(up(p)) && p.kind && p.kind!=='mensalidade')) return exemptView(athlete);
     // Cobranças removidas pelo sistema (ex.: troca de forma de pagamento) não fazem parte do histórico
     const rows=state.payments.filter(p=>p.athlete_id===athlete.id && up(p)!=='DELETED');
     const open=rows.filter(p=>payable.has(up(p))).sort((a,b)=>String(a.due_date||'').localeCompare(String(b.due_date||'')));

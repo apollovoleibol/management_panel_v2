@@ -60,7 +60,10 @@ test('mensalidades: isento tem mês a mês marcado; "Você entrou aqui" só a pa
   const pb = read('js/portal-billing.js');
   assert.match(pb, /joined>='2026-05'/);
   assert.match(pb, /exempt:\['Isento'/);
-  assert.match(pb, /if \(PORTAL\.exempt\?\.has\?\.\(athlete\.id\)\) return exemptView\(athlete\)/);
+  assert.match(pb, /if \(PORTAL\.exempt\?\.has\?\.\(athlete\.id\) && !state\.payments\.some\([^\n]*p\.kind!=='mensalidade'\)\) return exemptView\(athlete\)/, 'outras cobranças seguem visíveis');
+  assert.match(sql, /if p\.kind = 'mensalidade' and private\.portal_exempt\(p\.athlete_id\) then continue/);
+  assert.match(sql, /private\.portal_business_due\(p\.due_date\)/, 'atraso respeita o dia útil (cláusula 4.2)');
+  assert.match(sql, /'comp_eve:' \|\| c\.gkey/, 'um aviso por evento, não por jogo');
   assert.match(live, /Atleta isento\(a\)\.<\/b> Não há mensalidades a pagar/);
   assert.match(sql, /function public\.my_payment_exemptions\(\)[\s\S]*private\.v2_portal_link\(s\.athlete_id\)/);
 });

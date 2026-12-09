@@ -214,7 +214,7 @@ function portalHome(athlete, team) {
       ${next?.note ? `<p class="aa-hero-note">${portalIcon('info')}<span>${portalEsc(next.note)}</span></p>` : ''}
       ${place ? `<p class="aa-hero-place">${portalIcon('location')}<span>${portalEsc(place)}</span></p>` : ''}
       ${next ? `<div class="aa-hero-act">${portalAbsenceButton(athlete, next.date, true)}</div>` : ''}</section>
-    ${comps.length ? portalCompHighlight(athlete, comps.slice(0, 2)) : ''}
+    ${comps.length ? portalCompHighlight(athlete, portalCompGroups(comps).slice(0, 2)) : ''}
     ${window.PortalUniforms?.home ? window.PortalUniforms.home(athlete) : ''}
     ${window.PortalNotify ? window.PortalNotify.invite() : ''}
     ${window.PortalEval ? window.PortalEval.section() : ''}${window.PortalAnnouncements ? window.PortalAnnouncements.section() : ''}${portalAttention(athlete)}${window.PortalProfile ? window.PortalProfile.attention(athlete) : ''}
@@ -224,13 +224,20 @@ function portalHome(athlete, team) {
       <div><small>Justificadas</small><b>${attendance.filter(x => x.status === 'excused').length}</b></div></div></section>
     ${comps.length ? '' : `<section class="panel panel-pad">${portalSec('trophy', 'Próxima competição')}<p class="aa-none">Nenhuma competição agendada para a equipe.</p></section>`}`;
 }
+// Jogos da mesma competição no mesmo dia (o Manager grava uma linha por jogo) viram um cartão só, com o horário do primeiro jogo
+function portalCompGroups(list) {
+  const out = [];
+  list.forEach(c => { const key = `${portalLocalDate(c.scheduled_at)}|${String(c.name || '').trim().toLowerCase()}`, g = out.find(x => x.key === key);
+    if (g) g.games.push(c); else out.push({ ...c, key, games: [c] }); });
+  return out.map(g => ({ ...g, opponent: [...new Set(g.games.map(x => (x.opponent || '').trim()).filter(Boolean))].join(', ') }));
+}
 // Competições da equipe em destaque na Início: todos os atletas da equipe veem (não só os convocados)
 function portalCompHighlight(athlete, list) {
   return `<section class="aa-comp" aria-label="Competições da equipe">${list.map(c => {
-    const day = portalLocalDate(c.scheduled_at), called = portalCalled(athlete, c), reply = portalEventReply(athlete, c.id);
+    const games = c.games || [c], day = portalLocalDate(c.scheduled_at), called = games.map(g => portalCalled(athlete, g)).find(Boolean), reply = portalEventReply(athlete, c.id);
     return `<article class="aa-comp-card"><div class="aa-comp-top"><span class="aa-hero-label">${portalIcon('trophy')}Competição da equipe</span><span class="aa-pill aa-pill-gold">${portalFromToday(day)}</span></div>
       <div class="aa-hero-body">${portalDateBadge(day, 'lg aa-date-gold')}<div class="aa-hero-text"><h2>${portalEsc(c.name)}</h2>${c.opponent ? `<p class="aa-comp-vs">vs ${portalEsc(c.opponent)}</p>` : ''}
-        <p class="aa-when">${portalLocalHM(c.scheduled_at)} · chegue às ${portalLocalHM(c.scheduled_at, 60)}</p></div></div>
+        <p class="aa-when">${games.length > 1 ? `${games.length} jogos · 1º às ` : ''}${portalLocalHM(c.scheduled_at)} · chegue às ${portalLocalHM(c.scheduled_at, 60)}</p></div></div>
       ${c.venue_name || c.venue_address ? `<p class="aa-hero-place">${portalIcon('location')}<span>${portalEsc([c.venue_name, c.venue_address].filter(Boolean).join(' · '))}</span></p>` : ''}
       ${called ? `<p class="aa-comp-called">${portalIcon('star')}<span>${portalEsc(portalFirst(athlete.full_name))} foi convocado(a)${called.position ? ` · ${portalEsc(called.position)}` : ''}</span></p>` : ''}
       <div class="aa-hero-act">${reply === null ? `<button class="btn primary" data-event="${c.id}">Confirmar presença</button>` : `<button class="btn aa-replied" data-event="${c.id}" title="Toque para mudar a resposta">${portalIcon('check')}${reply ? 'Presença confirmada' : 'Não vou participar'}</button>`}</div></article>`; }).join('')}</section>`;
@@ -305,7 +312,7 @@ function portalAgenda(athlete, team) {
   return `${portalPage(portalContext(athlete, team), 'Agenda')}
     <section class="panel panel-pad">${portalSec('calendar', 'Próximos treinos')}${place ? `<p class="aa-place">${portalIcon('location')}<span>${portalEsc(place)}</span></p>` : ''}
     ${portalSchedule(team, 28, true).map(s => { const c = !s.cancelled && prep.get(s.date);
-      return `<div class="aa-row${s.cancelled ? ' is-off' : ''}${c ? ' is-prep' : ''}">${portalDateBadge(s.date, s.date === todayKey ? 'is-today' : '')}<span class="aa-row-main"><b class="aa-time">${s.cancelled ? '<s>' : ''}${portalEsc(s.start)} – ${portalEsc(s.end)}${s.cancelled ? '</s>' : ''}</b><small${s.cancelled ? ' class="aa-bad"' : s.note ? ' class="aa-note"' : ''}>${s.note ? portalEsc(s.note) : portalFromToday(s.date)}</small>${c ? `<span class="aa-prep" title="Treino preparatório para ${portalEsc(c.name)}">${portalIcon('target')}Preparatório · ${portalDM(portalLocalDate(c.scheduled_at))}<span class="sr"> para ${portalEsc(c.name)}</span></span>` : ''}</span>${s.cancelled ? '' : portalAbsenceButton(athlete, s.date)}</div>`; }).join('') || '<p class="aa-none">Horários não cadastrados.</p>'}</section>
+      return `<div class="aa-row${s.cancelled ? ' is-off' : ''}${c ? ' is-prep' : ''}">${c ? `<p class="aa-prep">${portalIcon('target')}<span>Preparatório · ${portalEsc(c.name)} · ${portalDM(portalLocalDate(c.scheduled_at))}</span></p>` : ''}${portalDateBadge(s.date, s.date === todayKey ? 'is-today' : '')}<span class="aa-row-main"><b class="aa-time">${s.cancelled ? '<s>' : ''}${portalEsc(s.start)} – ${portalEsc(s.end)}${s.cancelled ? '</s>' : ''}</b><small${s.cancelled ? ' class="aa-bad"' : s.note ? ' class="aa-note"' : ''}>${s.note ? portalEsc(s.note) : portalFromToday(s.date)}</small></span>${s.cancelled ? '' : portalAbsenceButton(athlete, s.date)}</div>`; }).join('') || '<p class="aa-none">Horários não cadastrados.</p>'}</section>
     <section class="panel panel-pad">${portalSec('trophy', 'Competições')}${portalCompetitions(athlete)}</section>`;
 }
 // Evolução: só dados reais (chamadas dos técnicos, avisos de ausência, competições e convocações)
