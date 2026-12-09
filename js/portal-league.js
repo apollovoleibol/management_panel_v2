@@ -78,9 +78,10 @@ window.PortalLeague = (() => {
       <path d="M28.6 37.5h6.8c.2 4.6 2.2 7.6 6.2 9.6H22.4c4-2 6-5 6.2-9.6Z" fill="url(#${k}s)"/>
       <path d="M16.4 6.5h31.2a1.6 1.6 0 0 1 1.6 1.6v12.4c0 10.2-7.4 18.6-17.2 18.6S14.8 30.7 14.8 20.5V8.1a1.6 1.6 0 0 1 1.6-1.6Z" fill="url(#${k}c)"/>
       <ellipse cx="24" cy="16" rx="6.5" ry="9" fill="url(#${k}g)"/>
+      <text x="32" y="29.6" text-anchor="middle" font-size="19" font-weight="800" fill="#fff" fill-opacity=".55">${pos}</text>
+      <text x="32" y="29" text-anchor="middle" font-size="19" font-weight="800" fill="${t.num}" fill-opacity=".85">${pos}</text>
       <path d="M18.6 45.5h26.8c1.4 0 2.6.9 3 2.3l2.7 10.4c.5 1.9-.9 3.8-2.9 3.8H15.8c-2 0-3.4-1.9-2.9-3.8l2.7-10.4c.4-1.4 1.6-2.3 3-2.3Z" fill="url(#${k}b)"/>
-      <rect x="24" y="50.5" width="16" height="7" rx="2" fill="${t.plate}"/>
-      <text x="32" y="56.4" text-anchor="middle" font-size="6.4" font-weight="800" fill="${t.num}">${pos}º</text>
+
     </svg>`;
   }
 
