@@ -429,6 +429,11 @@ end $$;
 select cron.schedule('portal-eve', '0 21 * * *', $$ select private.portal_eve_tick(); $$);
 select cron.schedule('portal-billing', '0 12 * * *', $$ select private.portal_billing_tick(); $$);
 
+-- ─── Confirmação de presença no treino (app: botão ✓; o ✕ continua sendo a ausência justificada, kind 'absence') ───
+alter table public.v2_portal_notices drop constraint if exists v2_portal_notices_kind_check;
+alter table public.v2_portal_notices add constraint v2_portal_notices_kind_check
+  check (kind = any (array['absence', 'event_response', 'image_consent', 'health_update', 'presence']));
+
 -- ─── Isenção visível no app ───
 create or replace function public.my_payment_exemptions()
 returns setof uuid language sql stable security definer set search_path = '' as $$

@@ -71,3 +71,13 @@ test('mensalidades: isento tem mês a mês marcado; "Você entrou aqui" só a pa
 test('comunicados: bloco fixo na Início, mesmo sem comunicado', () => {
   assert.match(read('js/portal-announcements.js'), /Nenhum comunicado da Apollo por enquanto/);
 });
+
+test('presença no treino: ✕ e ✓ com confirmação; ausência exige justificativa e vira "Justificado"', () => {
+  assert.match(live, /data-absence="\$\{date\}"[\s\S]*data-presence="\$\{date\}"/);
+  assert.match(live, /Justificado/);
+  assert.match(live, /field: 'Justificativa', required: true/);
+  assert.match(live, /value="no" formnovalidate/, 'Voltar fecha sem exigir a justificativa');
+  assert.match(live, /portalNotice\('presence', target\.dataset\.presence/);
+  assert.doesNotMatch(live, /Ausência avisada<\/span>/);
+  assert.match(sql, /'presence'\]\)\)/, 'banco aceita a confirmação de presença');
+});

@@ -11,6 +11,10 @@ drop trigger if exists portal_on_competition on public.competitions;
 drop trigger if exists portal_on_announcement on public.v2_announcement_recipients;
 drop trigger if exists portal_on_payment on public.billing_payments;
 
+delete from public.v2_portal_notices where kind = 'presence';
+alter table public.v2_portal_notices drop constraint if exists v2_portal_notices_kind_check;
+alter table public.v2_portal_notices add constraint v2_portal_notices_kind_check
+  check (kind = any (array['absence', 'event_response', 'image_consent', 'health_update']));
 drop function if exists public.my_payment_exemptions();
 drop function if exists public.record_callup(uuid, jsonb);
 drop function if exists public.portal_register_push(jsonb, text);

@@ -137,6 +137,7 @@ const PORTAL_ICONS = {
   shield: '<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
   flag: '<path d="M5 21V4M5 4h11l-2.5 4L16 12H5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
   hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'
 };
 const portalIcon = (name, cls = '') => `<svg class="aa-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PORTAL_ICONS[name] || ''}</svg>`;
@@ -272,10 +273,17 @@ function portalAttention(athlete) {
 function portalAbsenceNoticed(athlete, date) {
   return PORTAL.notices.some(n => n.athlete_id === athlete.id && n.kind === 'absence' && n.subject_date === date);
 }
-function portalAbsenceButton(athlete, date, primary = false) {
-  return portalAbsenceNoticed(athlete, date)
-    ? `<span class="aa-pill aa-pill-ok">${portalIcon('check')}Ausência avisada</span>`
-    : `<button class="btn sm${primary ? ' primary' : ''}" data-absence="${date}">Avisar ausência</button>`;
+function portalPresenceNoticed(athlete, date) {
+  return PORTAL.notices.some(n => n.athlete_id === athlete.id && n.kind === 'presence' && n.subject_date === date);
+}
+// Presença do treino: dois botões quadrados (✓ vou, ✕ não vou). Ausência avisada vira a tag amarela "Justificado".
+// big: no cartão do próximo treino, os mesmos dois botões com texto.
+function portalAbsenceButton(athlete, date, big = false) {
+  if (portalAbsenceNoticed(athlete, date)) return `<span class="aa-tag-just">${portalIcon('info')}Justificado</span>`;
+  const going = portalPresenceNoticed(athlete, date), day = portalDate(date);
+  return `<span class="aa-att${big ? ' is-big' : ''}" role="group" aria-label="Presença em ${day}">
+    <button class="aa-att-btn is-no" data-absence="${date}" aria-label="Não vou: avisar ausência em ${day}" title="Não vou">${portalIcon('x')}${big ? '<span>Não vou</span>' : ''}</button>
+    <button class="aa-att-btn is-yes${going ? ' on' : ''}" data-presence="${date}" aria-pressed="${going}" aria-label="${going ? 'Presença confirmada' : 'Vou: confirmar presença'} em ${day}" title="${going ? 'Presença confirmada' : 'Vou'}"${going ? ' disabled' : ''}>${portalIcon('check')}${big ? `<span>${going ? 'Confirmado' : 'Vou'}</span>` : ''}</button></span>`;
 }
 function portalEventReply(athlete, competitionId) {
   const reply = PORTAL.notices.filter(n => n.athlete_id === athlete.id && n.kind === 'event_response' && n.value?.competitionId === competitionId)
@@ -288,14 +296,16 @@ function portalToast(text, error = false) {
   clearTimeout(portalToast.t); portalToast.t = setTimeout(() => el.classList.add('hide'), 4200);
 }
 // Folha de decisão no lugar dos diálogos nativos do navegador: serve para pedir motivo, confirmar e avisar.
-function portalSheet({ title, body = '', field = '', yes = 'Confirmar', no = 'Cancelar', third = '' }) {
+function portalSheet({ title, body = '', field = '', yes = 'Confirmar', no = 'Cancelar', third = '', required = false, tone = '' }) {
   return new Promise(resolve => {
     const dlg = portal$('#dlg2');
     dlg.innerHTML = `<form method="dialog" class="portal-sheet"><span class="aa-grab" aria-hidden="true"></span><h2 id="dlg2Title">${portalEsc(title)}</h2>${body ? `<p class="muted">${portalEsc(body)}</p>` : ''}
-      ${field ? `<div class="field"><label for="sheetField">${portalEsc(field)}</label><textarea class="input" id="sheetField" maxlength="200" rows="3"></textarea></div>` : ''}
-      <div class="portal-sheet-actions"><button class="btn primary" value="yes">${portalEsc(yes)}</button>${third ? `<button class="btn" value="third">${portalEsc(third)}</button>` : ''}<button class="btn ghost" value="no">${portalEsc(no)}</button></div></form>`;
+      ${field ? `<div class="field"><label for="sheetField">${portalEsc(field)}</label><textarea class="input" id="sheetField" maxlength="200" rows="3"${required ? ' required aria-required="true" placeholder="Ex.: consulta médica, prova na escola…"' : ''}></textarea>${required ? '<p class="hint" id="sheetHint">Obrigatório para registrar a ausência.</p>' : ''}</div>` : ''}
+      <div class="portal-sheet-actions"><button class="btn primary${tone ? ' ' + tone : ''}" value="yes"${required ? ' disabled' : ''}>${portalEsc(yes)}</button>${third ? `<button class="btn" value="third" formnovalidate>${portalEsc(third)}</button>` : ''}<button class="btn ghost" value="no" formnovalidate>${portalEsc(no)}</button></div></form>`;
     const done = () => { dlg.removeEventListener('close', done); resolve({ result: dlg.returnValue, value: (dlg.querySelector('#sheetField')?.value || '').trim() }); };
     dlg.addEventListener('close', done);
+    // Justificativa obrigatória: o botão só libera com pelo menos 3 letras
+    if (required) { const f = dlg.querySelector('#sheetField'), b = dlg.querySelector('[value="yes"]'); f.addEventListener('input', () => { b.disabled = f.value.trim().length < 3; }); setTimeout(() => f.focus(), 60); }
     dlg.returnValue = 'no'; dlg.showModal();
   });
 }
@@ -403,18 +413,24 @@ function portalToTop() {
   portal$('#main').focus({ preventScroll: true });
 }
 document.addEventListener('click', async event => {
-  const target = event.target.closest('[data-tab],[data-athlete],[data-absence],[data-event],[data-consent]');
+  const target = event.target.closest('[data-tab],[data-athlete],[data-absence],[data-presence],[data-event],[data-consent]');
   if (!target) return;
   if (target.dataset.tab) { PORTAL.tab = target.dataset.tab; portalRender(); portalToTop(); if(PORTAL.tab==='pay')window.PortalBilling.notify(); return; }
   if (target.dataset.athlete) { PORTAL.selected = target.dataset.athlete; portalRender(); window.PortalBilling.notify(); return; }
   try {
     if (target.dataset.absence) {
       // O motivo aparece para o técnico na chamada do Manager App (já marcada como justificada)
-      const { result, value } = await portalSheet({ title: `Avisar ausência em ${portalDate(target.dataset.absence)}`,
-        body: 'O técnico verá a falta como justificada na chamada.', field: 'Motivo (opcional)', yes: 'Avisar ausência', no: 'Voltar' });
+      const { result, value } = await portalSheet({ title: `Não vai ao treino de ${portalDate(target.dataset.absence)}?`,
+        body: 'Conte o motivo. O técnico verá a falta como justificada na chamada.', field: 'Justificativa', required: true, yes: 'Registrar ausência', no: 'Voltar' });
+      if (result !== 'yes' || value.length < 3) return;
+      await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) });
+      portalToast('Ausência registrada como justificada.');
+    } else if (target.dataset.presence) {
+      const { result } = await portalSheet({ title: `Confirmar presença no treino de ${portalDate(target.dataset.presence)}?`,
+        body: 'Sua confirmação fica registrada. Se mudar de ideia, toque em ✕ e informe o motivo da ausência.', yes: 'Confirmar presença', no: 'Voltar', tone: 'aa-ok-btn' });
       if (result !== 'yes') return;
-      await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) || 'Ausência avisada no app Atleta Apollo' });
-      portalToast('Ausência avisada.');
+      await portalNotice('presence', target.dataset.presence, { going: true });
+      portalToast('Presença confirmada.');
     } else if (target.dataset.event) {
       const { result } = await portalSheet({ title: 'Você vai participar desta competição?', yes: 'Vou participar', third: 'Não vou', no: 'Voltar' });
       if (result === 'no') return;

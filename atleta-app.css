@@ -470,3 +470,23 @@ html[data-app="atleta"] .pa-panel .aa-sec{margin-bottom:8px}
 @media(prefers-reduced-motion:reduce){.aa-bar-track i,.aa-bell-n{animation:none}}
 html[data-app="atleta"] .pb-mt.is-exempt{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.3);color:#a7f3d0}
 html[data-app="atleta"] .pb-legend li.is-exempt i{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.35);color:#a7f3d0}
+/* Presença do treino: ✕ e ✓ quadrados; ausência avisada vira a tag amarela "Justificado" */
+.aa-att{display:inline-flex;gap:8px;flex-shrink:0}
+.aa-att-btn{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:13px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--aa-text-2);font:650 15px/1 var(--font);
+  transition:transform .2s var(--aa-spring),background .2s,border-color .2s,color .2s}
+.aa-att-btn .aa-i{width:20px;height:20px;stroke-width:2.2}
+.aa-att-btn:active{transform:scale(.9)}
+.aa-att-btn.is-no:hover{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:#fca5a5}
+.aa-att-btn.is-yes:hover{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.4);color:#6ee7b7}
+.aa-att-btn.is-yes.on{background:linear-gradient(135deg,#34d399,#059669);border-color:transparent;color:#04281c;cursor:default;box-shadow:0 6px 16px -6px rgba(16,185,129,.6)}
+.aa-att-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.aa-att.is-big{display:grid;grid-template-columns:1fr 1fr;width:100%}
+.aa-att.is-big .aa-att-btn{width:auto;height:50px}
+.aa-tag-just{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap;
+  background:rgba(251,191,90,.16);border:1px solid rgba(251,191,90,.42);color:#fde68a}
+.aa-tag-just .aa-i{width:15px;height:15px}
+.aa-hero-act .aa-tag-just{min-height:44px;padding:0 16px;font-size:14px}
+html[data-app="atleta"] .aa-row .aa-row-main{min-width:0}
+html[data-app="atleta"] .portal-sheet .btn.primary.aa-ok-btn{background:linear-gradient(135deg,#34d399,#059669);color:#04281c}
+html[data-app="atleta"] .portal-sheet .btn.primary:disabled{opacity:.45;cursor:not-allowed}
