@@ -119,3 +119,12 @@ test('a escolha cumprimenta pelo primeiro nome, com maiúscula, e nunca pelo nom
   assert.match(state.elements.card.innerHTML, /<h2 class="ax-title">Olá, Cezar<\/h2>/);
   assert.match(state.elements.card.innerHTML, /Conectado como <b>c@example\.test<\/b>/, 'troca de conta no rodapé, como nas outras etapas');
 });
+
+test('login do app do atleta oferece o código por e-mail, sem a palavra família', () => {
+  const html = fs.readFileSync('app-atleta/login.html', 'utf8');
+  const code = fs.readFileSync('js/login.js', 'utf8');
+  assert.match(html, /id="emailBtn"/);
+  assert.match(code, /signInWithOtp\(\{ email, options: \{ shouldCreateUser: true \} \}\)/);
+  assert.match(code, /verifyOtp\(\{ email, token: input\.value, type: 'email' \}\)/);
+  assert.doesNotMatch(code.slice(code.indexOf('Código por e-mail'), code.indexOf("getElementById('logoutBtn').addEventListener")), /fam[ií]lia/i);
+});

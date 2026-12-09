@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync('js/auth.js', 'utf8');
 const token = method => `header.${Buffer.from(JSON.stringify({ amr: [{ method }] })).toString('base64url')}.signature`;
 
-function harness(session, access = { role: 'coach', pages: { overview: { view: true } }, athleteIds: [] }) {
+function harness(session, access = { role: 'coach', pages: { overview: { view: true } }, athleteIds: [] }, athleteApp = false) {
   const calls = { user: 0, rpc: 0, redirects: [] };
   const client = {
     auth: {
@@ -18,7 +18,8 @@ function harness(session, access = { role: 'coach', pages: { overview: { view: t
   const context = vm.createContext({
     financeDbClient: () => client,
     atob: input => Buffer.from(input, 'base64').toString('binary'),
-    location: { replace: url => calls.redirects.push(url) }
+    location: { replace: url => calls.redirects.push(url) },
+    ...(athleteApp ? { document: { documentElement: { dataset: { app: 'atleta' } }, addEventListener() {} } } : {})
   });
   vm.runInContext(source, context);
   return { calls, context };
@@ -117,4 +118,21 @@ test('falha ao reivindicar não derruba o login', async () => {
   vm.runInContext(source, context);
   const access = await vm.runInContext('apolloLoadAccess()', context);
   assert.deepEqual(Array.from(access.athleteIds), ['a1']);
+});
+
+test('código por e-mail (otp) vale no app do atleta e entrega só o acesso de atleta', async () => {
+  const both = { role: 'coach', pages: { overview: { view: true } }, athleteIds: ['a1'] };
+  const { context } = harness({ access_token: token('otp') }, both, true);
+  const result = await vm.runInContext("apolloRequireArea('athlete')", context);
+  assert.equal(result.ok, true);
+  assert.equal(vm.runInContext("apolloRoute(APOLLO_AUTH.access)", context), 'athlete');
+});
+
+test('código por e-mail não abre o painel da equipe, nem no app do atleta', async () => {
+  const staff = { role: 'coach', pages: { overview: { view: true } }, athleteIds: [] };
+  const app = harness({ access_token: token('otp') }, staff, true);
+  assert.equal((await vm.runInContext("apolloRequireArea('panel')", app.context)).ok, false);
+  const panel = harness({ access_token: token('otp') }, staff, false);
+  assert.equal((await vm.runInContext("apolloRequireArea('panel')", panel.context)).ok, false);
+  assert.equal(vm.runInContext('APOLLO_AUTH.googleRequired', panel.context), true);
 });
