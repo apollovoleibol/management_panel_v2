@@ -670,3 +670,15 @@ html[data-app="atleta"] .lg-step-b .lg-mdl{width:28px;height:32px}
 @media (prefers-reduced-motion:reduce){html[data-app="atleta"] .lg-hero::before,html[data-app="atleta"] .lg-hero::after,html[data-app="atleta"] .lg-orb::before,html[data-app="atleta"] .lg-orb-mdl,html[data-app="atleta"] .lg-row,html[data-app="atleta"] .lg-row.is-p1::after,html[data-app="atleta"] .lg-row.is-p1 .lg-mdl,html[data-app="atleta"] .lg-row.is-me,html[data-app="atleta"] .lg-dots i.on,html[data-app="atleta"] .lg-today,html[data-app="atleta"] .lg-row-bar{animation:none}html[data-app="atleta"] .lg-orb-fill{animation:none;stroke-dashoffset:var(--off)}html[data-app="atleta"] .lg-hero::after{display:none}}
 /* Sem palavra órfã no fim dos textos */
 html[data-app="atleta"] :is(p,small,h1,h2,h3,li,b,em,span,label){text-wrap:pretty}
+/* Círculo da posição: só o troféu (pódio) ou só o número */
+html[data-app="atleta"] .lg-orb-in b{font-size:34px}
+html[data-app="atleta"] .lg-orb-in.is-podium{background:radial-gradient(circle at 50% 40%,rgba(251,191,36,.22),rgba(15,19,50,.92) 70%)}
+html[data-app="atleta"] .lg-orb-in .lg-orb-mdl{width:52px;height:58px;margin:0;animation:lgTrophyIn .9s .2s cubic-bezier(.2,1.4,.4,1) both,lgTrophyFloat 3s 1.1s ease-in-out infinite;transform-origin:50% 100%;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(251,191,36,.35))}
+html[data-app="atleta"] .lg-orb-in .lg-orb-mdl.lg-mdl-2{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(226,232,240,.35))}
+html[data-app="atleta"] .lg-orb-in .lg-orb-mdl.lg-mdl-3{filter:drop-shadow(0 6px 14px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(251,146,60,.35))}
+@keyframes lgTrophyIn{from{transform:scale(.3) rotate(-14deg);opacity:0}}
+@keyframes lgTrophyFloat{50%{transform:translateY(-4px) rotate(-3deg)}}
+html[data-app="atleta"] .lg-orb-in.is-podium::after{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%);background-size:250% 100%;animation:lgGlint 3.2s 1s ease-in-out infinite}
+@keyframes lgGlint{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+html[data-app="atleta"] .lg-home-mdl{width:34px;height:38px;display:block}
+@media (prefers-reduced-motion:reduce){html[data-app="atleta"] .lg-orb-in .lg-orb-mdl,html[data-app="atleta"] .lg-orb-in.is-podium::after{animation:none}}

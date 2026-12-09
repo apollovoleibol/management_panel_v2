@@ -39,7 +39,7 @@ window.PortalLeague = (() => {
     return `<section class="panel panel-pad lg-home" aria-label="Liga da Equipe">
       ${portalSec('trophy', 'Liga da Equipe', d.preview ? '<span class="lg-tag">Prévia</span>' : '')}
       <button class="lg-home-row" data-tab="evo">
-        <span class="lg-home-pos"><b>${posLabel(me.points > 0 ? me.pos : null)}</b><small>${me.points > 0 ? `de ${of}` : 'sem pontos'}</small></span>
+        <span class="lg-home-pos">${me.points > 0 && me.pos <= 3 ? medalIcon(me.pos, 'lg-home-mdl') : `<b>${posLabel(me.points > 0 ? me.pos : null)}</b>`}</span>
         <span class="lg-home-pts"><b>${fmt(me.points)}</b><small>pontos em ${month(d.month)}</small></span>
         <span class="lg-home-fire${d.streak >= 3 ? ' on' : ''}">${ic('flame')}<b>${d.streak}</b><small>${d.mult > 1 ? mult(d.mult) : 'seguidos'}</small></span>
       </button>
@@ -104,7 +104,7 @@ window.PortalLeague = (() => {
       <div class="lg-hero-main">
         <div class="lg-orb">
           <svg class="lg-orb-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="lg-orb-track"/><circle cx="50" cy="50" r="46" class="lg-orb-fill" style="--c:${C.toFixed(1)};--off:${(C * (1 - ratio)).toFixed(1)}"/></svg>
-          <div class="lg-orb-in">${has && me.pos <= 3 ? medalIcon(me.pos, 'lg-orb-mdl') : `<b>${has ? me.pos + 'º' : '—'}</b>`}<small>${has ? `de ${of}` : 'sem pontos'}</small></div>
+          <div class="lg-orb-in${has && me.pos <= 3 ? ' is-podium' : ''}" aria-label="${has ? me.pos + 'º lugar' : 'Sem pontos ainda'}">${has && me.pos <= 3 ? medalIcon(me.pos, 'lg-orb-mdl') : `<b>${has ? me.pos + 'º' : '—'}</b>`}</div>
         </div>
         <div class="lg-hero-pts">
           <b data-lg-count="${me.points}">${counted.has(athlete.id) ? fmt(me.points) : '0'}</b><span>pontos no mês</span>
