@@ -74,7 +74,7 @@ function navigateWithTransition(target) {
 }
 // Conta com acesso às duas áreas: a área deste endereço vem primeiro
 const LOGIN_AREAS = {
-  athlete: ['Área do Atleta', 'Treinos, mensalidades e avisos', 'ball'],
+  athlete: ['Atleta Apollo', 'Treinos, mensalidades e avisos', 'ball'],
   panel: ['Painel de Gestão', 'Para a equipe Apollo', 'grid']
 };
 function loginChoice() {
@@ -206,7 +206,7 @@ function accessForm(route) {
       input.value = ''; go.disabled = true;
       say(freed + ' Se houver outro atleta com outro CPF no cadastro, confirme também.', 'ok');
       const more = document.getElementById('accessMore');
-      if (more && !document.getElementById('accessNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="accessNext" type="button">Continuar para a Área do Atleta</button>');
+      if (more && !document.getElementById('accessNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="accessNext" type="button">Continuar para o Atleta Apollo</button>');
       document.getElementById('accessNext').onclick = () => loginAfterAccess();
       return;
     }
@@ -262,7 +262,7 @@ function accessIdentify() {
     cpf.value = ''; birth.value = ''; go.disabled = true;
     say('Acesso liberado: ' + accessList(data.names) + '. Tem outro atleta? Digite os dados dele também.', 'ok');
     const more = document.getElementById('identifyMore');
-    if (more && !document.getElementById('identifyNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="identifyNext" type="button">Continuar para a Área do Atleta</button>');
+    if (more && !document.getElementById('identifyNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="identifyNext" type="button">Continuar para o Atleta Apollo</button>');
     document.getElementById('identifyNext').onclick = () => loginAfterAccess();
   });
   if (!matchMedia('(pointer: coarse)').matches) cpf.focus();
@@ -278,7 +278,7 @@ async function loginRoute() {
     loginHome();
     if (APOLLO_AUTH.googleRequired) loginStatus('Esta sessão não foi criada com Google. Entre com a conta Google cadastrada na Apollo.', true);
     else if (accessLink && !loginMessage.textContent)
-      loginStatus('Primeiro acesso: entre com a conta Google que vai usar na Área do Atleta. Se o Google não abrir, abra o link no Chrome ou no Safari.');
+      loginStatus('Primeiro acesso: entre com a conta Google que vai usar no Atleta Apollo. Se o Google não abrir, abra o link no Chrome ou no Safari.');
     return;
   }
   accessHashClear();

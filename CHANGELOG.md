@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## Atleta Apollo: notificações, competições para toda a equipe e telas mais completas (08/12/2026)
+
+- **Novo nome:** a Área do Atleta passa a se chamar **Atleta Apollo** (título, ícone instalado, login e cabeçalho). O endereço continua o mesmo.
+- **Notificações (migração 096 + Edge Function `portal-push`):** sino no topo com os avisos e a opção de receber no celular. Avisos: treino amanhã (18h da véspera), competição nova da equipe (todos os atletas da equipe), convocação, véspera de competição (chegar 1h antes), mensalidade disponível, vencimento em 3 dias, atraso, pagamento confirmado e comunicados do Huddle. Atleta maior recebe na própria conta; menor, na conta do responsável. Isento não recebe aviso de cobrança.
+- **Convocações gravadas:** o Manager App (0.34.0) grava a lista ao enviar a convocação; o app mostra "foi convocado(a)" na competição.
+- **Início:** competições da equipe em destaque para todos os atletas (data e hora de Brasília, adversário, local, horário de chegada e confirmação de presença); uniformes em destaque quando as encomendas abrem (saíram de Mensalidades); bloco de comunicados sempre visível; nome com inicial maiúscula.
+- **Agenda:** "Próximos treinos"; o último treino antes de cada competição ganha um destaque discreto de preparatório.
+- **Evolução:** sequência atual e melhor sequência de presenças, últimos 30 dias comparados aos 30 anteriores, tempo de Apollo, presença mês a mês (6 meses) e números de competições, convocações e ausências avisadas.
+- **Meus dados:** cartão do atleta (iniciais, equipe, posição, número), ícones em cada bloco e em cada dado, situação da ficha de saúde em selo.
+- **Mensalidades:** "Você entrou aqui!" só para quem entrou a partir de maio de 2026; atleta isento vê o mês a mês marcado como isento e o histórico avisa a isenção.
+
 ## Área do Atleta com o visual do Manager App (08/12/2026)
 
 - **Mesma linguagem do Manager:** fundo azul Apollo com brilhos, cabeçalho de vidro com a foto (ou inicial) e o primeiro nome, cartões escuros de cantos arredondados, botões vermelhos em degradê e fonte Inter.

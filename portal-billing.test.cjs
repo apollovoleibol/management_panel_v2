@@ -179,9 +179,12 @@ test('an athlete who joined during the shown year sees "Você entrou aqui!" and 
  assert.match(html,/julho: [^"]*\(mês da sua entrada na Apollo\)/i);
  assert.match(html,/<div class="pb-join" style="--col6:0;--col12:6">[\s\S]*Você entrou aqui![\s\S]*Antes de julho não havia mensalidade\./);
  assert.doesNotMatch(html,/<li class="is-before"/);
- // Entrou em janeiro: marca o mês, mas não fala de meses vazios
+ // Entrou em janeiro: marca o mês, mas não fala de meses vazios (o marcador só vale para entradas a partir de maio de 2026)
  f.context.PORTAL.athletes[0].joined_at=`${year}-01-10`;
- assert.match(f.render(),/Você entrou aqui!/);assert.doesNotMatch(f.render(),/não havia mensalidade/);assert.match(f.render(),/Sua entrada na Apollo foi em janeiro de \d{4}/);
+ if(`${year}-01`>='2026-05'){assert.match(f.render(),/Você entrou aqui!/);assert.doesNotMatch(f.render(),/não havia mensalidade/);assert.match(f.render(),/Sua entrada na Apollo foi em janeiro de \d{4}/);}
+ else assert.doesNotMatch(f.render(),/pb-join|is-before/);
+ // Entradas antes de maio de 2026 vieram da migração do Tecnofit: sem marcador
+ if(year==='2026'){f.context.PORTAL.athletes[0].joined_at='2026-04-27';assert.doesNotMatch(f.render(),/pb-join|is-before/);f.context.PORTAL.athletes[0].joined_at='2026-05-06';assert.match(f.render(),/Você entrou aqui!/);}
  // Entrou em outro ano (ou sem data): sem marcador
  f.context.PORTAL.athletes[0].joined_at=`${Number(year)-1}-03-10`;
  assert.doesNotMatch(f.render(),/pb-join|is-before/);
