@@ -350,3 +350,5 @@ html[data-app="atleta"] .aa-deps .dep:nth-child(3){animation-delay:.1s}
 /* O título da aba já diz "Mensalidades": o do cartão some da tela (continua para leitor de tela) e o Atualizar fica à direita */
 html[data-app="atleta"] .pb-head{justify-content:flex-end;margin-bottom:-6px}
 html[data-app="atleta"] .pb-head h2{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+html[data-app="atleta"] dialog .d-head{border-bottom-color:rgba(255,255,255,.08)}
+html[data-app="atleta"] dialog .d-foot{background:rgba(0,0,0,.18);border-top-color:rgba(255,255,255,.08);padding-bottom:calc(14px + env(safe-area-inset-bottom))}

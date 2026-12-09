@@ -7,6 +7,7 @@
 - **Telas refeitas:** Início com saudação e o próximo treino em destaque (data em bloco, "Hoje/Amanhã/Em N dias", local e "Avisar ausência"); Agenda e competições em lista com a data em bloco; Evolução com o anel de presença; uso de imagem como escolha em dois botões, com a resposta marcada. Troca de atleta em cartões no topo.
 - **Microinterações:** cartões entram em cascata ao abrir, trocar de aba ou de atleta (não a cada atualização de dados); botões afundam ao toque; folhas sobem de baixo no celular; o anel de presença se desenha. Tudo desligado para quem pede menos movimento no celular.
 - **Para responsáveis:** textos mais claros, botões de pelo menos 40–44 px, campos com 16 px (o iPhone não aproxima a tela), zoom liberado, foco no conteúdo e volta ao topo ao trocar de aba. O QR do Pix segue em fundo branco.
+- **Avaliação Mensal em etapas:** uma pergunta por vez, com barra de progresso ("Etapa 1 de 4"). Ao escolher a nota, avança sozinho; Avançar só libera com resposta. Na última etapa, resumo das notas (cada uma com "Alterar") e o comentário opcional; Enviar só libera com as três notas.
 - Tema em `atleta-app.css`, carregado só pela Área do Atleta: login do Huddle e prévias de mensalidades não mudam. Lógica de cobrança, pacotes, uniformes e Meus dados sem alteração.
 
 ## Login sem sobreposição e com uma transição só (08/12/2026)
