@@ -56,17 +56,21 @@ window.PortalLeague = (() => {
       parts(d), recent(d), medals(d), lastMonth(d), season(d), rules()].join('');
   }
 
-  // Medalha com fita: 1º ouro, 2º prata, 3º bronze
-  const TONES = { 1: ['#fef3c7', '#fbbf24', '#b45309'], 2: ['#f8fafc', '#cbd5e1', '#64748b'], 3: ['#fed7aa', '#fb923c', '#9a3412'] };
+  // Troféu na cor do lugar: 1º ouro, 2º prata, 3º bronze
+  const TONES = { 1: ['#fef3c7', '#fbbf24', '#b45309', '#78350f'], 2: ['#ffffff', '#cbd5e1', '#64748b', '#334155'], 3: ['#ffedd5', '#fb923c', '#9a3412', '#7c2d12'] };
   function medalIcon(pos, cls = '') {
     const t = TONES[pos];
     if (!t) return `<span class="lg-num${cls ? ' ' + cls : ''}">${pos}º</span>`;
-    const id = `lgm${pos}`;
-    return `<svg class="lg-mdl lg-mdl-${pos}${cls ? ' ' + cls : ''}" viewBox="0 0 36 44" role="img" aria-label="${pos}º lugar">
-      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".5" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient></defs>
-      <path d="M8 0h8l4 15h-8Z" fill="#ef4444"/><path d="M28 0h-8l-4 15h8Z" fill="#2563eb"/>
-      <circle cx="18" cy="29" r="13" fill="url(#${id})"/><circle cx="18" cy="29" r="9.5" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
-      <text x="18" y="33.5" text-anchor="middle" font-size="12" font-weight="800" fill="${pos === 2 ? '#334155' : '#3b1d04'}">${pos}</text></svg>`;
+    const id = `lgt${pos}`;
+    return `<svg class="lg-mdl lg-mdl-${pos}${cls ? ' ' + cls : ''}" viewBox="0 0 36 40" role="img" aria-label="${pos}º lugar">
+      <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${t[0]}"/><stop offset=".45" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient></defs>
+      <path d="M9 7H5.5a3.6 3.6 0 0 0 0 7.2H9.5M27 7h3.5a3.6 3.6 0 0 1 0 7.2h-4" fill="none" stroke="url(#${id})" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M8.5 3h19v10a9.5 9.5 0 0 1-19 0Z" fill="url(#${id})"/>
+      <path d="M12 5.5h2.6v7.2a5.6 5.6 0 0 0 1.6 3.9 6.5 6.5 0 0 1-4.2-5.9Z" fill="rgba(255,255,255,.5)"/>
+      <path d="M16 22h4v5h-4Z" fill="url(#${id})"/>
+      <rect x="11" y="27" width="14" height="4" rx="1.5" fill="url(#${id})"/>
+      <rect x="8.5" y="31" width="19" height="6" rx="1.8" fill="${t[3]}"/>
+      <text x="18" y="15" text-anchor="middle" font-size="10" font-weight="800" fill="${t[3]}">${pos}</text></svg>`;
   }
 
   // Contagem animada dos pontos (uma vez por atleta a cada abertura do app)
