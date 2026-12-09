@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Cobrança da matrícula pelo chat e rematrícula (09/12/2026)
+
+- **Recesso fora da conta:** a primeira mensalidade da matrícula pelo chat não conta mais os treinos depois do fim dos treinos do ciclo (12/12/2026) nem os de janeiro antes do retorno (18/01/2027). Antes, quem começava em 12/12 pagava 3 de 4 treinos (R$ 89,93 no plano de R$ 119,90); agora paga 1 de 2 (R$ 59,95). Quem começa no retorno paga janeiro inteiro.
+- **Rematrícula travada para quem se matriculou pelo chat (migração 101):** com matrícula pelo chat aguardando pagamento ou paga, a rematrícula 2027 não salva etapas, não gera a taxa e não conclui, e mostra que a matrícula 2027 já foi feita.
+- **Rematrícula leva ao chat quem está se matriculando por lá (migração 102):** na identificação ou na matrícula do zero, quem tem agendamento aprovado no chat (mesmo WhatsApp; na matrícula do zero, também o primeiro nome) ou matrícula pelo chat aguardando pagamento vai direto para o chat, com o WhatsApp já preenchido. Matrícula pelo chat já paga: a rematrícula avisa que a matrícula 2027 já foi feita.
+- **Chat não cobra de novo quem já é atleta:** na conclusão da matrícula pelo chat, se o CPF do atleta (ou o do responsável com a mesma data de nascimento) já é de atleta ativo, ou tem cobrança da rematrícula ou da matrícula do zero gerada, a matrícula é recusada antes de criar cadastro e cobrança.
+
 ## Huddle: datas sem novos testes em qualquer ciclo (09/12/2026)
 
 - **Sem trocar de ciclo:** a aba "Sem novos testes" da equipe mostra e altera as datas de todos os ciclos. No Ciclo 2027 dá para bloquear ou liberar dezembro de 2026, e no Ciclo 2026 as datas de janeiro de 2027. A mudança vale nos dois ciclos e no chatbot, porque a data é uma só no banco.

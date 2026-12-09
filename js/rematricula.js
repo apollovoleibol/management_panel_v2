@@ -261,13 +261,27 @@ async function submitNew(btn) {
   setBusy(btn, true); showAlert('');
   try {
     const r = await rpc('reenroll_start_new', { p_name: name, p_birth: birth, p_cpf: cpf, p_phone: phone, p_session: ST.token || null });
-    if (!r.ok) return showAlert(r.error);
+    if (!r.ok) return r.chat ? toChat(r) : showAlert(r.error);
     ST.token = r.token; ST.ident = cpf; ST.others = 0; saveSession();
     await reload();
     if (r.existing) toast('Encontramos o cadastro de 2026: siga pela rematrícula.');
     await enter();
   } catch (e) { if (!e.handled) showAlert(friendlyError(e)); }
   finally { setBusy(btn, false); }
+}
+/* Matrícula em andamento pelo chat (migração 102): a pessoa conclui por lá. O chat fica no mesmo endereço
+   (apollovoleibol.github.io), então o WhatsApp vai preenchido pela sessão do navegador, nunca pela URL. */
+const CHAT_URL = 'https://apollovoleibol.github.io/chatbot_v2/';
+function toChat(r) {
+  if (r.chat !== 'continue') return showAlert(r.error);
+  try { if (r.whatsapp) sessionStorage.setItem('apollo_wa', r.whatsapp); } catch (e) { /* modo privado */ }
+  $('#app').innerHTML = `<section class="screen">
+    <h1>Sua matrícula continua no chat</h1>
+    <p class="lead">${esc(r.error)}</p>
+    <a class="btn primary block" href="${CHAT_URL}">Ir para o chat da Apollo ${icon('arrow')}</a>
+  </section>`;
+  setScreen('chat', { push: false });
+  location.assign(CHAT_URL);
 }
 async function submitIdent(btn) {
   const ident = $('#ident').value, birthIso = brToIso($('#birth').value);
@@ -279,6 +293,7 @@ async function submitIdent(btn) {
   try {
     const r = await rpc('reenroll_start', { p_identifier: ident, p_birth: birthIso, p_session: ST.token || null });
     // CPF que não está no cadastro (comum quando falta o CPF do responsável): o WhatsApp cadastrado também identifica
+    if (!r.ok && r.chat) return toChat(r);
     if (!r.ok) { if (/^Não encontramos/.test(r.error || '')) pointToNew(); return showAlert(d.length === 11 && /^Não encontramos/.test(r.error || '') ? `${r.error} Se o CPF não estiver no cadastro, tente pelo número de WhatsApp. Se o(a) atleta não treinou na Apollo em 2026, use a matrícula do zero logo abaixo.` : r.error); }
     ST.token = r.token; ST.ident = ident; ST.others = r.others || 0; saveSession();
     await reload();
@@ -347,7 +362,7 @@ function renderHub(push = true) {
     const btn = $('#sibGo'); setBusy(btn, true);
     try {
       const r = await rpc('reenroll_start', { p_identifier: ST.ident, p_birth: iso, p_session: ST.token });
-      if (!r.ok) return showAlert(r.error);
+      if (!r.ok) return r.chat === 'continue' ? toChat(r) : showAlert(r.error);
       ST.token = r.token; ST.others = r.others || 0; saveSession(); await reload(); renderHub(); toast('Atleta incluído(a).');
     } catch (err) { if (!err.handled) showAlert(friendlyError(err)); } finally { setBusy(btn, false); }
   };

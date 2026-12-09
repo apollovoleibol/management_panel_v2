@@ -52,7 +52,7 @@ test('textos sem "a administração confere": a confirmação é automática', (
 test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
   assert.doesNotMatch(js, /rematricula\.css\?v=3/);
   assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
-  assert.ok(html.includes('js/rematricula.js?v=31'));
+  assert.ok(html.includes('js/rematricula.js?v=32'));
 });
 
 test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido na tela estreita', () => {
@@ -83,4 +83,13 @@ test('cadastro: "todos corretos" por bloco e CPF/telefone formatados na tela', (
 test('quadro de débitos: dezembro só é "mês atual" durante dezembro de 2026', () => {
   assert.match(js, /const decNow = \(\) => \{ const d = new Date\(\); return d\.getFullYear\(\) === 2026 && d\.getMonth\(\) === 11; \}/);
   assert.doesNotMatch(fnBody('debtGrid'), /aria-label="Dezembro: mês atual, fora desta cobrança"/);
+});
+
+test('matrícula em andamento pelo chat (102): a identificação leva ao chat, com o WhatsApp pela sessão e nunca pela URL', () => {
+  assert.match(js, /const CHAT_URL = 'https:\/\/apollovoleibol\.github\.io\/chatbot_v2\/';/);
+  assert.match(js, /sessionStorage\.setItem\('apollo_wa', r\.whatsapp\)/);
+  assert.match(js, /location\.assign\(CHAT_URL\)/);
+  assert.doesNotMatch(js, /CHAT_URL\s*\+/, 'nada é acrescentado ao endereço do chat');
+  assert.match(js, /if \(!r\.ok && r\.chat\) return toChat\(r\);/, 'identificação por CPF ou WhatsApp');
+  assert.match(js, /if \(!r\.ok\) return r\.chat \? toChat\(r\) : showAlert\(r\.error\);/, 'matrícula do zero');
 });

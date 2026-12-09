@@ -182,6 +182,70 @@ const g = await one(`select has_function_privilege('anon', 'public.reenroll_star
   has_function_privilege('anon', 'private.reenroll_amount(public.reenrollments)', 'execute') b`);
 assert.deepEqual([g.a, g.b], [true, false]);
 
+// 13b) 101: quem já se matriculou pelo chat (enrollments aguardando pagamento ou paga) não segue na rematrícula nem paga a taxa
+await db.exec(`create table public.enrollments(id uuid primary key default gen_random_uuid(), athlete_id uuid, status text not null)`);
+await mig('101_rematricula_bloqueia_matricula_chat.sql');
+await mig('101_rematricula_bloqueia_matricula_chat.sql'); // aplicar de novo não duplica a trava
+for (const sig of ['public.reenroll_save(text,uuid,text,jsonb)', 'public.reenroll_pay_context(text,uuid)', 'private.reenroll_finish_core(uuid)'])
+  assert.equal(((await one(`select pg_get_functiondef($1::regprocedure) d`, [sig])).d.match(/reenroll_block_chat_enrolled/g) || []).length, 1, `${sig} com uma trava`);
+const tk = (await call('reenroll_start', '52998224725', '1990-05-20')).token;
+assert.equal((await call('reenroll_pay_context', tk, ADULT)).fee_cents, 4000, 'sem matrícula pelo chat, a rematrícula segue');
+await db.exec(`insert into public.enrollments(athlete_id, status) values ('${ADULT}', 'paid')`);
+await fails(call('reenroll_pay_context', tk, ADULT), /já foi feita pelo chat/, 'não gera a cobrança da taxa');
+await fails(call('reenroll_save', tk, ADULT, 'endereco', { cep: '80000-000', rua: 'Rua Nova', numero: '10', bairro: 'Centro', cidade: 'Curitiba', uf: 'PR' }), /já foi feita pelo chat/);
+await fails(call('reenroll_finish', tk, ADULT), /já foi feita pelo chat/);
+await db.exec(`update public.enrollments set status = 'awaiting_payment' where athlete_id = '${ADULT}'`);
+await fails(call('reenroll_pay_context', tk, ADULT), /já foi feita pelo chat/, 'aguardando pagamento também bloqueia');
+await db.exec(`update public.enrollments set status = 'canceled' where athlete_id = '${ADULT}'`);
+assert.equal((await call('reenroll_pay_context', tk, ADULT)).fee_cents, 4000, 'matrícula cancelada não bloqueia');
+assert.equal((await one(`select has_function_privilege('anon', 'private.reenroll_block_chat_enrolled(uuid)', 'execute') a`)).a, false);
+await mig('ROLLBACK_101.sql');
+for (const sig of ['public.reenroll_save(text,uuid,text,jsonb)', 'public.reenroll_pay_context(text,uuid)', 'private.reenroll_finish_core(uuid)'])
+  assert.ok(!(await one(`select pg_get_functiondef($1::regprocedure) d`, [sig])).d.includes('reenroll_block_chat_enrolled'), `${sig} sem a trava depois da reversão`);
+assert.ok(readFileSync('supabase/VERIFY_101.sql', 'utf8').includes('reenroll_block_chat_enrolled'));
+
+// 13c) 102: quem está com a matrícula em andamento pelo chat é levado ao chat ao se identificar na rematrícula
+const cpfGen = base => { const d = base.split('').map(Number); for (const n of [9, 10]) { let t = 0; for (let i = 0; i < n; i++) t += d[i] * (n + 1 - i); const r = (t * 10) % 11; d.push(r === 10 ? 0 : r); } return d.join(''); };
+await db.exec(`update public.seasons set trainings_from = current_date + 40 where year = 2027;
+create table public.tryouts(id uuid primary key default gen_random_uuid(), name text, minor_name text, phone text, whatsapp_phone text, status text, athlete_id uuid, archived_at timestamptz);
+alter table public.enrollments add column tryout_id uuid, add column created_at timestamptz not null default now();
+delete from public.enrollments;
+insert into public.tryouts(name, whatsapp_phone, status) values ('Bruno Alves', '(41) 98765-4321', 'IN_REGISTRATION');
+insert into public.tryouts(name, minor_name, whatsapp_phone, status, archived_at) values ('Rita Prado', 'Davi Prado', '41986543210', 'IN_REGISTRATION', now());`);
+await mig('102_rematricula_leva_ao_chat.sql');
+await mig('102_rematricula_leva_ao_chat.sql'); // aplicar de novo não duplica
+for (const sig of ['public.reenroll_start(text,date,text)', 'public.reenroll_start_new(text,date,text,text,text)'])
+  assert.equal(((await one(`select pg_get_functiondef($1::regprocedure) d`, [sig])).d.match(/reenroll_chat_route\(/g) || []).length, 1, `${sig} consulta o chat uma vez`);
+r = await call('reenroll_start', '41987654321', '2001-01-01');
+assert.deepEqual([r.ok, r.chat, r.whatsapp, r.token], [false, 'continue', '(41) 98765-4321', undefined], 'agendamento aprovado: vai para o chat');
+const drafts = async () => (await one(`select count(*)::int n from public.athletes where team_id = $1`, [DRAFT_TEAM])).n;
+const before = await drafts();
+r = await call('reenroll_start_new', 'Bruno Alves Souza', '2001-01-01', cpfGen('123456789'), '41 98765-4321', null);
+assert.equal(r.chat, 'continue', 'matrícula do zero com o mesmo WhatsApp e primeiro nome: vai para o chat');
+assert.equal(await drafts(), before, 'sem rascunho');
+r = await call('reenroll_start_new', 'Carlos Alves Souza', '2005-01-01', cpfGen('987654321'), '41 98765-4321', null);
+assert.equal(r.ok, true, 'irmão (outro primeiro nome) segue na matrícula do zero'); assert.equal(r.chat, undefined);
+r = await call('reenroll_start', '41986543210', '2001-01-01');
+assert.equal(r.ok, false); assert.equal(r.chat, undefined, 'agendamento arquivado não desvia');
+await db.exec(`insert into public.tryouts(id, name, whatsapp_phone, status, athlete_id) values ('cccccccc-0000-4000-8000-000000000001', 'Carla Souza', '41912345678', 'ENROLLED', '${ADULT}');
+insert into public.enrollments(athlete_id, status, tryout_id) values ('${ADULT}', 'awaiting_payment', 'cccccccc-0000-4000-8000-000000000001');`);
+r = await call('reenroll_start', '52998224725', '1990-05-20');
+assert.deepEqual([r.ok, r.chat, r.whatsapp], [false, 'continue', '(41) 91234-5678'], 'matrícula pelo chat aguardando pagamento: vai para o chat, com o WhatsApp do agendamento');
+await db.exec(`update public.enrollments set status = 'paid' where athlete_id = '${ADULT}'`);
+r = await call('reenroll_start', '52998224725', '1990-05-20');
+assert.deepEqual([r.ok, r.chat], [false, 'done']); assert.match(r.error, /já foi feita pelo chat/);
+const mixed = (await one(`select private.reenroll_chat_route(array['${ADULT}','${KID}']::uuid[], null, null) r`)).r;
+assert.deepEqual(mixed, { ids: [KID] }, 'com irmãos, só o(a) atleta do chat sai da sessão');
+assert.equal((await one(`select has_function_privilege('anon', 'private.reenroll_chat_route(uuid[],text,text)', 'execute') a`)).a, false);
+await mig('ROLLBACK_102.sql');
+for (const sig of ['public.reenroll_start(text,date,text)', 'public.reenroll_start_new(text,date,text,text,text)']) {
+  const d = (await one(`select pg_get_functiondef($1::regprocedure) d`, [sig])).d;
+  assert.ok(!d.includes('reenroll_chat_route') && !d.includes('v_chat'), `${sig} sem a 102`);
+}
+assert.equal((await call('reenroll_start', '52998224725', '1990-05-20')).ok, true, 'depois da reversão, a identificação volta ao normal');
+assert.ok(readFileSync('supabase/VERIFY_102.sql', 'utf8').includes('reenroll_chat_route'));
+await db.exec(`delete from public.enrollments; update public.seasons set trainings_from = current_date where year = 2027`);
+
 // 14) Reversão: desfaz as trocas nas funções, apaga rascunhos e tira as colunas; a rematrícula continua funcionando
 await mig('ROLLBACK_095.sql');
 for (const sig of ['public.reenroll_get(text)', 'public.reenroll_save(text,uuid,text,jsonb)', 'public.reenroll_pay_context(text,uuid)', 'public.reenroll_pay_paid(uuid,text,integer)',
