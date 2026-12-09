@@ -29,6 +29,8 @@ html[data-app="atleta"] body.aa{
 html[data-app="atleta"] body.aa::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
   background:radial-gradient(50vw 50vw at 80% 20%,rgba(238,64,54,.06),transparent 60%),radial-gradient(40vw 40vw at 20% 80%,rgba(124,58,237,.06),transparent 60%)}
 html[data-app="atleta"] :focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* Foco levado pelo app (conteúdo ao trocar de aba, título de cada etapa): sem contorno. O iPhone desenhava um retângulo branco em volta da tela */
+html[data-app="atleta"] [tabindex="-1"]:focus,html[data-app="atleta"] [tabindex="-1"]:focus-visible,html[data-app="atleta"] dialog:focus,html[data-app="atleta"] dialog:focus-visible{outline:none}
 html[data-app="atleta"] ::selection{background:rgba(238,64,54,.45)}
 html[data-app="atleta"] ::-webkit-scrollbar{width:4px;height:4px}
 html[data-app="atleta"] ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:10px}

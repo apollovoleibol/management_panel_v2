@@ -121,7 +121,8 @@ const PORTAL_ICONS = {
 const portalIcon = (name, cls = '') => `<svg class="aa-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PORTAL_ICONS[name] || ''}</svg>`;
 const PORTAL_TABS = [['home','Início'],['agenda','Agenda'],['evo','Evolução'],['pay','Mensalidades'],['cad','Meus dados']];
 const PORTAL_TAB_ICONS = { home: 'home', agenda: 'calendar', evo: 'chart', pay: 'wallet', cad: 'athlete' };
-const portalFirst = name => String(name || '').trim().split(/\s+/)[0] || '';
+// Primeiro nome com inicial maiúscula (contas do Google às vezes vêm em minúsculas: "cezar")
+const portalFirst = name => { const f = String(name || '').trim().split(/\s+/)[0] || ''; return f ? f[0].toLocaleUpperCase('pt-BR') + f.slice(1) : ''; };
 const portalDay = value => new Date(`${String(value).slice(0, 10)}T12:00:00`);
 const portalDateBadge = (value, cls = '') => { const d = portalDay(value);
   return `<span class="aa-date ${cls}"><small>${d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</small></span>`; };
