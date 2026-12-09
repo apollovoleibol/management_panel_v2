@@ -311,7 +311,7 @@ export async function handleEnrollment(ctx) {
   const position = POSITIONS.has(String(tryout.position || '')) ? tryout.position : null;
   if (position && store.setPosition) {
     try { await store.setPosition(athleteId, position); }
-    catch (error) { await store.audit({ action: 'enroll_position_failed', athleteId, detail: { message: String(error?.message || error).slice(0, 200) } }); }
+    catch (error) { await store.audit({ action: 'enroll', athleteId, detail: { tipo: 'posicao_falhou', message: String(error?.message || error).slice(0, 200) } }); }
   }
   // Mensalidades seguintes: a família escolhe a forma na área do atleta (mesmo fluxo das demais famílias). Falha aqui não desfaz a matrícula.
   try { await store.subscription({ athleteId, payerDoc: digits(input.payerCpf), baseCents: monthly, planDays: pl.chosen.days, startDate: chosen.startDate, teamName: team.name }); }
