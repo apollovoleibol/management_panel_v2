@@ -152,7 +152,9 @@ async function liveLoadPanel(forceHeavy = true) {
     const cycleLogs = logs.filter(l => inCycle(l.started_at));
     const cycleLogIds = new Set(cycleLogs.map(l => l.id));
     logs = cycleLogs; attendance = attendance.filter(a => cycleLogIds.has(a.log_id));
-    unavailable = unavailable.filter(u => inCycle(u.date)); cancellations = cancellations.filter(u => inCycle(u.training_date));
+    // Datas sem novos testes valem para todos os ciclos (a tabela não tem ciclo): no Ciclo 2027 o admin vê e altera também
+    // as de dezembro de 2026, e vice-versa, sem trocar de ciclo. Só são consultadas data a data (t.blocked.includes).
+    cancellations = cancellations.filter(u => inCycle(u.training_date));
     trainingChanges = trainingChanges.filter(c => inCycle(c.training_date)); trainingSubs = trainingSubs.filter(x => inCycle(x.training_date));
     competitions = competitions.filter(c => inCycle(c.scheduled_at));
     tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at));

@@ -101,7 +101,6 @@ function drawTeamEditor() {
     ${t.planRows.length ? `<div class="fieldset" style="padding:10px 14px">${t.planRows.map(r => `<div class="stat-line"><span>${esc(r.days)}x por semana</span><b>R$ ${esc(r.price)}</b></div>`).join('')}</div>` : '<p class="hint">Nenhum plano cadastrado. Sem planos a equipe não recebe matrícula pelo chatbot.</p>'}
     ${seesFinance() ? `<button type="button" class="btn sm mt" data-act="goto-billing-plans">${icon('edit')} Editar em Mensalidades → Planos</button>` : ''}`;
   if (t.tab === 'datas') body = `<p class="muted small" style="margin-top:0">Marque os dias em que o assistente não deve oferecer novos testes de ingresso. O treino continua acontecendo. Para indicar que não haverá treino, abra a data na agenda semanal.</p>
-    ${otherCyclesNote()}
     <div id="teCal">${miniCal({ id: 'teMcal', month: t.month, isEnabled: d => t.schedule.some(s => s.day === d.getDay()) && d >= TODAY, cls: d => t.blocked.includes(ymd(d)) ? 'block' : t.schedule.some(s => s.day === d.getDay()) ? 'train' : '' })}</div>
     <div class="legend mt"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Treino previsto</span><span><i style="background:var(--brand-soft);border:1px solid var(--brand)"></i>Sem novos testes</span></div>
     ${t.blocked.length ? `<div class="mt small"><b>Datas sem novos testes:</b> ${t.blocked.sort().map(d => parseYmd(d)).map(fmtDate).join(', ')}</div>` : ''}`;
@@ -127,14 +126,6 @@ function drawTeamEditor() {
     TE.blocked = TE.blocked.includes(d.dataset.day) ? TE.blocked.filter(x => x !== d.dataset.day) : [...TE.blocked, d.dataset.day];
     drawTeamEditor(); $('#dlg').dataset.dirty = '1';
   });
-}
-// O Huddle carrega só as datas do ciclo selecionado (live-data.js, inCycle): datas de outro ciclo não aparecem aqui
-// nem são alteradas por esta tela. O aviso diz onde mudá-las.
-function otherCyclesNote() {
-  const others = (SEASON.years || []).filter(y => y !== SEASON.year);
-  if (!others.length) return '';
-  const list = others.join(' e ');
-  return `<div class="banner note" style="margin-bottom:12px">${icon('info')}<span class="small">Aqui aparecem só as datas do ciclo <b>${SEASON.year}</b>. Para ver ou alterar as de ${list}, selecione o Ciclo&nbsp;${others.length > 1 ? 'desejado' : list} no seletor do alto do&nbsp;menu.</span></div>`;
 }
 function collectTE() {
   if (TE.tab !== 'dados' || !$('#teName')) return;
