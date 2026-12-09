@@ -266,3 +266,28 @@ test('já é atleta (rematrícula ou matrícula do zero feita): o chat não cria
   await run(ok, { action: 'finish', ...adultForm() });
   assert.equal(ok.calls.committed.length, 1);
 });
+
+test('padrão da rematrícula: nome, e-mail, RG, endereço completo, emergência em três partes, posição do agendamento', async () => {
+  const w = world({ tryout: { id: TRY, status: 'IN_REGISTRATION', athlete_id: null, team_id: TEAM, whatsapp_phone: '(41) 99999-0000', position: 'Líbero' } });
+  const pos = []; w.store.setPosition = async (id, p) => pos.push([id, p]);
+  const base = adultForm().athlete;
+  await run(w, { action: 'finish', ...adultForm({ athlete: { ...base, full_name: '  ana  MARIA da silva ', email: ' Ana@Exemplo.COM ', rg: '12 345 678-x',
+    address: { rua: 'rua das flores', numero: ' 10 ', complemento: 'Apto 2', bairro: 'centro', cidade: 'curitiba', uf: 'pr', cep: '80000000' },
+    emergency: { name: 'josé da silva', relation: 'Pai', phone: '41 98888-7777' }, emergency_contact: undefined,
+    anamnesis: { ...base.anamnesis, q10: 'Não tenho histórico familiar' } } }) });
+  const row = w.calls.committed[0].athlete;
+  assert.equal(row.full_name, 'Ana Maria da Silva'); assert.equal(row.email, 'ana@exemplo.com'); assert.equal(row.rg, '12345678-X');
+  assert.equal(row.address, 'Rua das Flores, 10 - Apto 2 - Centro - Curitiba/PR - CEP 80000-000');
+  assert.equal(row.emergency_contact, 'José da Silva (pai) - (41) 98888-7777');
+  assert.equal(row.cpf, '52998224725'); assert.equal(row.phone, '41999990000');
+  assert.equal(row.anamnesis_personal_history, 'Não tenho histórico');
+  assert.deepEqual(pos, [['ath-1', 'Líbero']]);
+});
+
+test('padrão da rematrícula: recusa nome sem sobrenome, emergência incompleta, número e UF inválidos', async () => {
+  const base = adultForm().athlete;
+  const bad = { ...base, full_name: 'Ana', address: { rua: 'Rua A', numero: '10 fundos', bairro: 'Centro', cidade: 'Curitiba', uf: 'Paraná', cep: '800' },
+    emergency: { name: 'José', relation: '', phone: '123' }, emergency_contact: undefined };
+  await assert.rejects(run(world(), { action: 'finish', ...adultForm({ athlete: bad }) }), e =>
+    /Nome do\(a\) atleta/.test(e.message) && /Número inválido/.test(e.message) && /UF inválida/.test(e.message) && /CEP inválido/.test(e.message) && /Contato de emergência/.test(e.message));
+});

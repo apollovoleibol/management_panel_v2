@@ -35,7 +35,7 @@ function makeStore(admin: any, today: string) {
     },
     async recordAttempt({ tryoutId, ip, ok }: any) { await admin.rpc('enroll_record_attempt', { p_tryout: tryoutId, p_ip: ip, p_ok: ok }).throwOnError(); },
     async tryout(id: string) {
-      const { data } = await admin.from('tryouts').select('id,status,athlete_id,team_id,whatsapp_phone,booking_consent').eq('id', id).maybeSingle().throwOnError();
+      const { data } = await admin.from('tryouts').select('id,status,athlete_id,team_id,whatsapp_phone,booking_consent,position').eq('id', id).maybeSingle().throwOnError();
       return data ? { ...data, guardian_phone: data.booking_consent?.guardianPhone || null } : null;
     },
     async team(id: string) {
@@ -92,6 +92,7 @@ function makeStore(admin: any, today: string) {
       if (c) return (await admin.from('billing_customers').update({ asaas_id: created.id }).eq('id', c.id).select().single().throwOnError()).data;
       return (await admin.from('billing_customers').insert({ env: ENV, asaas_id: created.id, name: payer.name, cpf_cnpj: payer.doc, email: payer.email || null, phone: payer.phone || null }).select().single().throwOnError()).data;
     },
+    async setPosition(athleteId: string, position: string) { await admin.from('athletes').update({ position }).eq('id', athleteId).throwOnError(); },
     async attachPayment(id: string, paymentId: string) { await admin.from('enrollments').update({ asaas_payment_id: paymentId, updated_at: new Date().toISOString() }).eq('id', id).throwOnError(); },
     async rollback(id: string) { await admin.rpc('enroll_rollback', { p_enrollment: id }).throwOnError(); },
     // Mensalidades seguintes: assinatura "aguardando a escolha da forma de pagamento", como nas demais famílias.

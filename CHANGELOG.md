@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## Cadastro em um padrão só: chat e rematrícula (09/12/2026)
+
+- **CPF e telefones só com números (migração 103):** o cadastro de atletas guarda CPF, CPF do responsável, WhatsApp e WhatsApp do responsável só com dígitos (celular com DDD, 11 dígitos). Um gatilho garante isso para qualquer origem (rematrícula, chat, Huddle, Manager, Meus dados). Os 64 registros que estavam formatados foram convertidos; os valores antigos ficam em `private.athletes_docs_before_103` para a reversão.
+- **Meus dados (migração 104):** o telefone novo é montado só com números, para não acusar troca de WhatsApp quando nada mudou.
+- **Telas formatam na exibição:** Meus dados (Atleta Apollo), ficha do atleta, cobrança, mensalidades e a exportação de cobranças mostram CPF e telefone formatados.
+- **Matrícula pelo chat no padrão da rematrícula (enroll v12):** nome e sobrenome com iniciais maiúsculas e só letras, e-mail em minúsculas, RG sem espaços, endereço com bairro, cidade e UF, número só com dígitos ou S/N, contato de emergência em nome, parentesco e telefone, estatura e peso nas mesmas faixas, opção "Não tenho histórico" na pergunta 10 e a posição avaliada no agendamento copiada para a ficha. A tela antiga do chat continua aceita durante a troca.
+
 ## Cobrança da matrícula pelo chat e rematrícula (09/12/2026)
 
 - **Recesso fora da conta:** a primeira mensalidade da matrícula pelo chat não conta mais os treinos depois do fim dos treinos do ciclo (12/12/2026) nem os de janeiro antes do retorno (18/01/2027). Antes, quem começava em 12/12 pagava 3 de 4 treinos (R$ 89,93 no plano de R$ 119,90); agora paga 1 de 2 (R$ 59,95). Quem começa no retorno paga janeiro inteiro.

@@ -7,6 +7,8 @@
   const esc = v => portalEsc(v);
   const fmtDate = v => portalDate(v);
   const digits = v => String(v || '').replace(/\D/g, '');
+  // O banco guarda telefone só com números (migração 103); a tela mostra formatado
+  const tel = v => { const d = digits(v); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : (v || ''); };
   const LABELS = { full_name: 'nome do(a) atleta', birth_date: 'data de nascimento', cpf: 'CPF do(a) atleta', parent_name: 'nome do(a) responsável', parent_cpf: 'CPF do(a) responsável' };
   const SECTIONS = { contato: 'Contato', endereco: 'Endereço', emergencia: 'Contato de emergência', saude: 'Ficha de saúde', identificacao: 'Correção de dados' };
   const STATUS = { aplicado: 'atualizado', pendente: 'aguardando a secretaria', aprovado: 'aprovado', recusado: 'não aprovado' };
@@ -86,8 +88,8 @@
         ${hasParent || p.minor ? `<h3 class="mt pp-sub">Responsável</h3>${row('Nome', p.parent_name, 'team')}${row('CPF', p.parent_cpf, 'id')}` : ''}
         <p class="hint">Nome, nascimento e CPF mudam com a conferência da secretaria.</p>${pend}</section>
       <section class="panel panel-pad mt"><div class="pp-head">${head('phone', 'Contato')}${edit('contato', 'Editar')}</div>
-        ${row(p.minor ? 'WhatsApp do(a) atleta' : 'WhatsApp', p.phone, 'phone')}${row(p.minor ? 'E-mail do(a) atleta' : 'E-mail', p.email, 'mail')}
-        ${hasParent ? `${row('WhatsApp do(a) responsável', p.parent_phone, 'phone')}${row('E-mail do(a) responsável', p.parent_email, 'mail')}` : ''}</section>
+        ${row(p.minor ? 'WhatsApp do(a) atleta' : 'WhatsApp', tel(p.phone), 'phone')}${row(p.minor ? 'E-mail do(a) atleta' : 'E-mail', p.email, 'mail')}
+        ${hasParent ? `${row('WhatsApp do(a) responsável', tel(p.parent_phone), 'phone')}${row('E-mail do(a) responsável', p.parent_email, 'mail')}` : ''}</section>
       <section class="panel panel-pad mt"><div class="pp-head">${head('pin', 'Endereço')}${edit('endereco', 'Atualizar')}</div><p class="pp-addr">${p.address ? esc(p.address) : '<span class="muted">Não informado</span>'}</p></section>
       </div><div class="stack">
       <section class="panel panel-pad"><div class="pp-head">${head('siren', 'Contato de emergência')}${edit('emergencia', 'Editar')}</div>
@@ -126,9 +128,9 @@
     const a = portalCurrent(), p = PP.data[a?.id]; if (!p) return;
     const hasParent = !!String(p.parent_name || '').trim();
     if (act === 'contato') {
-      form('Contato', a.full_name, `${fld('phone', p.minor ? 'WhatsApp do(a) atleta (opcional)' : 'WhatsApp', p.phone, 'inputmode="tel" autocomplete="tel" placeholder="(41) 99999-9999"')}
+      form('Contato', a.full_name, `${fld('phone', p.minor ? 'WhatsApp do(a) atleta (opcional)' : 'WhatsApp', tel(p.phone), 'inputmode="tel" autocomplete="tel" placeholder="(41) 99999-9999"')}
         ${fld('email', p.minor ? 'E-mail do(a) atleta' : 'E-mail', p.email, 'type="email" autocomplete="email"')}
-        ${hasParent ? `${fld('parent_phone', 'WhatsApp do(a) responsável', p.parent_phone, 'inputmode="tel" placeholder="(41) 99999-9999"')}${fld('parent_email', 'E-mail do(a) responsável (opcional)', p.parent_email, 'type="email"')}` : ''}
+        ${hasParent ? `${fld('parent_phone', 'WhatsApp do(a) responsável', tel(p.parent_phone), 'inputmode="tel" placeholder="(41) 99999-9999"')}${fld('parent_email', 'E-mail do(a) responsável (opcional)', p.parent_email, 'type="email"')}` : ''}
         <p class="hint">É por este WhatsApp que a Apollo avisa sobre treinos e mensalidades${hasParent ? ' (o do responsável)' : ''}.</p>`, 'contato');
     } else if (act === 'endereco') {
       const dlg = form('Endereço', p.address ? `Atual: ${p.address}` : a.full_name, `${fld('cep', 'CEP', '', 'inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" style="max-width:200px"')}

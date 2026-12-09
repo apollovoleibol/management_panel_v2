@@ -174,7 +174,7 @@ async function billingForm() {
     const minor = !!(data?.parent_name || a?.parentName);
     $('#blPayerTitle').textContent = minor ? 'Quem paga · responsável' : 'Quem paga · o próprio atleta';
     $('#blName').value = minor ? (data?.parent_name || '') : (data?.full_name || a?.name || '');
-    $('#blDoc').value = (minor ? data?.parent_cpf : data?.cpf) || '';
+    $('#blDoc').value = maskCpf((minor ? data?.parent_cpf : data?.cpf) || '');
     $('#blEmail').value = (minor ? data?.parent_email : data?.email) || '';
     $('#blPhone').value = fmtPhone((minor ? data?.parent_phone : data?.phone) || '');
     const plan = PLANS.find(p => p.id === a?.planId), terms = plan ? { value: plan.value } : planTerms(a?.plan);

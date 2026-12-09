@@ -561,7 +561,7 @@ function athleteForm(id) {
     <fieldset class="fieldset"><legend>Identificação</legend>
       <div class="field"><label for="faName">Nome completo do atleta *</label><input class="input" id="faName" required value="${esc(a ? a.name : '')}"></div>
       <div class="row2"><div class="field"><label for="faBirth">Data de nascimento</label><input class="input" type="date" id="faBirth" value="${a ? a.birth : ''}"></div><div class="field"><label for="faEmail">E-mail</label><input class="input" type="email" id="faEmail" value="${esc(a ? a.email : '')}"></div></div>
-      <div class="row2"><div class="field"><label for="faCpf">CPF *</label><input class="input" id="faCpf" placeholder="000.000.000-00" value="${esc(a ? a.cpf : '')}"></div><div class="field"><label for="faRg">RG</label><input class="input" id="faRg" placeholder="00.000.000-0" value="${esc(a ? a.rg : '')}"></div></div>
+      <div class="row2"><div class="field"><label for="faCpf">CPF *</label><input class="input" id="faCpf" placeholder="000.000.000-00" value="${esc(a ? maskCpf(a.cpf) : '')}"></div><div class="field"><label for="faRg">RG</label><input class="input" id="faRg" placeholder="00.000.000-0" value="${esc(a ? a.rg : '')}"></div></div>
     </fieldset>
     <fieldset class="fieldset"><legend>Contato</legend>
       <div class="field"><label for="faWpp" id="faWppLbl">WhatsApp (atleta) *</label><input class="input" id="faWpp" inputmode="tel" placeholder="(XX) XXXXX-XXXX" value="${esc(a ? fmtPhone(a.phone) : '')}"></div>

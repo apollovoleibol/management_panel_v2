@@ -10,6 +10,7 @@ export const APPROVED = new Set(['IN_REGISTRATION', 'APPROVED']);
 const MAX_FAILURES = 5;            // por agendamento, em 30 minutos
 const MAX_FAILURES_IP = 30;
 const MIN_CHARGE_CENTS = 500;      // mínimo de uma cobrança no Asaas
+const POSITIONS = new Set(['Levantador', 'Oposto', 'Líbero', 'Central', 'Ponteiro']); // as mesmas da rematrícula
 
 const digits = v => String(v ?? '').replace(/\D/g, '');
 const txt = (v, max = 300) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max); return s || null; };
@@ -30,18 +31,46 @@ export const isMinor = (birth, today) => {
   return y > limit || (y === limit && `${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` > md);
 };
 
+// ---- Padrão do cadastro (o mesmo da rematrícula 2027: reenroll_save / reenroll_finish_core) ----
+// Nome: só letras, nome e sobrenome, iniciais maiúsculas ("da", "de", "dos"... em minúsculas). E-mail em minúsculas.
+// RG em maiúsculas, sem espaços. CPF e telefone só com números (o banco também garante, migração 103).
+// Endereço "Rua, nº - complemento - Bairro - Cidade/UF - CEP 00000-000". Emergência "Nome (parentesco) - (41) 99999-0000".
+const PARTICLES = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du', 'del', 'la']);
+export function titleName(v) {
+  const words = String(v ?? '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  return words.map((w, i) => (i > 0 && PARTICLES.has(w.toLowerCase())) ? w.toLowerCase()
+    : w.split('-').map(part => /^d'/i.test(part) && part.length > 2 ? `d'${part[2].toUpperCase()}${part.slice(3).toLowerCase()}`
+      : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()).join('-')).join(' ') || null;
+}
+export function nameOk(v) {
+  const s = String(v ?? '').trim();
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ'’-]+( [A-Za-zÀ-ÖØ-öø-ÿ'’-]+)+$/.test(s) || /[0-9_]/.test(s)) return false;
+  return s.split(/\s+/).filter(w => w.length >= 2 && !['da', 'de', 'do', 'das', 'dos', 'e'].includes(w.toLowerCase())).length >= 2;
+}
+const fmtTel = d => (d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d);
+const rgOf = v => { const s = String(v ?? '').replace(/\s+/g, '').toUpperCase(); return s || null; };
+const emailOf = v => { const s = String(v ?? '').trim().toLowerCase(); return s || null; };
+const birthOk = (iso, today) => { const y = Number(String(iso).slice(0, 4)); return iso >= '1930-01-01' && y <= Number(today.slice(0, 4)) - 3; };
+
 // Valida o formulário e devolve a ficha para a tabela athletes, sem aceitar nada fora da lista.
+// Endereço com bairro/cidade/UF e emergência separada em nome, parentesco e telefone vêm da tela nova do chat;
+// a tela antiga (sem esses campos) ainda é aceita durante a troca, no formato de antes.
 export function buildAthleteRow(input, today) {
-  const a = input.athlete || {}, p = a.parent || {}, addr = a.address || {}, q = a.anamnesis || {};
+  const a = input.athlete || {}, p = a.parent || {}, addr = a.address || {}, q = a.anamnesis || {}, em = a.emergency || null;
   const errors = [];
   const need = (value, label) => { if (!txt(value)) errors.push(`Preencha: ${label}`); };
-  need(a.full_name, 'nome do atleta'); need(a.birth_date, 'data de nascimento'); need(a.emergency_contact, 'contato de emergência');
+  need(a.full_name, 'nome do atleta'); need(a.birth_date, 'data de nascimento');
+  if (!em) need(a.emergency_contact, 'contato de emergência');
   need(addr.rua, 'rua'); need(addr.numero, 'número'); need(addr.cep, 'CEP');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.birth_date || '')) || Number.isNaN(Date.parse(a.birth_date))) errors.push('Data de nascimento inválida');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(a.birth_date || '')) || Number.isNaN(Date.parse(a.birth_date)) || !birthOk(String(a.birth_date), today)) errors.push('Data de nascimento inválida');
   const minor = /^\d{4}-\d{2}-\d{2}$/.test(String(a.birth_date || '')) && isMinor(a.birth_date, today);
-  if (txt(a.full_name) && txt(a.full_name).split(' ').length < 2) errors.push('Informe o nome completo do atleta');
+  const fullName = titleName(txt(a.full_name)), parentName = titleName(txt(p.name));
+  if (fullName && !nameOk(fullName)) errors.push('Nome do(a) atleta: informe nome e sobrenome completos, só com letras');
+  const email = emailOf(a.email), parentEmail = emailOf(p.email);
+  for (const [v, label] of [[email, 'E-mail'], [parentEmail, 'E-mail do(a) responsável']]) if (v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) errors.push(`${label} inválido`);
   if (minor) {
     need(p.name, 'nome do responsável'); need(p.phone, 'WhatsApp do responsável');
+    if (parentName && !nameOk(parentName)) errors.push('Nome do(a) responsável: informe nome e sobrenome completos, só com letras');
     if (!cpfOk(p.cpf)) errors.push('CPF do responsável inválido');
     if (txt(a.cpf) && !cpfOk(a.cpf)) errors.push('CPF do atleta inválido');
     if (txt(a.cpf) && digits(a.cpf) === digits(p.cpf)) errors.push('O CPF do atleta e o do responsável não podem ser iguais');
@@ -51,21 +80,50 @@ export function buildAthleteRow(input, today) {
     if (!phone11(a.phone)) errors.push('WhatsApp do atleta inválido: use DDD + número');
     need(a.rg, 'RG');
   }
+  // Endereço: número só com dígitos (e uma letra) ou S/N; CEP com 8 dígitos; com bairro, cidade e UF quando a tela manda
+  let numero = String(addr.numero ?? '').replace(/\s+/g, '').toUpperCase();
+  if (['SN', 'S/N', 'S.N', 'S.N.', 'SEMNUMERO', 'SEMNÚMERO'].includes(numero)) numero = 'S/N';
+  if (numero && numero !== 'S/N' && !/^\d{1,6}[A-Z]?$/.test(numero)) errors.push('Número inválido: use só o número (ex.: 120 ou 120A) ou S/N');
+  const cep = digits(addr.cep);
+  if (txt(addr.cep) && cep.length !== 8) errors.push('CEP inválido');
+  const full = addr.bairro !== undefined || addr.cidade !== undefined || addr.uf !== undefined;
+  if (full) {
+    need(addr.bairro, 'bairro'); need(addr.cidade, 'cidade');
+    if (!/^[a-z]{2}$/i.test(String(addr.uf || ''))) errors.push('UF inválida');
+  }
+  // Contato de emergência em três partes, como na rematrícula
+  let emergency = txt(a.emergency_contact);
+  if (em) {
+    const en = titleName(txt(em.name)), rel = txt(em.relation, 40), ep = phone11(em.phone);
+    if (!en || !rel || !txt(em.phone)) errors.push('Contato de emergência: informe nome, parentesco e telefone');
+    else if (!ep) errors.push('Telefone do contato de emergência inválido: use DDD + celular com 9 dígitos');
+    else if (!nameOk(en)) errors.push('Nome do contato de emergência: informe nome e sobrenome completos, só com letras');
+    else emergency = `${en} (${rel.toLowerCase()}) - ${fmtTel(ep)}`;
+  }
+  // Estatura e peso, nas mesmas faixas da rematrícula
+  const h = String(a.height ?? '').trim(), w = String(a.weight ?? '').trim().replace(',', '.');
+  if (h && (!/^\d{2,3}$/.test(h) || +h < 50 || +h > 250)) errors.push('Estatura inválida (em centímetros, só números)');
+  if (w && (!/^\d{1,3}(\.\d)?$/.test(w) || +w < 10 || +w > 250)) errors.push('Peso inválido (em quilos)');
   for (const [k, v] of Object.entries({ q1: q.q1, q2: q.q2, q3: q.q3 })) if (v === undefined || v === null || v === '') errors.push(`Responda a pergunta de saúde ${k.slice(1)}`);
   if (errors.length) throw new UserError(errors.join('\n'));
-  const address = [`${txt(addr.rua)}, ${txt(addr.numero)}`, txt(addr.complemento), `CEP ${txt(addr.cep)}`].filter(Boolean).join(' - ');
+  const cepFmt = `${cep.slice(0, 5)}-${cep.slice(5)}`;
+  const address = full
+    ? [`${titleName(txt(addr.rua))}, ${numero}`, txt(addr.complemento), titleName(txt(addr.bairro)), `${titleName(txt(addr.cidade))}/${String(addr.uf).toUpperCase()}`, `CEP ${cepFmt}`].filter(Boolean).join(' - ')
+    : [`${titleName(txt(addr.rua))}, ${numero}`, txt(addr.complemento), `CEP ${cepFmt}`].filter(Boolean).join(' - ');
   const row = {
-    full_name: txt(a.full_name), cpf: digits(a.cpf) || null, rg: txt(a.rg), birth_date: a.birth_date, email: txt(a.email), address,
-    phone: phone11(a.phone) || null, emergency_contact: txt(a.emergency_contact),
-    parent_name: minor ? txt(p.name) : null, parent_cpf: minor ? digits(p.cpf) : null, parent_rg: minor ? txt(p.rg) : null,
-    parent_phone: minor ? phone11(p.phone) : null, parent_email: minor ? txt(p.email) : null,
-    training_days: txt(input.trainingDays), height: txt(a.height), weight: txt(a.weight), terms_accepted: true,
+    full_name: fullName, cpf: digits(a.cpf) || null, rg: rgOf(a.rg), birth_date: a.birth_date, email, address,
+    phone: phone11(a.phone) || null, emergency_contact: emergency,
+    parent_name: minor ? parentName : null, parent_cpf: minor ? digits(p.cpf) : null, parent_rg: minor ? rgOf(p.rg) : null,
+    parent_phone: minor ? phone11(p.phone) : null, parent_email: minor ? parentEmail : null,
+    training_days: txt(input.trainingDays), height: h || null, weight: w || null, terms_accepted: true,
     raw_form_data: { source: 'chatbot-v2', respondent: minor ? 'guardian' : 'self' }
   };
   const keys = ['restrictions', 'pain', 'fainting', 'posture', 'lesion', 'surgery', 'deficiency', 'other_activities', 'eating_habits', 'meals_per_day',
     'personal_history', 'continuous_illness', 'diagnostics', 'family_history', 'medications', 'observations'];
   const map = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q9_1', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15'];
   keys.forEach((k, i) => { row[`anamnesis_${k}`] = txt(q[map[i]], 1000); });
+  // Pergunta 10 é sobre o histórico do próprio atleta: o texto certo da opção é "Não tenho histórico" (como na rematrícula)
+  if (row.anamnesis_personal_history) row.anamnesis_personal_history = row.anamnesis_personal_history.replace(/Não tenho histórico familiar/g, 'Não tenho histórico');
   return { row, minor };
 }
 
@@ -249,6 +307,12 @@ export async function handleEnrollment(ctx) {
     throw error;
   }
   const pix = method === 'PIX' ? await asaas(`/payments/${encodeURIComponent(payment.id)}/pixQrCode`).catch(() => null) : null;
+  // Posição avaliada no agendamento (equipe competitiva) vai para a ficha, como a rematrícula faz. Falha aqui não desfaz a matrícula.
+  const position = POSITIONS.has(String(tryout.position || '')) ? tryout.position : null;
+  if (position && store.setPosition) {
+    try { await store.setPosition(athleteId, position); }
+    catch (error) { await store.audit({ action: 'enroll_position_failed', athleteId, detail: { message: String(error?.message || error).slice(0, 200) } }); }
+  }
   // Mensalidades seguintes: a família escolhe a forma na área do atleta (mesmo fluxo das demais famílias). Falha aqui não desfaz a matrícula.
   try { await store.subscription({ athleteId, payerDoc: digits(input.payerCpf), baseCents: monthly, planDays: pl.chosen.days, startDate: chosen.startDate, teamName: team.name }); }
   catch (error) { await store.audit({ action: 'enroll_subscription_failed', athleteId, detail: { message: String(error?.message || error).slice(0, 200) } }); }

@@ -465,7 +465,7 @@ async function mensNewCharge(athleteId = '', preset = null) {
     try {
       const { data } = await financeDbClient().from('athletes').select('cpf,email,parent_cpf,parent_email').eq('id', a.id).maybeSingle();
       if (pick()?.id !== a.id) return;
-      $('#msCDoc').value = (minor ? data?.parent_cpf : data?.cpf) || ''; $('#msCEmail').value = (minor ? data?.parent_email : data?.email) || '';
+      $('#msCDoc').value = maskCpf((minor ? data?.parent_cpf : data?.cpf) || ''); $('#msCEmail').value = (minor ? data?.parent_email : data?.email) || '';
     } catch { }
   };
   $('#msCAth').addEventListener('change', fill); if (athleteId) fill();
@@ -592,7 +592,7 @@ function mensExportGrid() {
 function mensExportCharges() {
   const m = mensModel(), list = mensChargeRows(m);
   const out = [['Atleta', 'Responsável', 'Telefone', 'Equipe', 'Tipo', 'Descrição', 'Competência', 'Vencimento', 'Dias desde o vencimento', 'Valor (R$)', 'Líquido (R$)', 'Forma', 'Situação', 'Pago em', 'Hora do pagamento', 'Fatura']];
-  list.forEach(({ ch, r }) => out.push([r.a.name, r.minor ? r.a.parentName || '' : '', r.phone || '', teamOf(r.a.teamId)?.name || '', MC.KIND[ch.kind] || ch.kind, ch.description || '', MC.monthKey(ch), mensDate(ch.due_date),
+  list.forEach(({ ch, r }) => out.push([r.a.name, r.minor ? r.a.parentName || '' : '', fmtPhone(r.phone || ''), teamOf(r.a.teamId)?.name || '', MC.KIND[ch.kind] || ch.kind, ch.description || '', MC.monthKey(ch), mensDate(ch.due_date),
     MC.daysLate(ch, m.today) || '', MC.centsCell(ch.value_cents), MC.centsCell(ch.net_cents), mensMethodShort(ch), mensChargeTag(ch, m.today).replace(/<[^>]+>/g, ''), ch.paid_at ? mensDate(ch.paid_at) : '', MC.paidTime(ch), ch.invoice_url || '']));
   download(`cobrancas-${MV.c.status === 'late' ? 'inadimplentes' : MV.c.month || mensChargeDefaultMonth(m)}-${m.today}.csv`, MC.csv(out));
 }
