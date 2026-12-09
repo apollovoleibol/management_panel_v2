@@ -16,7 +16,7 @@ const lastMonths = n => {
   const [ay, am] = seasonAnchorMonth().split('-').map(Number);
   return [...Array(n)].map((_, i) => new Date(ay, am - 1 - (n - 1 - i), 1)).filter(m => m.getFullYear() === SEASON.year);
 };
-const EXEMPT_REASONS = { tecnico: 'técnico da Apollo', administrativo: 'equipe administrativa da Apollo' };
+const EXEMPT_REASONS = { tecnico: 'técnico da Apollo', administrativo: 'equipe administrativa da Apollo', bolsista: 'bolsista' };
 const expectedMonthly = () => ATHLETES.filter(a => a.active && !a.exempt).reduce((s, a) => { const p = PLANS.find(x => x.id === a.planId); return s + (p ? p.value : 0); }, 0);
 
 function renderOverview() {
@@ -580,9 +580,12 @@ function athleteForm(id) {
   const sync = () => {
     const t = teamOf($('#faTeam').value), minor = isMinorTeam(t), sel = $('#faPlan'), prev = sel.value || (a ? a.plan : '');
     const plans = t ? plansOfTeam(t.id) : [];
-    sel.innerHTML = !t ? '<option value="">Selecione uma equipe primeiro...</option>' : !plans.length ? '<option value="">Nenhum plano cadastrado para esta equipe</option>' : '<option value="">Selecione...</option>' + plans.map(p => `<option value="${p.id}">${esc(planText(p))}</option>`).join('') + (t && seesFinance() ? `<optgroup label="Isento (sem mensalidade)"><option value="isento:tecnico">Isento — técnico da Apollo</option><option value="isento:administrativo">Isento — equipe administrativa da Apollo</option></optgroup>` : '');
+    const exemptGroup = t && seesFinance() ? `<optgroup label="Isento (sem mensalidade)"><option value="isento:tecnico">Isento — técnico da Apollo</option><option value="isento:administrativo">Isento — equipe administrativa da Apollo</option><option value="isento:bolsista">Isento — bolsista</option></optgroup>` : '';
+    // O isento não depende de plano: aparece mesmo quando a equipe ainda não tem planos cadastrados
+    sel.innerHTML = !t ? '<option value="">Selecione uma equipe primeiro...</option>' : !plans.length ? '<option value="">Nenhum plano cadastrado para esta equipe</option>' + exemptGroup : '<option value="">Selecione...</option>' + plans.map(p => `<option value="${p.id}">${esc(planText(p))}</option>`).join('') + exemptGroup;
     const match = plans.find(p => planLabel(p) === prev || String(p.id) === String(prev));
-    if (a && a.exempt && t && t.id === a.teamId && !sel.dataset.touched) sel.value = `isento:${a.exemptReason || 'tecnico'}`;
+    if (prev.startsWith('isento:') && sel.querySelector(`option[value="${prev}"]`)) sel.value = prev;
+    else if (a && a.exempt && t && t.id === a.teamId && !sel.dataset.touched) sel.value = `isento:${a.exemptReason || 'tecnico'}`;
     else if (match) sel.value = match.id; else if (a && prev && t && t.id === a.teamId) { sel.insertAdjacentHTML('beforeend', `<option value="legacy" hidden>${esc(maskPlan(prev))}</option>`); sel.value = 'legacy'; }
     $('#faPlanHint').textContent = sel.value.startsWith('isento:') ? 'Isento: não gera mensalidade, pacote nem taxa de rematrícula. A frequência e os dias de treino do atleta continuam como estão.' : sel.value === 'legacy' ? 'Plano legado, fora do catálogo atual da equipe. Escolha um plano vigente ao salvar alterações de plano.' : t ? `Planos do Núcleo ${nucleusOf(t.n).name} vinculados a ${t.name}.` : '';
     $('#faRespBox').classList.toggle('hide', !minor);
@@ -643,7 +646,7 @@ async function saveAthlete(id) {
       if (plan) settings.payment_plan = planLabel(plan);
       const { error: payError } = await financeDbClient().from('v2_athlete_payment_settings').upsert(settings, { onConflict: 'athlete_id' });
       if (payError) throw new Error(`Cadastro salvo, mas plano e banco não: ${payError.message}`);
-      // Isenção (técnico ou equipe administrativa): só chama o servidor quando muda. Não cancela mensalidade já existente.
+      // Isenção (técnico, equipe administrativa ou bolsista): só chama o servidor quando muda. Não cancela mensalidade já existente.
       const before = id ? ATHLETES.find(x => x.id === id) : null;
       if (planSel && (!!exemptReason !== !!before?.exempt || (exemptReason && exemptReason !== before?.exemptReason))) {
         const { data: ex, error: exError } = await financeDbClient().rpc('billing_athlete_exempt_set', { p_athlete: saved.id || id, p_exempt: !!exemptReason, p_reason: exemptReason || null });

@@ -73,7 +73,7 @@ function mensMethodKey(sub, pkg) {
   return 'pix';
 }
 function mensPlanKey(a) { if (a.exempt) return 'isento'; return a.planId != null ? `id:${a.planId}` : a.plan ? `l:${a.plan}` : ''; }
-function mensPlanName(a) { if (a.exempt) return 'Isento · ' + (a.exemptReason === 'administrativo' ? 'equipe administrativa' : 'técnico'); const p = PLANS.find(x => x.id === a.planId); return p ? `${p.days}x por semana · ${money(p.value)}` : String(a.plan || '').replace(/\s*-\s*(sem|com) taxa.*$/i, '').replace(' - ', ' · ') || 'Sem plano'; }
+function mensPlanName(a) { if (a.exempt) return 'Isento · ' + ({ administrativo: 'equipe administrativa', bolsista: 'bolsista' }[a.exemptReason] || 'técnico'); const p = PLANS.find(x => x.id === a.planId); return p ? `${p.days}x por semana · ${money(p.value)}` : String(a.plan || '').replace(/\s*-\s*(sem|com) taxa.*$/i, '').replace(' - ', ' · ') || 'Sem plano'; }
 
 let MENS_MODEL = null, MENS_MODEL_KEY = '';
 function mensModel() {

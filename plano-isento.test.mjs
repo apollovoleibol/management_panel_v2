@@ -31,6 +31,7 @@ test('rematrícula do isento: taxa aprovada e mensalidade automática dispensada
 test('tela do atleta oferece as duas opções de isento', () => {
   assert.match(ops, /value="isento:tecnico"/);
   assert.match(ops, /value="isento:administrativo"/);
+  assert.match(ops, /value="isento:bolsista"/);
   assert.match(ops, /billing_athlete_exempt_set/);
 });
 
@@ -66,4 +67,14 @@ test('contato de emergência exige nome completo no formulário e no servidor (0
   assert.match(m091, /reenroll_name_ok\(f ->> ''emergency_name''\)/);
   assert.match(reen, /f\.kind === 'ename' && !nameOk\(v\)/);
   assert.match(reen, /Nome completo do contato/);
+});
+
+const m098 = readFileSync(new URL('./supabase/migrations/098_isento_bolsista.sql', import.meta.url), 'utf8');
+test('bolsista: a trava e a função aceitam o terceiro motivo (098)', () => {
+  assert.match(m098, /exempt_reason in \('tecnico', 'administrativo', 'bolsista'\)/);
+  assert.match(m098, /not in \('tecnico', 'administrativo', 'bolsista'\)/);
+});
+test('a escolha de isento sobrevive à remontagem da lista de planos e aparece mesmo sem planos na equipe', () => {
+  assert.match(ops, /prev\.startsWith\('isento:'\) && sel\.querySelector/);
+  assert.match(ops, /Nenhum plano cadastrado para esta equipe<\/option>' \+ exemptGroup/);
 });
