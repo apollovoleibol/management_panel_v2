@@ -11,13 +11,16 @@ const APOLLO_SITE = (() => {
   return { athlete: origin + '/area-do-atleta/', panel: origin + '/management_panel_v2/', athleteApp };
 })();
 
-function apolloGoogleSession(session) {
+function apolloAmr(session) {
   try {
     const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const claims = JSON.parse(atob(payload));
-    return Array.isArray(claims.amr) && claims.amr.some(item => item.method === 'oauth');
-  } catch (_) { return false; }
+    return Array.isArray(claims.amr) ? claims.amr.map(item => item.method) : [];
+  } catch (_) { return []; }
 }
+function apolloGoogleSession(session) { return apolloAmr(session).includes('oauth'); }
+// No app do atleta, o código enviado por e-mail (otp) também vale. O painel da equipe segue só com Google.
+function apolloEmailCodeSession(session) { return APOLLO_SITE.athleteApp && apolloAmr(session).includes('otp'); }
 
 async function apolloLoadAccess() {
   const client = financeDbClient();
@@ -25,7 +28,7 @@ async function apolloLoadAccess() {
   if (sessionError) throw sessionError;
   APOLLO_AUTH.user = null;
   APOLLO_AUTH.access = null;
-  APOLLO_AUTH.googleRequired = !!sessionData.session && !apolloGoogleSession(sessionData.session);
+  APOLLO_AUTH.googleRequired = !!sessionData.session && !apolloGoogleSession(sessionData.session) && !apolloEmailCodeSession(sessionData.session);
   if (!sessionData.session || APOLLO_AUTH.googleRequired) return null;
   const { data: userData, error: userError } = await client.auth.getUser();
   if (userError) throw userError;
@@ -36,8 +39,9 @@ async function apolloLoadAccess() {
   const { data: access, error: accessError } = await client.rpc('v2_my_access');
   if (accessError) throw accessError;
   APOLLO_AUTH.user = userData.user;
-  APOLLO_AUTH.access = access;
-  return access;
+  // Entrou só com o código do e-mail: vale para o atleta e o responsável, nunca para o painel da equipe
+  APOLLO_AUTH.access = apolloGoogleSession(sessionData.session) || !access ? access : { ...access, role: null, pages: {} };
+  return APOLLO_AUTH.access;
 }
 
 function apolloHasStaffAccess(access = APOLLO_AUTH.access) {

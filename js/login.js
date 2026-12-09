@@ -137,7 +137,7 @@ const AX_ICON = {
   grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   chevron: '<svg class="ax-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
 };
-const axAccount = () => `<p class="ax-account">Conectado como <b>${accessEsc(APOLLO_AUTH.user?.email || 'conta Google')}</b><button class="ax-link" id="logoutBtn" type="button">Trocar conta</button></p>`;
+const axAccount = () => `<p class="ax-account">Conectado como <b>${accessEsc(APOLLO_AUTH.user?.email || 'sua conta')}</b><button class="ax-link" id="logoutBtn" type="button">Trocar conta</button></p>`;
 function axShell(icon, title, body) {
   loginScene('panel', `<div class="ax"><div class="ax-icon">${AX_ICON[icon]}</div><h2 class="ax-title">${title}</h2>${body}${axAccount()}</div>`);
   const out = document.getElementById('logoutBtn');
@@ -235,7 +235,6 @@ function accessIdentify() {
       <input class="ax-input" id="identifyBirth" inputmode="numeric" autocomplete="off" placeholder="dd/mm/aaaa" maxlength="10">
       <p class="ax-msg" id="identifyMsg" role="status" aria-live="polite"></p>
       <button class="ax-btn" id="identifyGo" type="submit" disabled>Entrar</button>
-      <div class="ax-more" id="identifyMore"></div>
     </form>
     <div class="ax-text">${axRows([['Ainda não rematriculou?', 'Peça à secretaria da Apollo o link de acesso pelo WhatsApp.'], ['Equipe Apollo', 'Peça à administração para ativar seu perfil.']])}</div>`);
   const cpf = document.getElementById('identifyCpf'), birth = document.getElementById('identifyBirth');
@@ -258,12 +257,10 @@ function accessIdentify() {
     } catch { go.disabled = !ready(); go.textContent = 'Entrar'; say('Não foi possível conferir agora. Confira a conexão e tente de novo.', 'error'); return; }
     go.textContent = 'Entrar';
     if (!data?.ok) { go.disabled = !ready(); say(data?.error || 'Não encontramos rematrícula confirmada com esses dados.', 'error'); return; }
-    // Irmão com outra data de nascimento: pode liberar agora ou seguir
+    // Acesso liberado: entra direto na área logada (sem perguntar por outro atleta)
     cpf.value = ''; birth.value = ''; go.disabled = true;
-    say('Acesso liberado: ' + accessList(data.names) + '. Tem outro atleta? Digite os dados dele também.', 'ok');
-    const more = document.getElementById('identifyMore');
-    if (more && !document.getElementById('identifyNext')) more.insertAdjacentHTML('afterbegin', '<button class="ax-btn ghost" id="identifyNext" type="button">Continuar para o Atleta Apollo</button>');
-    document.getElementById('identifyNext').onclick = () => loginAfterAccess();
+    say('Acesso liberado: ' + accessList(data.names) + '.', 'ok');
+    setTimeout(loginAfterAccess, 700);
   });
   if (!matchMedia('(pointer: coarse)').matches) cpf.focus();
 }
@@ -336,6 +333,96 @@ googleBtn.addEventListener('click', async () => {
     loginStatus('Não foi possível abrir o Google. Confira sua conexão e tente novamente.', true);
   }
 });
+// ─── Código por e-mail (sem senha) ───
+// O e-mail recebe um código de 6 dígitos; digitado aqui, abre a sessão. Mesmo vínculo do Google: o e-mail do cadastro.
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
+const EMAIL_WAIT_S = 60;
+function emailShell(title, sub, body) {
+  loginScene('panel', `<div class="ax"><div class="ax-icon">${AX_ICON.user}</div><h2 class="ax-title">${title}</h2><p class="ax-sub">${sub}</p>${body}</div>`);
+}
+function emailStart(prefill = '') {
+  emailShell('Entrar com e‑mail', 'Enviamos um código de 6 números para o seu e‑mail, sem senha.', `
+    <form class="ax-form" id="emailForm" novalidate>
+      <label class="ax-label" for="emailInput">E-mail</label>
+      <input class="ax-input" id="emailInput" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seu@email.com" value="${accessEsc(prefill)}">
+      <p class="ax-msg" id="emailMsg" role="status" aria-live="polite"></p>
+      <button class="ax-btn" id="emailGo" type="submit">Enviar código</button>
+      <div class="ax-more"><button class="ax-btn ghost" id="emailBack" type="button">Voltar</button></div>
+    </form>`);
+  const input = document.getElementById('emailInput'), go = document.getElementById('emailGo'), msg = document.getElementById('emailMsg');
+  const say = (text, tone) => { msg.textContent = text; msg.classList.toggle('is-error', tone === 'error'); };
+  document.getElementById('emailBack').onclick = () => location.replace('login.html');
+  document.getElementById('emailForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const email = input.value.trim().toLowerCase();
+    if (!emailOk(email)) { say('Digite um e-mail válido.', 'error'); input.focus(); return; }
+    go.disabled = true; go.textContent = 'Enviando…'; say('');
+    try {
+      const { error } = await loginClient.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw error;
+    } catch (error) {
+      go.disabled = false; go.textContent = 'Enviar código';
+      say(error?.status === 429 || /rate|seconds/i.test(error?.message || '')
+        ? 'Aguarde um minuto antes de pedir outro código.' : 'Não foi possível enviar o código agora. Confira o e-mail e a conexão e tente de novo.', 'error');
+      return;
+    }
+    emailCode(email);
+  });
+  if (!matchMedia('(pointer: coarse)').matches) input.focus();
+}
+function emailCode(email) {
+  emailShell('Digite o código', `Enviamos um código de 6 números para <b>${accessEsc(email)}</b>. Veja também a caixa de spam.`, `
+    <form class="ax-form" id="codeForm" novalidate>
+      <label class="ax-label" for="codeInput">Código</label>
+      <input class="ax-input" id="codeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+      <p class="ax-msg" id="codeMsg" role="status" aria-live="polite"></p>
+      <button class="ax-btn" id="codeGo" type="submit" disabled>Entrar</button>
+      <div class="ax-more">
+        <button class="ax-btn ghost" id="codeResend" type="button" disabled>Enviar outro código</button>
+        <button class="ax-btn ghost" id="codeOther" type="button">Usar outro e-mail</button>
+      </div>
+    </form>`);
+  const input = document.getElementById('codeInput'), go = document.getElementById('codeGo'), msg = document.getElementById('codeMsg');
+  const resend = document.getElementById('codeResend');
+  const say = (text, tone) => { msg.textContent = text; msg.classList.toggle('is-error', tone === 'error'); msg.classList.toggle('is-ok', tone === 'ok'); };
+  const ready = () => input.value.replace(/\D/g, '').length === 6;
+  let left = EMAIL_WAIT_S;
+  const tick = () => { resend.textContent = left > 0 ? `Enviar outro código (${left}s)` : 'Enviar outro código'; resend.disabled = left > 0; };
+  tick();
+  const timer = setInterval(() => { left = Math.max(0, left - 1); tick(); if (left === 0) clearInterval(timer); }, 1000);
+  input.addEventListener('input', () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); go.disabled = !ready(); if (msg.classList.contains('is-error')) say(''); });
+  document.getElementById('codeOther').onclick = () => { clearInterval(timer); emailStart(email); };
+  resend.onclick = async () => {
+    resend.disabled = true; say('');
+    try {
+      const { error } = await loginClient.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+      if (error) throw error;
+      say('Código enviado de novo.', 'ok'); left = EMAIL_WAIT_S; tick();
+      clearInterval(timer);
+      const again = setInterval(() => { left = Math.max(0, left - 1); tick(); if (left === 0) clearInterval(again); }, 1000);
+    } catch { say('Não foi possível enviar agora. Aguarde um pouco e tente de novo.', 'error'); left = 0; tick(); }
+  };
+  document.getElementById('codeForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!ready()) { say('Digite os 6 números do código.', 'error'); input.focus(); return; }
+    go.disabled = true; go.textContent = 'Conferindo…'; say('');
+    try {
+      const { error } = await loginClient.auth.verifyOtp({ email, token: input.value, type: 'email' });
+      if (error) throw error;
+    } catch (error) {
+      go.disabled = !ready(); go.textContent = 'Entrar';
+      say(error?.status === 429 ? 'Muitas tentativas. Aguarde um pouco e tente de novo.' : 'Código incorreto ou vencido. Confira ou peça outro código.', 'error');
+      return;
+    }
+    clearInterval(timer);
+    go.textContent = 'Entrar';
+    // Sessão aberta: segue o mesmo caminho do Google (vínculo pelo e-mail, CPF no primeiro acesso)
+    loginRoute().catch(() => location.replace('login.html'));
+  });
+  if (!matchMedia('(pointer: coarse)').matches) input.focus();
+}
+const emailBtn = document.getElementById('emailBtn');
+if (emailBtn) emailBtn.addEventListener('click', () => { loginRoot.classList.remove('access-denied'); loginStatus(''); emailStart(); });
 document.getElementById('logoutBtn').addEventListener('click', apolloSignOut);
 if (new URL(location.href).searchParams.get('sessao') === 'expirada')
   loginStatus('Sua sessão terminou (por exemplo, ao sair no Manager App com a mesma conta). Entre novamente para continuar.', true);

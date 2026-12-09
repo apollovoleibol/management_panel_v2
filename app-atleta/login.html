@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="../styles.css?v=22">
 <link rel="stylesheet" href="../atleta.css?v=2.8">
 <style>#logoutBtn[hidden]{display:none}
+#emailBtn{width:100%;justify-content:center;min-height:44px;margin-top:10px;font-size:13px}
 .login-app{font-size:clamp(30px,3.4vw,52px)!important;white-space:nowrap}
 @media(max-width:520px){.login-app{font-size:clamp(28px,8.4vw,40px)!important}}
 </style>
@@ -43,6 +44,7 @@
         <span class="google-label">Entrar com Google</span>
         <span class="google-spinner" aria-hidden="true"></span>
       </button>
+      <button class="btn ghost sm" type="button" id="emailBtn">Entrar com código por e-mail</button>
       <button class="btn ghost sm" type="button" id="logoutBtn" hidden>Usar outra conta Google</button>
       <p id="loginMessage" role="status" aria-live="polite"></p>
     </div>
@@ -50,9 +52,9 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="../js/finance-db.js?v=22"></script>
-<script src="../js/auth.js?v=27"></script>
+<script src="../js/auth.js?v=28"></script>
 <script src="../js/version.js?v=2.9.7"></script>
 <script src="../js/login-stars.js?v=2.8"></script>
-<script src="../js/login.js?v=2.13"></script>
+<script src="../js/login.js?v=2.15"></script>
 </body>
 </html>

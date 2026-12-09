@@ -147,10 +147,10 @@ test('sem nada para confirmar: CPF + data de nascimento (rematrícula confirmada
   assert.match(h.nodes.identifyMsg.textContent, /Não encontramos/);
   h.nodes.identifyCpf.value = '390.533.447-05'; h.nodes.identifyBirth.value = '10/05/2014';
   await h.submitId();
-  assert.match(h.nodes.identifyMsg.textContent, /^Acesso liberado: Kaio\. Tem outro atleta\?/);
-  assert.equal(h.nodes.identifyCpf.value, '', 'campos limpos para um irmão');
-  await h.nodes.identifyNext.onclick(); await tick();
-  assert.deepEqual(h.redirects, ['index.html']);
+  assert.match(h.nodes.identifyMsg.textContent, /^Acesso liberado: Kaio\.$/);
+  assert.doesNotMatch(h.nodes.identifyMsg.textContent, /outro atleta/);
+  await tick();
+  assert.deepEqual(h.redirects, ['index.html'], 'entra direto, sem botão de continuar');
   assert.doesNotMatch(source, /fam[ií]lia/i);
 });
 

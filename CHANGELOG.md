@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## Atleta Apollo: entrada com código por e-mail (09/12/2026)
+
+- **Sem senha e sem conta Google:** na tela de login, "Entrar com código por e-mail". O responsável digita o e-mail, recebe um código de 6 números e entra. O vínculo com o atleta é o mesmo do Google (e-mail do cadastro, depois CPF no primeiro acesso).
+- **Só no app do atleta:** o painel da equipe (Huddle) segue exigindo Google. Quem entra só com o código nunca recebe acesso de equipe, mesmo que o e-mail esteja cadastrado lá.
+- **Entra direto:** depois de CPF e data de nascimento, o app abre a área logada na hora (sem perguntar por outro atleta).
+- **Migração 099:** as funções de acesso passam a aceitar conta só com código de e-mail (e-mail confirmado), além do Google. Rollback: `ROLLBACK_099.sql`.
+- **Irmãos juntos (migração 100):** quando o CPF e a data de nascimento de um atleta conferem, os outros atletas ativos com rematrícula confirmada do mesmo responsável entram na mesma conta, sem digitar de novo. Rollback: `ROLLBACK_100.sql`.
+- **Depende de configuração no Supabase:** provedor de e-mail ativo, SMTP próprio (Gmail) e o texto do e-mail com o código ({{ .Token }}).
+
 ## Atleta Apollo: notificações, competições para toda a equipe e telas mais completas (08/12/2026)
 
 - **Novo nome:** a Área do Atleta passa a se chamar **Atleta Apollo** (título, ícone instalado, login e cabeçalho). O endereço continua o mesmo.
