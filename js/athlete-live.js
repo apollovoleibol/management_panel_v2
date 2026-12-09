@@ -138,6 +138,7 @@ const PORTAL_ICONS = {
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
   flag: '<path d="M5 21V4M5 4h11l-2.5 4L16 12H5"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
   hourglass: '<path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9s10 4 10 9"/>'
 };
 const portalIcon = (name, cls = '') => `<svg class="aa-i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${PORTAL_ICONS[name] || ''}</svg>`;
@@ -220,6 +221,7 @@ function portalHome(athlete, team) {
       ${place ? `<p class="aa-hero-place">${portalIcon('location')}<span>${portalEsc(place)}</span></p>` : ''}
       ${next ? `<div class="aa-hero-act">${portalAbsenceButton(athlete, next.date, true)}</div>` : ''}</section>
     ${comps.length ? portalCompHighlight(athlete, portalCompGroups(comps).slice(0, 2)) : ''}
+    ${window.PortalLeague ? window.PortalLeague.home(athlete) : ''}
     ${window.PortalUniforms?.home ? window.PortalUniforms.home(athlete) : ''}
     ${window.PortalNotify ? window.PortalNotify.invite() : ''}
     ${window.PortalEval ? window.PortalEval.section() : ''}${window.PortalAnnouncements ? window.PortalAnnouncements.section() : ''}${portalAttention(athlete)}${window.PortalProfile ? window.PortalProfile.attention(athlete) : ''}
@@ -330,7 +332,15 @@ function portalAgenda(athlete, team) {
     <section class="panel panel-pad">${portalSec('trophy', 'Competições')}${portalCompetitions(athlete)}</section>`;
 }
 // Evolução: só dados reais (chamadas dos técnicos, avisos de ausência, competições e convocações)
+// Evolução tem duas vistas: a Liga da Equipe (padrão) e os números de presença
 function portalEvolution(athlete, team) {
+  const view = PORTAL.evo || 'liga';
+  const seg = `<div class="aa-seg" role="tablist" aria-label="Evolução">${[['liga', 'Liga da Equipe', 'trophy'], ['numeros', 'Meus números', 'chart']].map(([id, label, icon]) =>
+    `<button role="tab" data-evo="${id}" aria-selected="${view === id}" class="${view === id ? 'on' : ''}">${portalIcon(icon)}<span>${label}</span></button>`).join('')}</div>`;
+  if (view === 'liga' && window.PortalLeague) return `${portalPage(portalContext(athlete, team), 'Evolução')}${seg}${window.PortalLeague.view(athlete)}`;
+  return portalNumbers(athlete, team, seg);
+}
+function portalNumbers(athlete, team, seg) {
   const rows = PORTAL.attendance.filter(x => x.athlete_id === athlete.id).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   const count = (s, list = rows) => list.filter(x => x.status === s).length;
   const pct = list => list.length ? Math.round(100 * count('present', list) / list.length) : null;
@@ -355,7 +365,7 @@ function portalEvolution(athlete, team) {
   const absences = PORTAL.notices.filter(n => n.athlete_id === athlete.id && n.kind === 'absence').length;
   const joined = athlete.joined_at ? Math.max(0, Math.floor((Date.now() - new Date(athlete.joined_at)) / (30.44 * 864e5))) : null;
   const tile = (icon, label, value, sub = '') => `<div class="aa-stat">${portalIcon(icon)}<small>${label}</small><b>${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
-  return `${portalPage(portalContext(athlete, team), 'Evolução')}
+  return `${portalPage(portalContext(athlete, team), 'Evolução')}${seg}
     <section class="panel panel-pad">${portalSec('chart', 'Presença nos treinos')}
     <div class="aa-ring-wrap"><div class="aa-ring" role="img" aria-label="${rate === null ? 'Sem chamadas registradas' : `Presença de ${rate}%`}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="aa-ring-track"/><circle cx="60" cy="60" r="52" class="aa-ring-fill" stroke-dasharray="${fill.toFixed(1)} ${C.toFixed(1)}"/></svg><span><b>${rate === null ? '—' : rate + '%'}</b><small>presença</small></span></div>
     <div class="aa-tiles aa-tiles-2"><div><small>Chamadas</small><b>${rows.length}</b></div><div><small>Presenças</small><b>${count('present')}</b></div><div><small>Faltas</small><b>${count('absent')}</b></div><div><small>Justificadas</small><b>${count('excused')}</b></div></div></div></section>
@@ -417,8 +427,9 @@ function portalToTop() {
   portal$('#main').focus({ preventScroll: true });
 }
 document.addEventListener('click', async event => {
-  const target = event.target.closest('[data-tab],[data-athlete],[data-absence],[data-presence],[data-event],[data-consent]');
+  const target = event.target.closest('[data-tab],[data-athlete],[data-evo],[data-absence],[data-presence],[data-event],[data-consent]');
   if (!target) return;
+  if (target.dataset.evo) { PORTAL.evo = target.dataset.evo; portalRender(); return; }
   if (target.dataset.tab) { PORTAL.tab = target.dataset.tab; portalRender(); portalToTop(); if(PORTAL.tab==='pay')window.PortalBilling.notify(); return; }
   if (target.dataset.athlete) { PORTAL.selected = target.dataset.athlete; portalRender(); window.PortalBilling.notify(); return; }
   try {
@@ -428,13 +439,13 @@ document.addEventListener('click', async event => {
         body: 'Conte o motivo. O técnico verá a falta como justificada na chamada.', field: 'Justificativa', required: true, yes: 'Registrar ausência', no: 'Voltar' });
       if (result !== 'yes' || value.length < 3) return;
       await portalNotice('absence', target.dataset.absence, { reason: value.slice(0, 200) });
-      portalToast('Ausência registrada como justificada.');
+      portalToast('Ausência registrada como justificada.'); window.PortalLeague?.reset();
     } else if (target.dataset.presence) {
       const { result } = await portalSheet({ title: `Confirmar presença no treino de ${portalDate(target.dataset.presence)}?`,
         body: 'Sua confirmação fica registrada. Se mudar de ideia, toque em ✕ e informe o motivo da ausência.', yes: 'Confirmar presença', no: 'Voltar', tone: 'aa-ok-btn' });
       if (result !== 'yes') return;
       await portalNotice('presence', target.dataset.presence, { going: true });
-      portalToast('Presença confirmada.');
+      portalToast('Presença confirmada.'); window.PortalLeague?.reset();
     } else if (target.dataset.event) {
       // Disponibilidade para a competição: o técnico vê a resposta ao convocar (o Manager alerta se convocar alguém indisponível)
       const who = portalCurrent(), comp = PORTAL.competitions.find(c => c.id === target.dataset.event);
@@ -443,7 +454,7 @@ document.addEventListener('click', async event => {
         body: 'O técnico vê esta resposta na hora de fazer a convocação. Você pode mudar depois.', yes: 'Disponível', third: 'Indisponível', no: 'Voltar', tone: 'aa-ok-btn' });
       if (result === 'no') return;
       await portalNotice('event_response', null, { competitionId: target.dataset.event, attending: result === 'yes' });
-      portalToast(result === 'yes' ? 'Disponibilidade confirmada.' : 'Indisponibilidade registrada.');
+      portalToast(result === 'yes' ? 'Disponibilidade confirmada.' : 'Indisponibilidade registrada.'); window.PortalLeague?.reset();
     } else if (target.dataset.consent) {
       await portalNotice('image_consent', null, { authorized: target.dataset.consent === 'yes' });
       portalToast('Sua resposta foi registrada.');
