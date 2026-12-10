@@ -6,6 +6,7 @@
 - **Financeiro → Asaas:** mostra se está tudo certo, o que precisa de atenção (com "Conferido" e uma nota para explicar o movimento) e o extrato do mês. O botão "Conferir agora" roda a conferência na hora.
 - **Sino e celular:** divergências entram na Saúde do sistema: aparecem no sino do Huddle e as graves viram alerta no celular da administração. A conferência parada por mais de 36 horas também avisa.
 - **Títulos das páginas saíram da tela:** o caminho no topo agora segue o menu (ex.: "Finanças / Mensalidades") e já diz onde se está. No celular, o topo mostra o nome da página.
+- **Textos de apoio também saíram:** as frases explicativas embaixo dos títulos não aparecem mais. Fica só a saudação da Visão geral, que traz as pendências e o estado do sistema.
 - **Mensalidades → Relatórios refeito:** os relatórios aparecem agrupados pela pergunta que respondem (quem está devendo, quanto entrou, controle), cada um com o número principal. Aberto, o relatório ocupa a largura toda, com os destaques no topo, filtros recolhidos e exportação em Excel ou CSV.
 
 ## Cadastro em um padrão só: chat e rematrícula (09/12/2026)

@@ -27,6 +27,8 @@ test('Huddle: caminho no topo segue o grupo do menu, e os títulos das páginas 
   assert.match(read('index.html'), /<span id="crumbGroup">/);
   assert.match(read('js/main.js'), /\$\('#crumbGroup'\)\.textContent = cur\.group\.charAt\(0\) \+ cur\.group\.slice\(1\)\.toLowerCase\(\)/);
   assert.match(read('ux.css'), /\.content \.page-head > div:first-child > \.eyebrow\{display:none\}/);
+  assert.match(read('ux.css'), /\.content \.page-head > div:first-child > p:not\(\.ph-keep\)\{display:none\}/);
+  assert.match(read('js/pages-ops.js'), /<p class="ph-keep">\$\{ovGreeting\(tasks\)\}<\/p>/);
 });
 
 test('Financeiro: aba Asaas e o sino levam à conciliação', () => {

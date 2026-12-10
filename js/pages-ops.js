@@ -73,7 +73,7 @@ function renderOverview() {
   if (!tabs.some(([k]) => k === S.ov.tab)) S.ov.tab = 'agenda';
   const body = { agenda: () => `${weekCalendarHTML()}<div class="mt">${upcomingEventsHTML()}</div>`, funnel: () => funnelHTML, proj: athletesProjectionHTML, fin: ovFinanceHTML, ops: opsKpisHTML }[S.ov.tab]();
   return `
-  <div class="page-head"><div><div class="eyebrow">${DOW_FULL[TODAY.getDay()]}, ${TODAY.getDate()} de ${monthName} de ${TODAY.getFullYear()}</div><h1>Visão geral</h1><p>${ovGreeting(tasks)}</p></div>
+  <div class="page-head"><div><div class="eyebrow">${DOW_FULL[TODAY.getDay()]}, ${TODAY.getDate()} de ${monthName} de ${TODAY.getFullYear()}</div><h1>Visão geral</h1><p class="ph-keep">${ovGreeting(tasks)}</p></div>
     <div class="head-actions"><button class="btn" data-act="export-overview">${icon('download')} Exportar resumo</button></div></div>
   <div class="ov-home"><section class="panel ov-tasks">${ovTasksHTML(tasks)}</section><div class="ov-side">${ovTodayHTML()}</div></div>${ovUpcomingHTML()}
   ${S.ov.riskOpen ? `<div id="ovRisk" class="ov-risk">${dropoutRiskHTML()}</div>` : ''}
