@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.29.0 · Matrícula do zero com janeiro proporcional (10/12/2026)
+
+- **Mesma regra da matrícula pelo chat (migração 107):** na matrícula de atleta novo pelo formulário, a primeira mensalidade deixa de ser janeiro inteiro. É proporcional aos treinos que o atleta fará em janeiro a partir do primeiro treino da turma, sobre os treinos de um mês completo da grade; os treinos do recesso entre os ciclos não são cobrados. Turmas com escolha de dias contam só os dias escolhidos.
+- **A tela mostra a conta** (mensalidade, treinos de janeiro, recesso, primeiro treino) e o Pix sai com esse valor. Um Pix antigo com valor diferente não é reaproveitado.
+- **Janeiro não é cobrado de novo:** a cobrança de 2027 de quem fez a matrícula do zero começa em fevereiro.
+- **Contrato (versão inalterada):** os textos da matrícula de atleta novo (Quadro-Resumo, item 2.7 e Anexo) descrevem a primeira mensalidade proporcional.
+- **Entrada do atleta:** passa a ser o primeiro treino dele na turma, e não mais a data geral do ciclo.
+
 ## v2.28.0 · Ciclo de treinos por equipe e matrícula pelo chat para 2027 (10/12/2026)
 
 - **Primeiro e último treino de cada equipe (migração 106):** em Equipes e núcleos → equipe → Horários, o bloco "Ciclos de treino" guarda o primeiro e o último treino da equipe em cada ciclo. Em branco, vale a data geral do ciclo (2026 até 12/12; 2027 a partir de 16/01). Entre o último treino de um ciclo e o primeiro do seguinte é recesso: não conta para a mensalidade e o assistente não oferece agendamento.

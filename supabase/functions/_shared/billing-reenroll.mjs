@@ -66,8 +66,9 @@ export async function createSeasonBilling({ store, provider, reenrollmentId, tod
       fine: { value: 0, type: 'PERCENTAGE' }, interest: { value: 0, type: 'PERCENTAGE' }, discount: { value: 0, type: 'PERCENTAGE' } });
     await store.activateSubscription(sub.id, asaasSub.id);
 
-    // 2) Janeiro com o abatimento da taxa
-    const januaryBase = offer.fee_cents - feeCents;
+    // 2) Janeiro com o abatimento da taxa. Matrícula do zero (107): a primeira mensalidade paga na matrícula já é a de janeiro,
+    // proporcional aos treinos do mês; janeiro não é cobrado de novo.
+    const januaryBase = row.is_new ? 0 : offer.fee_cents - feeCents;
     let january = null;
     if (januaryBase >= 500) {
       const q = calculateQuote(januaryBase, 'PIX', policy, 0), due = januaryDue(season, dueDay, today);

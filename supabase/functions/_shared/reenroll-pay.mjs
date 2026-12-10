@@ -16,7 +16,7 @@ const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864000
 
 const view = (ctx, extra = {}) => ({
   state: 'none', paid: ctx.fee_status === 'aprovado', confirmed: !!ctx.confirmed, debt_status: ctx.debt_status || 'pendente', debt_note: ctx.debt_note || null,
-  fee_cents: ctx.fee_cents, is_new: !!ctx.is_new, athlete_name: ctx.athlete_name || null, ...extra
+  fee_cents: ctx.fee_cents, is_new: !!ctx.is_new, new_quote: ctx.new_quote || null, athlete_name: ctx.athlete_name || null, ...extra
 });
 
 async function pixOf(asaas, id) {
@@ -39,7 +39,8 @@ export async function handleReenrollPay({ store, asaas, input, today }) {
       const done = await store.markPaid(input.athleteId, ctx.asaas_payment_id, Math.round(Number(p.value) * 100));
       return view({ ...ctx, fee_status: 'aprovado', confirmed: done?.confirmed }, { state: 'paid' });
     }
-    if (String(p?.status) === 'PENDING' && String(p.dueDate || '') >= today) usable = p;
+    // Pix com valor diferente do devido (ex.: a turma ou as datas do ciclo mudaram) não é reaproveitado: sai um novo
+    if (String(p?.status) === 'PENDING' && String(p.dueDate || '') >= today && Math.round(Number(p.value) * 100) === ctx.fee_cents) usable = p;
   }
   if (usable) return view(ctx, { state: 'pending', paymentId: usable.id, invoiceUrl: usable.invoiceUrl || null, pix: await pixOf(asaas, usable.id) });
   if (action === 'state') return view(ctx);
@@ -51,7 +52,7 @@ export async function handleReenrollPay({ store, asaas, input, today }) {
   const customer = await store.customer(payer);
   const payment = await asaas('/payments', 'POST', {
     customer: customer.asaas_id, billingType: 'PIX', value: ctx.fee_cents / 100, dueDate: addDays(today, 2),
-    description: `${ctx.is_new ? 'Primeira mensalidade 2027 (janeiro)' : 'Taxa de rematrícula 2027'} - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
+    description: `${ctx.is_new ? 'Mensalidade proporcional de janeiro/2027' : 'Taxa de rematrícula 2027'} - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
     fine: { value: 0 }, interest: { value: 0 }
   });
   await store.attach(input.athleteId, payment.id);

@@ -23,7 +23,6 @@ const MISSING_LABEL = { cadastro: 'dados cadastrais', endereco: 'endereço', sau
 const isNew = a => !!a?.is_new;
 const stepTitle = (s, a) => isNew(a) && s.id === 'pagamento' ? 'Primeira mensalidade' : isNew(a) && s.id === 'revisao' ? 'Revisão e matrícula' : s.title;
 const missLabel = (m, a) => isNew(a) && m === 'pagamento' ? 'pagamento da primeira mensalidade' : MISSING_LABEL[m];
-const newFee = a => offerOf(reen(a).offer_key)?.fee_cents || 0;
 const RELATIONS = ['Mãe', 'Pai', 'Responsável legal', 'Avó', 'Avô', 'Irmã', 'Irmão', 'Tia', 'Tio', 'Cônjuge', 'Companheiro(a)', 'Filha', 'Filho', 'Amigo(a)', 'Outro parente'];
 const DECLINE_REASONS = ['Mudança de cidade', 'Horários ou dias de treino', 'Valor da mensalidade', 'Vai praticar outro esporte ou atividade', 'Saúde ou lesão', 'Insatisfação com o projeto', 'Outro motivo'];
 
@@ -1294,10 +1293,10 @@ function stepPagamento(a) {
     <div class="state ok">${icon('check')}<div><b>Taxa de rematrícula: isento.</b><br>É só continuar e concluir a rematrícula.</div></div>`;
   if (isNew(a)) return `<p class="lead">Pague a primeira mensalidade por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a matrícula é concluída em seguida.</p>
     <div class="card pix">
-      <div class="pix-amount"><span>Valor</span><b>${ctMoney(newFee(a))}</b><small>mensalidade de janeiro de 2027, com desconto de pontualidade. Não há taxa de matrícula</small></div>
+      <div class="pix-amount" id="newQuote"><span>Valor</span><b>…</b><small>Calculando a mensalidade proporcional de janeiro…</small></div>
       <div id="payBox" aria-live="polite"><p class="small muted" style="margin:10px 0 0">Preparando o pagamento…</p></div>
     </div>
-    <div class="section-note">${icon('info')}<div><b>Confirmação automática.</b> Assim que o banco avisar o pagamento, a matrícula é <b>confirmada</b> e o(a) atleta entra na turma escolhida. As mensalidades seguintes vencem a partir de fevereiro.</div></div>
+    <div class="section-note">${icon('info')}<div><b>Confirmação automática.</b> Assim que o banco avisar o pagamento, a matrícula no ciclo 2027 é <b>confirmada</b> e o(a) atleta entra na turma escolhida. As mensalidades seguintes vencem a partir de fevereiro.</div></div>
     <div class="section-note">${icon('info')}<div>Você pode desistir em até 7 dias da confirmação, com devolução integral do valor pago (contrato, item 2.7).</div></div>`;
   return `<p class="lead">Pague a taxa de rematrícula por Pix. O pagamento é confirmado automaticamente, em poucos segundos, e a rematrícula é concluída em seguida.</p>
     <div class="card pix">
@@ -1306,6 +1305,19 @@ function stepPagamento(a) {
     </div>
     <div class="section-note">${icon('info')}<div><b>Confirmação automática.</b> Sem débito de 2026 em aberto, a rematrícula é <b>confirmada</b> assim que o banco avisar o pagamento. Havendo pendência, avisamos pelos canais oficiais e a confirmação acontece depois da quitação.</div></div>
     <div class="section-note">${icon('info')}<div>Os R$ 40,00 são parte da mensalidade de janeiro paga antecipadamente: em janeiro você paga só o saldo. Em caso de desistência antes de janeiro, o valor não é devolvido, exceto nos 7 dias seguintes à confirmação ou se a turma não for formada (contrato, itens 2.4 e 2.5).</div></div>`;
+}
+/* Matrícula do zero (107): a primeira mensalidade é proporcional aos treinos de janeiro a partir do primeiro treino da turma,
+   sobre os treinos de um mês completo da grade; os do recesso entre os ciclos não são cobrados. A conta vem do servidor. */
+const nb = t => String(t).replace(/ /g, ' ');
+function newQuoteHtml(cents, q) {
+  const head = `<span>Mensalidade proporcional de janeiro</span><b>${ctMoney(cents)}</b>`;
+  if (!q || q.full || !q.held) return `${head}<small>Mensalidade de janeiro de 2027, com desconto de pontualidade. Não há taxa de matrícula.</small>`;
+  const [y, m] = String(q.month || '').split('-').map(Number), mes = MONTHS_LONG[(m || 1) - 1];
+  const d = q.start ? q.start.split('-').reverse().slice(0, 2).join('/') : '';
+  const tr = n => `${n} ${n === 1 ? 'treino' : 'treinos'}`;
+  return `${head}<small>A mensalidade é ${nb(ctMoney(q.monthly_cents))} e, em ${mes}, a grade da turma tem ${nb(tr(q.held))}.`
+    + `${q.recess ? ` ${nb(tr(q.recess))} ${q.recess === 1 ? 'fica' : 'ficam'} no recesso entre os ciclos e não ${q.recess === 1 ? 'é cobrado' : 'são cobrados'}.` : ''}`
+    + ` O primeiro treino é em ${nb(d)}, então a conta é <span style="white-space:nowrap">${ctMoney(q.monthly_cents)} × ${q.remaining} ÷ ${q.held} = ${ctMoney(cents)}</span>. Não há taxa de matrícula.</small>`;
 }
 function payBoxHtml(p) {
   if (p.state === 'paid' || p.paid) {
@@ -1350,6 +1362,7 @@ async function refreshPay(a, action = 'state', { quiet = false } = {}) {
   PAY.busyAt = 0;
   if (!$('#payBox')) return;
   PAY.last = p;
+  if (p.is_new && $('#newQuote')) $('#newQuote').innerHTML = newQuoteHtml(p.fee_cents, p.new_quote);
   box.innerHTML = payBoxHtml(p);
   bindPayBox(a);
   if (p.state === 'pending') { startPayPoll(a); return; }

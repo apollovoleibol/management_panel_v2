@@ -57,6 +57,9 @@ test('matrícula do zero (095): janeiro já pago inteiro na matrícula não é c
   assert.equal(out.status, 'criada');
   assert.equal(h.calls.filter(c => c[0] === '/payments').length, 0, 'sem cobrança de janeiro');
   assert.equal(h.calls.find(c => c[0] === '/subscriptions')[1].nextDueDate, '2027-02-10');
+  // 107: a primeira mensalidade paga agora é proporcional (menor que o plano); mesmo assim janeiro não sai de novo
+  const hp = harness({ row: { is_new: true, fee_due_cents: 6294 } }); await hp.run();
+  assert.equal(hp.calls.filter(c => c[0] === '/payments').length, 0, 'proporcional: sem cobrança do saldo de janeiro');
   // Rematrícula com a taxa registrada como valor pago (fee_due_cents = 4000): janeiro = plano − 40, como antes
   const h2 = harness({ row: { is_new: false, fee_due_cents: 4000 } }); await h2.run();
   assert.equal(h2.calls.find(c => c[0] === '/payments')[1].value, 149.9);
