@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleEnrollment, parsePlans, buildAthleteRow, cpfOk, isMinor, teamSeasons, enrollWindow, firstDueDate, CONTRACT_VERSION } from './supabase/functions/_shared/enrollment.mjs';
+import { handleEnrollment, planSlots, parsePlans, buildAthleteRow, cpfOk, isMinor, teamSeasons, enrollWindow, firstDueDate, CONTRACT_VERSION } from './supabase/functions/_shared/enrollment.mjs';
 
 const TRY = '11111111-1111-4111-8111-111111111111', TEAM = '22222222-2222-4222-8222-222222222222';
 const schedule = [{ day: 2, start: '19:00:00', end: '20:30:00' }, { day: 6, start: '09:00:00', end: '10:30:00' }];
@@ -298,4 +298,46 @@ test('turma que só volta em fevereiro, aprovada em dezembro de 2026: nada em ja
   assert.equal(pay.body.value * 100, first.cents);
   assert.match(pay.body.description, /^1ª MENSALIDADE PROPORCIONAL · Ana Souza · fevereiro\/2027: cobra só os treinos a partir da entrada em 13\/02 /);
   assert.equal(w.calls.subs[0].startDate, first.startDate);
+});
+
+// ─── Vagas por dia (10/12/2026): 25 por treino; o chat só oferece o que cabe ───
+test('planSlots: dias do plano vêm de Mensalidades → Planos; dia fixo lotado tira o plano; à escolha precisa de n dias livres', () => {
+  const plans = [{ days: 1, cents: 11990 }, { days: 2, cents: 16990 }, { days: 3, cents: 19990 }];
+  const offers = [{ freq: 1, weekdays: [1, 3, 6] }, { freq: 2, weekdays: [1, 3, 6] }, { freq: 3, weekdays: [1, 3, 6] }];
+  const free = slots => Object.fromEntries(slots.map(x => [x.days, [x.available, x.pick, x.options.join('')]]));
+  // Armstrong com vaga em tudo: 1x e 2x à escolha, 3x fixo
+  assert.deepEqual(free(planSlots({ plans, offers, days: [1, 3, 6], vagas: { capacity: 25, free: { 1: 3, 3: 10, 6: 2 } } })),
+    { 1: [true, true, '136'], 2: [true, true, '136'], 3: [true, false, '136'] });
+  // Sábado lotado: 3x some; 1x e 2x continuam (segunda e quarta)
+  assert.deepEqual(free(planSlots({ plans, offers, days: [1, 3, 6], vagas: { capacity: 25, free: { 1: 3, 3: 10, 6: 0 } } })),
+    { 1: [true, true, '136'], 2: [true, true, '136'], 3: [false, false, '136'] });
+  // Só a segunda com vaga: 1x ainda dá; 2x não
+  assert.deepEqual(free(planSlots({ plans, offers, days: [1, 3, 6], vagas: { capacity: 25, free: { 1: 1, 3: 0, 6: 0 } } })),
+    { 1: [true, true, '136'], 2: [false, true, '136'], 3: [false, false, '136'] });
+  // Adulto Misto: 1x = sexta fixa, 2x = segunda e quarta fixas (não escolhe entre os 3 dias da grade)
+  const misto = planSlots({ plans: plans.slice(0, 2), offers: [{ freq: 1, weekdays: [5] }, { freq: 2, weekdays: [1, 3] }], days: [1, 3, 5], vagas: null });
+  assert.deepEqual(free(misto), { 1: [true, false, '5'], 2: [true, false, '13'] });
+  // Sem planos do ciclo nem vagas: como antes (todos os dias da grade, escolhe quem treina menos que a grade)
+  assert.deepEqual(free(planSlots({ plans: plans.slice(0, 2), days: [2, 6] })), { 1: [true, true, '26'], 2: [true, false, '26'] });
+});
+
+test('chat com vagas: dia lotado aparece marcado, não pode ser escolhido, e a cobrança com vaga não muda', async () => {
+  const over = { team: { plans: ['1x por semana - R$ 60,00 - sem taxa de matrícula', '2x por semana - R$ 100,00 - sem taxa de matrícula'] } };
+  // Referência: o mesmo pedido sem a informação de vagas (comportamento anterior)
+  const ref = await run(world(over), { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 1, weekdays: [2] });
+  const w = world(over);
+  w.store.offers = async () => [{ freq: 1, weekdays: [2, 6], is_active: true }, { freq: 2, weekdays: [2, 6], is_active: true }];
+  w.store.dayVagas = async () => ({ capacity: 25, free: { 2: 4, 6: 0 } });
+  let r = await run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000' });
+  assert.deepEqual(r.weekdays.map(d => [d.day, d.full]), [[2, false], [6, true]]);
+  assert.deepEqual(r.plans.map(p => [p.days, p.available, p.pick]), [[1, true, true], [2, false, false]]);
+  await assert.rejects(run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 2 }), /2x por semana está sem vagas/);
+  await assert.rejects(run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 1, weekdays: [6] }), /sábado já está lotado/);
+  r = await run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000', planDays: 1, weekdays: [2] });
+  assert.deepEqual(r.options.map(o => [o.startDate, o.cents]), ref.options.map(o => [o.startDate, o.cents]), 'com vaga, mesmas datas e mesmos valores de antes');
+  await assert.rejects(run(w, { action: 'finish', ...adultForm({ planDays: 1, weekdays: [6], acceptedCents: undefined }) }), /lotado/);
+  assert.equal(w.calls.committed.length, 0, 'nada gravado nem cobrado');
+  // Equipe inteira lotada
+  w.store.dayVagas = async () => ({ capacity: 25, free: { 2: 0, 6: 0 } });
+  await assert.rejects(run(w, { action: 'options', tryoutId: TRY, whatsapp: '41999990000' }), /sem vagas no momento/);
 });

@@ -195,11 +195,17 @@ function mensPlansFromTeams() {
 function mensPlanErrors(p, team) {
   const errs = [];
   if (!(p.freq >= 1 && p.freq <= 7)) errs.push('frequência entre 1 e 7');
-  if (p.days.length !== p.freq) errs.push(`escolha ${p.freq} dia(s) da semana (marcados: ${p.days.length})`);
+  // Dias marcados = dias em que o plano pode treinar; com mais dias que a frequência, o atleta escolhe quais na matrícula
+  if (p.days.length < p.freq) errs.push(`marque pelo menos ${p.freq} ${p.freq === 1 ? 'dia' : 'dias'} (marcados: ${p.days.length})`);
   if (!(p.cents >= 500)) errs.push('informe a mensalidade');
   const teamDays = new Set((team?.schedule || []).map(s => s.day));
   const off = p.days.filter(d => teamDays.size && !teamDays.has(d));
   return { errs, warn: off.length ? `${off.map(d => MENS_WD_SHORT[d]).join(', ')} fora da grade de treinos da equipe` : '' };
+}
+// Linha de ajuda do plano: dias fixos ou "o atleta escolhe N entre ..."
+function mensPlanHint(p) {
+  if (p.days.length <= p.freq) return `Dias fixos: ${MensCore.daysText(p.days).toLowerCase()}`;
+  return `O atleta escolhe ${p.freq} entre ${MensCore.daysText(p.days).toLowerCase().replace(/ e ([^ ]+)$/, ' ou $1')}`;
 }
 function mensPlansTab() {
   const season = mensPlanSeason(); mensPlansLoad(season);
@@ -221,7 +227,7 @@ function mensPlansTab() {
           <td><select class="select" data-ms-plan="${i}" data-k="freq" ${lk}>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${p.freq === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></td>
           <td><div class="ms-days" role="group" aria-label="Dias de treino">${MENS_WD.map(d => `<button type="button" class="${p.days.includes(d) ? 'on' : ''} ${(t.schedule || []).some(s => s.day === d) ? 'in-grade' : ''}" data-act="ms-plan-day" data-i="${i}" data-d="${d}" aria-pressed="${p.days.includes(d)}" ${lk}>${MENS_WD_SHORT[d]}</button>`).join('')}</div>
             ${p.locked ? '<small class="ms-warn">Escolhido na rematrícula: preço, dias e frequência travados.</small>' : ''}
-            ${v.errs.length ? `<small class="ms-err">${esc(v.errs.join(' · '))}</small>` : v.warn ? `<small class="ms-warn">${esc(v.warn)}</small>` : `<small class="hint">${esc(MensCore.daysText(p.days))}${p.athletes != null ? ` · ${p.athletes} atleta(s)` : ''}</small>`}</td>
+            ${v.errs.length ? `<small class="ms-err">${esc(v.errs.join(' · '))}</small>` : v.warn ? `<small class="ms-warn">${esc(v.warn)}</small>` : `<small class="hint">${esc(mensPlanHint(p))}${p.athletes != null ? ` · ${p.athletes} atleta(s)` : ''}</small>`}</td>
           <td><input class="input" data-ms-plan="${i}" data-k="time" value="${esc(p.time)}" placeholder="18h–19h30" ${dis}></td>
           <td class="num"><div class="br-input-unit ms-money"><span>R$</span><input class="input" inputmode="decimal" data-ms-plan="${i}" data-k="cents" value="${esc(p.cents ? (p.cents / 100).toFixed(2).replace('.', ',') : '')}" ${lk}></div>${p.cents ? `<small class="hint ms-full" title="Valor integral, cobrado de quem paga depois do vencimento (contrato, cláusula 4.2)">em atraso: ${money(Math.round(p.cents * (100 + (MENS_CFG.policy?.punctuality || MENS_PUNCTUALITY)) / 100))}</small>` : ''}</td>
           <td class="ms-col-active"><label class="toggle" title="${p.active ? 'Plano ativo: aparece na matrícula e na rematrícula' : 'Plano desativado: não aparece para novas escolhas'}"><input type="checkbox" data-ms-plan="${i}" data-k="active" ${p.active ? 'checked' : ''} ${dis} aria-label="Plano ativo"><span></span></label></td>
@@ -233,7 +239,7 @@ function mensPlansTab() {
   };
   const total = plans.filter(p => p.active).length;
   return `<section class="ms-plans">
-    <div class="panel ms-plans-head"><div><h2>Planos ${season}</h2><p>Para cada equipe: quantas vezes por semana, em quais dias, em que horário e por quanto. É o que aparece na matrícula, na rematrícula, no contrato e no cálculo das mensalidades.</p></div>
+    <div class="panel ms-plans-head"><div><h2>Planos ${season}</h2><p>Para cada equipe: quantas vezes por semana, em quais dias, em que horário e por quanto. É o que aparece na matrícula, na rematrícula, no contrato e no cálculo das mensalidades. Marque mais dias que a frequência para o atleta escolher em quais vai treinar (ex.: 1x com segunda, quarta e sábado marcados).</p></div>
       <div class="ms-head-actions"><div class="seg" role="group" aria-label="Ciclo">${seasons.map(y => `<button class="${y === season ? 'on' : ''}" data-act="ms-plan-season" data-y="${y}">${y}</button>`).join('')}</div>
       <button class="btn primary" data-act="ms-plan-new" data-edit ${dis}>${icon('plus')} Novo plano</button></div></div>
     ${MENS_CFG.plansError ? `<div class="banner note">${icon('info')}<span>Planos montados a partir das equipes (${esc(MENS_CFG.plansError)}). Salvar fica disponível depois da migração 073.</span></div>` : ''}
@@ -263,7 +269,7 @@ async function mensPlanSave(teamId, el) {
   if (new Set(freqs).size !== freqs.length) return toast('Há duas opções ativas iguais (mesma frequência e mesmos dias).', true);
   loadingBtn(el, true);
   try {
-    const payload = list.map(p => ({ key: p.key, freq: p.freq, days: MensCore.daysText(p.days), weekdays: p.days, time_label: p.time.trim(), fee_cents: p.cents, is_active: p.active }));
+    const payload = list.map(p => ({ key: p.key, freq: p.freq, days: MensCore.planDaysText(p.days, p.freq), weekdays: p.days, time_label: p.time.trim(), fee_cents: p.cents, is_active: p.active }));
     const { data, error } = await financeDbClient().rpc('billing_plans_save', { p_season: season, p_team: teamId, p_plans: payload, p_sync_enrollment: true });
     if (error) throw error;
     MENS_CFG.plans[season] = [...all.filter(p => p.team_id !== teamId), ...(data || []).map(mensPlanFromRow)];

@@ -64,6 +64,18 @@ function makeStore(admin: any, today: string) {
       const { data, error } = await admin.from('team_cycles').select('season,starts_on,ends_on').eq('team_id', teamId);
       return error ? [] : data || [];
     },
+    // Planos do ciclo (Mensalidades → Planos): em quais dias cada frequência pode treinar
+    async offers(teamId: string, season: number) {
+      const { data, error } = await admin.from('reenroll_offers').select('freq,weekdays,day_pick,is_active').eq('team_id', teamId).eq('season', season).eq('is_active', true);
+      if (error) return [];
+      return (data || []).map((o: any) => ({ freq: Number(String(o.freq).match(/\d/)?.[0] || 0), weekdays: o.weekdays || [], day_pick: o.day_pick, is_active: o.is_active }));
+    },
+    // Vagas por dia de treino (migração 110): { capacity, free: { "6": 3, ... } }. Sem a função, não limita.
+    async dayVagas(teamId: string, season: number) {
+      const { data, error } = await admin.rpc('enroll_day_vagas', { p_team: teamId, p_season: season });
+      if (error) { console.error('enroll_day_vagas', error.message); return null; }
+      return data;
+    },
     async cancellations(teamId: string, from: string, to: string) {
       const { data } = await admin.from('v2_training_cancellations').select('training_date').eq('team_id', teamId).gte('training_date', from).lte('training_date', to).throwOnError();
       return (data || []).map((r: any) => r.training_date);
@@ -86,7 +98,10 @@ function makeStore(admin: any, today: string) {
       return (re || []).length > 0;
     },
     async commit(athlete: any, enrollment: any) {
-      const { data } = await admin.rpc('enroll_commit', { p_athlete: athlete, p_enrollment: enrollment }).throwOnError();
+      const { data, error } = await admin.rpc('enroll_commit', { p_athlete: athlete, p_enrollment: enrollment });
+      // Dia lotado na hora de gravar (trava da migração 110): mensagem para o atleta, não erro genérico
+      if (error && error.hint === 'validation') throw new UserError(error.message);
+      if (error) throw error;
       return { enrollmentId: data.enrollment_id, athleteId: data.athlete_id };
     },
     async customer(payer: any) {

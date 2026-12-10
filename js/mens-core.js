@@ -241,6 +241,14 @@ function daysText(days) {
   const lower = names.map((n, i) => i ? n.toLowerCase() : n);
   return lower.length === 1 ? lower[0] : `${lower.slice(0, -1).join(', ')} e ${lower[lower.length - 1]}`;
 }
+// Texto do plano para a rematrícula, o contrato e o chat: dias fixos ("Segunda, quarta e sábado") ou dias à escolha,
+// quando há mais dias marcados que a frequência ("1 dia à escolha: segunda, quarta ou sábado", o formato da migração 055).
+function planDaysText(days, freq) {
+  const set = [...new Set(days)];
+  if (!(freq > 0) || set.length <= freq) return daysText(set);
+  const names = set.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => WEEKDAYS[d].toLowerCase());
+  return `${freq} ${freq === 1 ? 'dia' : 'dias'} à escolha: ${names.slice(0, -1).join(', ')} ou ${names[names.length - 1]}`;
+}
 function parseDays(text) {
   const t = String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const keys = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
@@ -249,6 +257,6 @@ function parseDays(text) {
 
 return { PAID, PAYABLE, CANCELED, TILE, MONTHS, MONTHS_SHORT, KIND, AGING, WEEKDAYS, monthKey, isOverdue, businessDue, hasGrace, isPaid, isOpen, monthState, yearStates, packageMonths,
   daysLate, daysBetween, kindOf, debtAsCharge, unifyCharges, summary, aging, monthly, groupBy, brl, monthName, firstName, paidParts, paidTime, HOUR_BANDS, timing,
-  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, WA_REMINDER_PIX, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, parseDays };
+  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, WA_REMINDER_PIX, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, planDaysText, parseDays };
 })();
 if (typeof module !== 'undefined') module.exports = MensCore;

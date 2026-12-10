@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.34.0 · Planos com dias à escolha e 25 vagas por treino (10/12/2026)
+
+- **Tela de Planos sem alerta falso:** os dias marcados são os dias em que o plano pode treinar. Com tantos dias quanto a frequência, os dias são fixos; com mais dias, o atleta escolhe quais (ex.: Armstrong 1x escolhe 1 entre segunda, quarta e sábado). A linha de ajuda de cada plano diz qual é o caso.
+- **25 atletas por treino, de verdade:** a vaga conta quando o atleta escolhe o dia (rematrícula concluída ou em andamento, matrícula do zero dos últimos 7 dias, matrícula pelo chat paga ou aguardando há até 3 dias) e volta quando ele desiste ou troca de dia.
+- **Só se oferece o que cabe:** na rematrícula e na matrícula pelo chat, dia lotado aparece desabilitado e plano de dias fixos com um dia lotado fica "sem vagas". O banco recusa dia lotado mesmo se duas pessoas tentarem a última vaga ao mesmo tempo; quem já tem a vaga pode salvar de novo.
+- **Chat segue os dias de cada plano:** o Adulto Misto 1x treina só na sexta, e o 2x na segunda e na quarta, sem pedir para escolher entre os três dias da equipe.
+
 ## v2.33.0 · Listas carregam sozinhas ao rolar (10/12/2026)
 
 - **Sem clicar em "Mostrar mais":** Agendamentos, Atletas, Rematrículas e a grade de Mensalidades mostram 25 itens por vez e, ao rolar até o fim, trazem os próximos 25 sozinhas. O botão continua no fim da lista para quem navega pelo teclado.

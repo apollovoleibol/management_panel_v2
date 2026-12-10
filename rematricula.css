@@ -477,3 +477,4 @@ body.modal-open{overflow:hidden}
 .new-card h3{margin:0 0 4px}
 .new-card.is-hint{border:2px solid var(--navy);box-shadow:0 6px 18px #0b1f4a1f;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){.new-card.is-hint{animation:none}}
+.team.off,.choice.off{opacity:.5;cursor:not-allowed}

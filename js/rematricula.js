@@ -866,10 +866,24 @@ function offerVagas(o) {
   if (!days.length) return '';
   if (o.day_pick) return `<small class="vagas">Vagas por dia: ${days.map(d => `${DAY_SHORT[d] || d} ${v[d] ?? 0}`).join(' · ')}</small>`;
   const n = Math.min(...days.map(d => v[d] ?? 0));
-  return `<small class="vagas${n > 0 ? '' : ' none'}">${n > 0 ? `${vagasTxt(n)} ainda ${n === 1 ? 'disponível' : 'disponíveis'}` : 'Sem vagas no momento: a coordenação avalia caso a caso'}</small>`;
+  return `<small class="vagas${n > 0 ? '' : ' none'}">${n > 0 ? `${vagasTxt(n)} ainda ${n === 1 ? 'disponível' : 'disponíveis'}` : 'Sem vagas no momento'}</small>`;
+}
+// Dias que o atleta já ocupa nesta turma (a vaga é dele: continua podendo escolher, mesmo com o dia lotado)
+function ownDays(key) {
+  const r = reen(athlete());
+  if (!r || r.offer_key !== key || r.status === 'declinada') return [];
+  return r.train_days || offerOf(key)?.day_options || [];
+}
+// Sem vaga (migração 110): dias fixos com um dia lotado, ou à escolha sem dias livres suficientes
+function offerFull(o) {
+  const v = o.vagas || {}, days = o.day_options || Object.keys(v), mine = ownDays(o.key);
+  if (!days.length) return false;
+  const open = days.filter(d => (v[d] ?? 0) > 0 || mine.includes(d)).length;
+  return o.day_pick ? open < o.day_pick : open < days.length;
 }
 function offerCard(o, checked, current) {
-  return `<label class="team"><input type="radio" name="offer" value="${esc(o.key)}" ${checked ? 'checked' : ''}><span class="radio" aria-hidden="true"></span>
+  const off = offerFull(o);
+  return `<label class="team${off ? ' off' : ''}"><input type="radio" name="offer" value="${esc(o.key)}" ${checked && !off ? 'checked' : ''} ${off ? 'disabled' : ''}><span class="radio" aria-hidden="true"></span>
     <span><b>${esc(o.label)}${current ? '<span class="tag ok">Turma atual</span>' : ''}</b>
     <small>${esc(o.days)} · ${esc(o.time)}</small><small>${esc(o.freq)}</small>${offerVagas(o)}</span></label>`;
 }
@@ -877,9 +891,10 @@ function offerCard(o, checked, current) {
 function offerDays(key, chosenDays = []) {
   const o = offerOf(key);
   if (!o || !o.day_pick) return '';
-  const one = o.day_pick === 1, v = o.vagas || {};
+  const one = o.day_pick === 1, v = o.vagas || {}, mine = ownDays(key);
+  const full = d => (v[d] ?? 0) <= 0 && !mine.includes(d);
   return `<div class="fld q" data-f="days" style="margin-top:14px"><span class="lbl" id="lbl_days">${one ? 'Em qual dia vai treinar?' : `Em quais ${o.day_pick} dias vai treinar?`}</span>
-    <div class="chips" role="group" aria-labelledby="lbl_days" data-pick="${o.day_pick}">${o.day_options.map(d => `<label class="choice"><input type="${one ? 'radio' : 'checkbox'}" name="days" value="${d}" ${chosenDays.includes(d) ? 'checked' : ''}>${DAY_NAME[d] || d} <span class="opt">(${vagasTxt(v[d] ?? 0)})</span></label>`).join('')}</div>
+    <div class="chips" role="group" aria-labelledby="lbl_days" data-pick="${o.day_pick}">${o.day_options.map(d => `<label class="choice${full(d) ? ' off' : ''}"><input type="${one ? 'radio' : 'checkbox'}" name="days" value="${d}" ${chosenDays.includes(d) && !full(d) ? 'checked' : ''} ${full(d) ? 'disabled' : ''}>${DAY_NAME[d] || d} <span class="opt">(${mine.includes(d) ? 'sua vaga' : full(d) ? 'lotado' : vagasTxt(v[d] ?? 0)})</span></label>`).join('')}</div>
     <span class="err">${one ? 'Escolha o dia de treino.' : `Escolha ${o.day_pick} dias.`}</span></div>`;
 }
 // Equipe competitiva: a posição é obrigatória (o técnico usa para ver a composição da equipe)

@@ -189,6 +189,24 @@ async function identify({ store, input, ip }) {
   return t;
 }
 
+// Vagas por dia de treino: 25 atletas por treino da equipe (migração 110). Sem a informação, não limita.
+const isFull = (vagas, d) => !!vagas && Number(vagas.free?.[String(d)] ?? vagas.capacity ?? 1) <= 0;
+// Para cada plano da equipe (n treinos por semana): em quais dias pode treinar e se ainda cabe.
+// Os dias vêm do plano em Mensalidades → Planos (reenroll_offers do ciclo): tantos dias quanto treinos = dias fixos;
+// mais dias = o atleta escolhe (pick). Sem o plano no ciclo, valem todos os dias da grade (como antes).
+// Dias fixos com um dia lotado: plano indisponível. À escolha: precisa de pelo menos n dias com vaga.
+export function planSlots({ plans, offers = [], days, vagas }) {
+  return plans.map(p => {
+    const o = (offers || []).find(x => Number(x.freq) === p.days && x.is_active !== false && Array.isArray(x.weekdays) && x.weekdays.length);
+    let options = o ? o.weekdays.map(Number).filter(d => days.includes(d)) : days.slice();
+    if (options.length < p.days) options = days.slice(); // plano desencontrado da grade: não trava a matrícula por isso
+    const pick = p.days < options.length;
+    const open = options.filter(d => !isFull(vagas, d));
+    const available = pick ? open.length >= p.days : open.length === options.length;
+    return { ...p, options: options.sort((a, b) => a - b), pick, available };
+  });
+}
+
 async function plan({ store, tryout, today, input }) {
   if (!APPROVED.has(String(tryout.status || '').toUpperCase())) throw new UserError('Sua matrícula ainda não foi liberada pelo técnico da equipe. Assim que for aprovada, você continua por aqui.');
   if (tryout.athlete_id) throw new UserError('Este agendamento já tem uma matrícula. Entre na área do atleta com o seu Google.');
@@ -200,14 +218,23 @@ async function plan({ store, tryout, today, input }) {
   const seasons = teamSeasons(store.seasons ? await store.seasons() : [], cycles);
   const win = enrollWindow(seasons, today), fromDate = win.fromDate;
   const days = teamDays(team, fromDate);
-  const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
-  const base = { team, plans, seasons, season: win.year, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
+  // Dias de cada plano e vagas (Mensalidades → Planos e migração 110): ver planSlots.
+  const offers = store.offers ? await store.offers(team.id, win.year) : [];
+  const vagas = store.dayVagas ? await store.dayVagas(team.id, win.year) : null;
+  const slots = planSlots({ plans, offers, days, vagas });
+  const chosen0 = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
+  const chosen = chosen0 ? slots.find(x => x.days === chosen0.days) : null;
+  const base = { team, plans: slots, seasons, season: win.year, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d], full: isFull(vagas, d) })), chosen };
+  if (!slots.some(x => x.available)) throw new UserError('A equipe está sem vagas no momento (25 atletas por treino). Fale com a secretaria da Apollo.');
   if (!chosen) return { ...base, needs: 'plan' };
-  // Plano com menos treinos que os dias da equipe: o atleta escolhe em quais dias vai treinar.
-  let weekdays = days;
-  if (chosen.days < days.length) {
-    const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
+  if (!chosen.available) throw new UserError(`O plano de ${chosen.days}x por semana está sem vagas no momento. Escolha outra opção ou fale com a secretaria da Apollo.`);
+  // Plano com mais dias possíveis que treinos por semana: o atleta escolhe em quais dias vai treinar, só entre os que têm vaga.
+  let weekdays = chosen.options;
+  if (chosen.pick) {
+    const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => chosen.options.includes(d));
     if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
+    const lotado = picked.filter(d => isFull(vagas, d));
+    if (lotado.length) throw new UserError(`${lotado.map(d => WEEKDAYS[d]).join(' e ')} já ${lotado.length > 1 ? 'estão lotados' : 'está lotado'} (25 atletas). Escolha outro dia de treino.`);
     weekdays = picked.sort();
   }
   const schedule = gridOf(team, fromDate).filter(s => weekdays.includes(Number(s.day)));
@@ -264,7 +291,7 @@ export async function handleEnrollment(ctx) {
   if (input.action === 'options') {
     const p = await plan({ store, tryout, today, input });
     const head = { team: { name: p.team.name, location: p.team.location?.name || null, address: p.team.location?.address || null, coach: p.team.coach_name || null },
-      contractVersion: CONTRACT_VERSION, plans: p.plans.map(x => ({ days: x.days, monthlyCents: x.cents, label: `${x.days}x por semana` })), weekdays: p.weekdays, needs: p.needs };
+      contractVersion: CONTRACT_VERSION, plans: p.plans.map(x => ({ days: x.days, monthlyCents: x.cents, label: `${x.days}x por semana`, options: x.options, pick: x.pick, available: x.available })), weekdays: p.weekdays, needs: p.needs };
     if (p.needs) return { ...head, options: [] };
     return { ...head, planDays: p.chosen.days, monthlyCents: p.chosen.cents,
       options: p.opts.map(o => ({ startDate: o.startDate, start: hm(sessionAt(p, o.startDate).start), end: hm(sessionAt(p, o.startDate).end), cents: o.cents,

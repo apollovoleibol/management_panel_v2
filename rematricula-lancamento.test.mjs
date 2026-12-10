@@ -52,7 +52,7 @@ test('textos sem "a administração confere": a confirmação é automática', (
 test('PDF do contrato usa a mesma folha de estilo da página, e o script novo é publicado com versão nova', () => {
   assert.doesNotMatch(js, /rematricula\.css\?v=3/);
   assert.match(fnBody('printContract'), /link\[href\*="rematricula\.css"\]/);
-  assert.ok(html.includes('js/rematricula.js?v=34'));
+  assert.ok(html.includes('js/rematricula.js?v=35'));
 });
 
 test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido na tela estreita', () => {
@@ -60,7 +60,7 @@ test('Pix no celular: "Copiar código Pix" vem antes do QR, que fica recolhido n
   assert.ok(pay.indexOf('data-copy=') < pay.indexOf('${qr}'), 'copiar antes do QR');
   assert.match(pay, /matchMedia\('\(min-width: 720px\)'\)\.matches \? img/);
   assert.match(pay, /<details class="pix-qr"><summary>Vai pagar por outro aparelho\? Mostrar QR Code<\/summary>/);
-  assert.match(html, /rematricula\.css\?v=20/);
+  assert.match(html, /rematricula\.css\?v=21/);
 });
 
 test('identificação: o formulário vem antes da lista "Tenha em mãos"', () => {
