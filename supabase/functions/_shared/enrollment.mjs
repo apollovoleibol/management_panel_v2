@@ -3,9 +3,12 @@
 // Quem chama é o chatbot (sem login): o agendamento aprovado + o WhatsApp dele são a identificação,
 // com limite de tentativas. O preço nunca vem do navegador.
 import { UserError, assertPayer, assertValueWithinLimits } from './billing-guard.mjs';
-import { startOptions, quoteEnrollment, explainProration } from './enrollment-proration.mjs';
+import { startOptions, quoteEnrollment, explainProration, MONTH_NAMES } from './enrollment-proration.mjs';
 
 export const CONTRACT_VERSION = 'contrato-2027-v2'; // igual a CONTRATO_VERSION em js/contrato-2027.js
+// Ciclo da matrícula (o do contrato): desde 10/12/2026 toda matrícula pelo chat é para o ciclo 2027, mesmo feita em 2026.
+export const ENROLL_SEASON = 2027;
+const DUE_DAY = 10; // a primeira mensalidade vence no dia 10 do mês do primeiro treino (ou hoje, se esse dia já passou)
 export const APPROVED = new Set(['IN_REGISTRATION', 'APPROVED']);
 const MAX_FAILURES = 5;            // por agendamento, em 30 minutos
 const MAX_FAILURES_IP = 30;
@@ -146,19 +149,31 @@ const gridOf = (team, date) => {
 };
 const teamDays = (team, date) => [...new Set(gridOf(team, date).map(s => Number(s.day)))].sort();
 
-// Quando a família pode começar a treinar. Com o ciclo atual encerrado (recesso) ou o próximo ainda não iniciado, a primeira
-// data possível é o retorno dos treinos do ciclo seguinte (seasons.trainings_from) e a grade é a desse ciclo.
-// Ainda dentro do ciclo que vai acabar, só valem datas até o último dia de treinos (endsOn): nada no recesso e nada de janeiro
-// na grade antiga; sem data possível até lá, a opção passa a ser o retorno (resumeOn).
-// seasons: [{ year, trainings_from, trainings_until }] (datas ISO ou null).
-export function trainingWindow(seasons, today) {
-  const list = (seasons || []).map(x => ({ year: Number(x.year), from: x.trainings_from || null, until: x.trainings_until || null }));
-  const upcoming = list.filter(x => x.from && x.from > today).sort((a, b) => a.from.localeCompare(b.from))[0];
-  if (!upcoming) return { fromDate: today, endsOn: null, resumeOn: null };
-  const prev = list.find(p => p.year === upcoming.year - 1 && p.until);
-  if (prev && prev.until < today) return { fromDate: upcoming.from, endsOn: null, resumeOn: null };
-  return { fromDate: today, endsOn: prev ? prev.until : null, resumeOn: prev ? upcoming.from : null };
+// Período de treinos de cada ciclo para esta equipe: o primeiro e o último treino da equipe (team_cycles, migração 106);
+// vazio = a data geral do ciclo (seasons). Formato aceito por enrollment-proration: [{ year, trainings_from, trainings_until }].
+export function teamSeasons(seasons = [], cycles = []) {
+  const years = new Set([...(seasons || []).map(x => Number(x.year)), ...(cycles || []).map(x => Number(x.season))]);
+  return [...years].sort().map(year => {
+    const s = (seasons || []).find(x => Number(x.year) === year) || {}, c = (cycles || []).find(x => Number(x.season) === year) || {};
+    return { year, trainings_from: c.starts_on || s.trainings_from || null, trainings_until: c.ends_on || s.trainings_until || null };
+  });
 }
+
+// Primeira data possível da matrícula: o primeiro treino da equipe no ciclo da matrícula, ou hoje se o ciclo já começou.
+// Nada antes do ciclo da matrícula: quem se matricula em dezembro de 2026 começa em 2027, sem cobrança de dezembro.
+export function enrollWindow(seasons, today) {
+  const year = Math.max(ENROLL_SEASON, Number(String(today).slice(0, 4)));
+  const c = (seasons || []).find(x => Number(x.year) === year) || {};
+  const floor = c.trainings_from || `${year}-01-01`;
+  return { year, fromDate: floor > today ? floor : today, until: c.trainings_until || `${year}-12-31` };
+}
+
+// Vencimento da primeira mensalidade: dia 10 do mês do primeiro treino; se esse dia já passou, hoje.
+export function firstDueDate(startDate, today) {
+  const due = `${String(startDate).slice(0, 7)}-${String(DUE_DAY).padStart(2, '0')}`;
+  return due > today ? due : today;
+}
+const monthLabel = iso => `${MONTH_NAMES[Number(String(iso).slice(5, 7)) - 1]}/${String(iso).slice(0, 4)}`;
 
 // ---- Identificação e limites -------------------------------------------------------
 async function identify({ store, input, ip }) {
@@ -181,32 +196,28 @@ async function plan({ store, tryout, today, input }) {
   if (!team) throw new UserError('Não conseguimos identificar a equipe. Fale com a secretaria da Apollo.');
   const plans = parsePlans(team.plans);
   if (!plans.length) throw new UserError('Os planos desta equipe ainda não foram cadastrados. Fale com a secretaria da Apollo.');
-  const seasons = store.seasons ? await store.seasons() : [];
-  const win = trainingWindow(seasons, today);
-  const candidates = [win.fromDate, ...(win.endsOn && win.resumeOn ? [win.resumeOn] : [])];
-  let last = null;
-  for (const fromDate of candidates) {
-    const days = teamDays(team, fromDate);
-    const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
-    const base = { team, plans, seasons, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
-    if (!chosen) return { ...base, needs: 'plan' };
-    // Plano com menos treinos que os dias da equipe: a família escolhe em quais dias vai treinar.
-    let weekdays = days;
-    if (chosen.days < days.length) {
-      const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
-      if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
-      weekdays = picked.sort();
-    }
-    const schedule = gridOf(team, fromDate).filter(s => weekdays.includes(Number(s.day)));
-    const to = new Date(Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
-    const cancelled = await store.cancellations(team.id, fromDate, to);
-    // Os treinos do recesso (fora do período de treinos do ciclo) não contam na conta: nem previstos, nem restantes.
-    let opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, seasons, fromDate });
-    if (fromDate === win.fromDate && win.endsOn) opts = opts.filter(o => o.startDate <= win.endsOn);
-    last = { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
-    if (opts.length) { if (!opts.some(o => o.soonest)) opts[0].soonest = true; return last; }
+  const cycles = store.teamCycles ? await store.teamCycles(team.id) : [];
+  const seasons = teamSeasons(store.seasons ? await store.seasons() : [], cycles);
+  const win = enrollWindow(seasons, today), fromDate = win.fromDate;
+  const days = teamDays(team, fromDate);
+  const chosen = plans.find(p => p.days === Number(input.planDays)) || (plans.length === 1 ? plans[0] : null);
+  const base = { team, plans, seasons, season: win.year, weekdays: days.map(d => ({ day: d, name: WEEKDAYS[d] })), chosen };
+  if (!chosen) return { ...base, needs: 'plan' };
+  // Plano com menos treinos que os dias da equipe: o atleta escolhe em quais dias vai treinar.
+  let weekdays = days;
+  if (chosen.days < days.length) {
+    const picked = [...new Set((input.weekdays || []).map(Number))].filter(d => days.includes(d));
+    if (picked.length !== chosen.days) return { ...base, needs: 'weekdays' };
+    weekdays = picked.sort();
   }
-  throw new UserError('A equipe não tem treinos marcados nas próximas semanas. Fale com a secretaria da Apollo.');
+  const schedule = gridOf(team, fromDate).filter(s => weekdays.includes(Number(s.day)));
+  const to = new Date(Date.UTC(Number(fromDate.slice(0, 4)), Number(fromDate.slice(5, 7)) + 2, 0)).toISOString().slice(0, 10);
+  const cancelled = await store.cancellations(team.id, fromDate.slice(0, 8) + '01', to);
+  // Só datas dentro do ciclo da equipe; os treinos do recesso não são cobrados (ver enrollment-proration).
+  const opts = startOptions({ monthlyCents: chosen.cents, schedule, cancelled, seasons, fromDate }).filter(o => o.startDate <= win.until);
+  if (!opts.length) throw new UserError('A equipe não tem treinos marcados nas próximas semanas. Fale com a secretaria da Apollo.');
+  if (!opts.some(o => o.soonest)) opts[0].soonest = true;
+  return { ...base, schedule, weekdays: weekdays.map(d => ({ day: d, name: WEEKDAYS[d] })), cancelled, opts, needs: null };
 }
 
 const hm = v => String(v || '').slice(0, 5);
@@ -230,6 +241,7 @@ async function resume({ store, asaas, tryout, existing }) {
     resumed: true, paid, enrollmentId: existing.id, athleteId: existing.athlete_id, athleteName: existing.athlete_name || null, googleEmail: maskEmail(existing.google_email),
     welcome: { startDate: existing.start_date, start: hm(session.start), end: hm(session.end), nucleus: team.location?.name || null, address: team.location?.address || null,
       coach: team.coach_name || null, planName: `${team.name}${plan ? ` - ${plan.days}x por semana` : ''}`, monthlyCents: plan?.cents ?? null,
+      season: Number(String(existing.start_date).slice(0, 4)), firstMonth: existing.quote?.month || String(existing.start_date).slice(0, 7), dueDate: payment?.dueDate || null,
       firstPaymentCents: existing.first_cents, explanation: existing.quote ? explainProration(existing.quote) : [] },
     payment: { method, status: payment?.status || null, invoiceUrl: payment?.invoiceUrl || null, pix: pix ? { payload: pix.payload, encodedImage: pix.encodedImage, expirationDate: pix.expirationDate } : null }
   };
@@ -274,6 +286,7 @@ export async function handleEnrollment(ctx) {
   assertValueWithinLimits({ valueCents: quote.cents, baseCents: monthly });
 
   const { row, minor } = buildAthleteRow(input, today);
+  const due = firstDueDate(chosen.startDate, today);
   const method = input.method === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'PIX';
   const email = String(input.googleEmail || '').trim().toLowerCase();
   if (!emailOk(email)) throw new UserError('Informe o e-mail da conta Google que vai usar para entrar na área do atleta.');
@@ -297,9 +310,8 @@ export async function handleEnrollment(ctx) {
   try {
     const payer = { name: minor ? row.parent_name : row.full_name, doc: digits(input.payerCpf), email, phone: minor ? row.parent_phone : row.phone };
     const customer = await store.customer(payer);
-    const due = ctx.dueDate || today;
     payment = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: quote.cents / 100, dueDate: due,
-      description: `Primeira mensalidade Apollo (${quote.remaining} de ${quote.held} treinos de ${quote.month})`.slice(0, 200),
+      description: `Mensalidade proporcional de ${monthLabel(chosen.startDate)} Apollo (${quote.remaining} de ${quote.held} treinos)`.slice(0, 200),
       externalReference: enrollmentId, fine: { value: 0 }, interest: { value: 0 } });
     await store.attachPayment(enrollmentId, payment.id);
   } catch (error) {
@@ -316,13 +328,14 @@ export async function handleEnrollment(ctx) {
   // Mensalidades seguintes: a família escolhe a forma na área do atleta (mesmo fluxo das demais famílias). Falha aqui não desfaz a matrícula.
   try { await store.subscription({ athleteId, payerDoc: digits(input.payerCpf), baseCents: monthly, planDays: pl.chosen.days, startDate: chosen.startDate, teamName: team.name }); }
   catch (error) { await store.audit({ action: 'enroll_subscription_failed', athleteId, detail: { message: String(error?.message || error).slice(0, 200) } }); }
-  await store.audit({ action: 'enroll', athleteId, valueCents: quote.cents, detail: { startDate: chosen.startDate, method, remaining: quote.remaining, held: quote.held } });
+  await store.audit({ action: 'enroll', athleteId, valueCents: quote.cents, detail: { startDate: chosen.startDate, dueDate: due, method, remaining: quote.remaining, held: quote.held, recess: quote.recess } });
 
   const session = sessionAt(pl, chosen.startDate);
   const result = {
     enrollmentId, athleteId, athleteName: row.full_name, minor, googleEmail: email,
     welcome: { startDate: chosen.startDate, start: hm(session.start), end: hm(session.end), nucleus: team.location?.name || null, address: team.location?.address || null,
-      coach: team.coach_name || null, planName: `${team.name} - ${pl.chosen.days}x por semana`, monthlyCents: monthly, firstPaymentCents: quote.cents, explanation: explainProration(quote) },
+      coach: team.coach_name || null, planName: `${team.name} - ${pl.chosen.days}x por semana`, monthlyCents: monthly, season: pl.season, firstMonth: quote.month, dueDate: due,
+      firstPaymentCents: quote.cents, explanation: explainProration(quote) },
     payment: { method, invoiceUrl: payment.invoiceUrl || null, pix: pix ? { payload: pix.payload, encodedImage: pix.encodedImage, expirationDate: pix.expirationDate } : null }
   };
   return result;

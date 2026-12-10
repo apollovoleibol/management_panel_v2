@@ -59,6 +59,11 @@ function makeStore(admin: any, today: string) {
       const { data, error } = await admin.from('seasons').select('year,trainings_from,trainings_until');
       return error ? [] : data || [];
     },
+    // Primeiro e último treino da equipe em cada ciclo (migração 106). Sem a tabela, vale a data geral do ciclo.
+    async teamCycles(teamId: string) {
+      const { data, error } = await admin.from('team_cycles').select('season,starts_on,ends_on').eq('team_id', teamId);
+      return error ? [] : data || [];
+    },
     async cancellations(teamId: string, from: string, to: string) {
       const { data } = await admin.from('v2_training_cancellations').select('training_date').eq('team_id', teamId).gte('training_date', from).lte('training_date', to).throwOnError();
       return (data || []).map((r: any) => r.training_date);
@@ -128,7 +133,7 @@ Deno.serve(async request => {
   const ip = (request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || null;
   try {
     const admin = adminClient();
-    const result = await handleEnrollment({ store: makeStore(admin, today), asaas, input: { ...input, userAgent: request.headers.get('user-agent') || '' }, today, ip, dueDate: today });
+    const result = await handleEnrollment({ store: makeStore(admin, today), asaas, input: { ...input, userAgent: request.headers.get('user-agent') || '' }, today, ip });
     return response(200, result);
   } catch (e) {
     if (!(e as any)?.userFacing) console.error('enroll failed', (e as Error)?.message);

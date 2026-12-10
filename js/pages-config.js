@@ -65,8 +65,33 @@ const isAdminUser = () => !S.previewRole && (me() || {}).role === 'admin';
 const competitiveTag = t => t.competitive ? `<span class="tag nodot ${t.openPositions?.length ? 'st-ok' : 'st-warn'}" title="Equipe competitiva: só recebe agendamento para posição aberta pelo técnico">Competitiva · ${t.openPositions?.length ? t.openPositions.length + (t.openPositions.length === 1 ? ' posição aberta' : ' posições abertas') : 'sem posição aberta'}</span>` : '';
 
 let TE = null; // cópia de trabalho da equipe em edição
+// Ciclos mostrados no editor: o em andamento e os seguintes já cadastrados (seasons)
+const teamCycleYears = () => [...SEASON_DATES.keys()].filter(y => y >= (SEASON.currentYear || SEASON.year)).sort();
+function teamCyclesHTML(t) {
+  const years = teamCycleYears();
+  if (!years.length) return '';
+  const field = (y, k, label) => {
+    const own = ((t.cycles || {})[y] || {})[k] || '', g = (SEASON_DATES.get(y) || {})[k];
+    return `<div class="field" style="margin:0"><label for="teCyc${y}${k}">${label}</label><input class="input" type="date" id="teCyc${y}${k}" data-cyc="${y}" data-k="${k}" value="${esc(own)}" min="${y}-01-01" max="${y}-12-31">
+      <span class="hint">${own ? 'Data da equipe.' : g ? `Em branco: vale a data geral, ${fmtDate(parseYmd(g))}.` : 'Em branco: sem limite.'}</span></div>`;
+  };
+  return `<div class="fieldset mt" style="padding:14px"><b>Ciclos de treino</b>
+    <p class="hint" style="margin:4px 0 12px">Entre o último treino de um ciclo e o primeiro do ciclo seguinte é recesso: esses dias não contam para a mensalidade e o assistente não oferece agendamento. Não use "Sem novos testes" para o recesso.</p>
+    ${years.map(y => `<div class="lbl" style="margin:6px 0">Ciclo ${y}</div><div class="row2">${field(y, 'from', 'Primeiro treino')}${field(y, 'until', 'Último treino')}</div>`).join('')}</div>`;
+}
+function teamCyclesError(t) {
+  const years = teamCycleYears(), eff = y => ({ ...(SEASON_DATES.get(y) || {}), ...Object.fromEntries(Object.entries((t.cycles || {})[y] || {}).filter(([, v]) => v)) });
+  for (const y of years) {
+    const c = (t.cycles || {})[y] || {}, e = eff(y);
+    for (const k of ['from', 'until']) if (c[k] && String(c[k]).slice(0, 4) !== String(y)) return `Ciclo ${y}: a data precisa ser de ${y}.`;
+    if (e.from && e.until && e.from > e.until) return `Ciclo ${y}: o primeiro treino precisa ser antes do último.`;
+    const prev = years.includes(y - 1) ? eff(y - 1) : null;
+    if (prev?.until && e.from && prev.until >= e.from) return `O primeiro treino de ${y} precisa ser depois do último treino de ${y - 1}.`;
+  }
+  return '';
+}
 function teamEditor(id, tab = 'dados', preN = null) {
-  const src = id ? teamOf(id) : { id: uid('t'), name: '', category: '', desc: '', ageMin: '', ageMax: '', gender: '', n: preN || (S.tm.n !== 'all' ? S.tm.n : NUCLEI[0].id), coach: null, available: false, active: true, schedule: [], blocked: [], competitive: false, openPositions: [], isNew: true };
+  const src = id ? teamOf(id) : { id: uid('t'), name: '', category: '', desc: '', ageMin: '', ageMax: '', gender: '', n: preN || (S.tm.n !== 'all' ? S.tm.n : NUCLEI[0].id), coach: null, available: false, active: true, schedule: [], blocked: [], competitive: false, openPositions: [], cycles: {}, isNew: true };
   // Composição de planos: uma linha por frequência semanal (rótulos da equipe). Linha com atleta ativo fica travada (reajuste é feito na página Planos).
   const mine = PLANS.filter(p => p.teams.includes(src.id)), labelOf = p => p.sourceLabel || planLabel(p);
   const comp = PlanComp.rowsFromLabels(mine.map(labelOf));
@@ -94,15 +119,16 @@ function drawTeamEditor() {
   if (t.tab === 'horarios') body = `<p class="muted small" style="margin-top:0">Escolha os dias de treino e ajuste o horário de cada um. Estes horários geram a agenda semanal, as datas oferecidas pelo assistente e as horas de pagamento dos técnicos.</p>
     <div class="days-pick" role="group" aria-label="Dias de treino">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="${t.schedule.some(s => s.day === d) ? 'on' : ''}" data-act="te-day" data-day="${d}" aria-pressed="${t.schedule.some(s => s.day === d)}">${DOW[d]}</button>`).join('')}</div>
     <div class="mt">${[...t.schedule].sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7)).map(s => `<div class="sched-row"><b>${DOW_FULL[s.day].replace('-feira', '')}</b><input class="input" type="time" step="900" value="${s.start}" data-sched="${s.day}" data-k="start" aria-label="Início ${DOW_FULL[s.day]}"><span class="muted small">às</span><input class="input" type="time" step="900" value="${s.end}" data-sched="${s.day}" data-k="end" aria-label="Fim ${DOW_FULL[s.day]}"><button type="button" class="btn ghost sq" data-act="te-day" data-day="${s.day}" aria-label="Remover ${DOW_FULL[s.day]}">${icon('trash')}</button></div>`).join('') || '<div class="preview muted small">Nenhum dia selecionado. Sem horários, o assistente mostra “A definir” e a equipe não aparece na agenda.</div>'}</div>
-    <div class="hint">${t.schedule.length} treino(s) por semana · ${t.schedule.reduce((s, x) => s + Math.max(0, hoursBetween(x.start, x.end)), 0).toLocaleString('pt-BR')} h semanais</div>`;
+    <div class="hint">${t.schedule.length} treino(s) por semana · ${t.schedule.reduce((s, x) => s + Math.max(0, hoursBetween(x.start, x.end)), 0).toLocaleString('pt-BR')} h semanais</div>
+    ${teamCyclesHTML(t)}`;
   // Planos: um lugar só para editar (Mensalidades → Planos). Ao salvar lá, a lista da equipe é atualizada em todo o ecossistema
   // (Manager App, chatbot, matrícula e cadastro de atletas). Aqui fica só a leitura.
   if (t.tab === 'planos') body = `<p class="muted small" style="margin-top:0">Os planos desta equipe (treinos por semana e mensalidade) são editados em <b>Mensalidades → Planos</b>. De lá, valem para o Manager App, o chatbot, a matrícula e o cadastro de atletas.</p>
     ${t.planRows.length ? `<div class="fieldset" style="padding:10px 14px">${t.planRows.map(r => `<div class="stat-line"><span>${esc(r.days)}x por semana</span><b>R$ ${esc(r.price)}</b></div>`).join('')}</div>` : '<p class="hint">Nenhum plano cadastrado. Sem planos a equipe não recebe matrícula pelo chatbot.</p>'}
     ${seesFinance() ? `<button type="button" class="btn sm mt" data-act="goto-billing-plans">${icon('edit')} Editar em Mensalidades → Planos</button>` : ''}`;
-  if (t.tab === 'datas') body = `<p class="muted small" style="margin-top:0">Marque os dias em que o assistente não deve oferecer novos testes de ingresso. O treino continua acontecendo. Para indicar que não haverá treino, abra a data na agenda semanal.</p>
-    <div id="teCal">${miniCal({ id: 'teMcal', month: t.month, isEnabled: d => t.schedule.some(s => s.day === d.getDay()) && d >= TODAY, cls: d => t.blocked.includes(ymd(d)) ? 'block' : t.schedule.some(s => s.day === d.getDay()) ? 'train' : '' })}</div>
-    <div class="legend mt"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Treino previsto</span><span><i style="background:var(--brand-soft);border:1px solid var(--brand)"></i>Sem novos testes</span></div>
+  if (t.tab === 'datas') body = `<p class="muted small" style="margin-top:0">Marque os dias em que o assistente não deve oferecer novos testes de ingresso. <b>O treino continua acontecendo.</b> Recesso entre ciclos não se marca aqui: ele vem do primeiro e do último treino do ciclo, na aba Horários. Para indicar que um treino não vai acontecer, abra a data na agenda semanal.</p>
+    <div id="teCal">${miniCal({ id: 'teMcal', month: t.month, isEnabled: d => t.schedule.some(s => s.day === d.getDay()) && d >= TODAY && teamTrainsOn(t, ymd(d)), cls: d => !t.schedule.some(s => s.day === d.getDay()) ? '' : !teamTrainsOn(t, ymd(d)) ? 'recess' : t.blocked.includes(ymd(d)) ? 'block' : 'train' })}</div>
+    <div class="legend mt"><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Treino previsto</span><span><i style="background:var(--brand-soft);border:1px solid var(--brand)"></i>Sem novos testes</span><span><i style="background:var(--line-2);border:1px dashed var(--faint)"></i>Recesso (sem treino)</span></div>
     ${t.blocked.length ? `<div class="mt small"><b>Datas sem novos testes:</b> ${t.blocked.sort().map(d => parseYmd(d)).map(fmtDate).join(', ')}</div>` : ''}`;
   openDialog(dHead(isNew ? 'Nova equipe' : 'Equipe · Núcleo ' + esc(nucleusOf(t.n).name), isNew ? 'Cadastrar equipe' : esc(t.name) + (t.active ? '' : ' <span class="tag nodot">Inativa</span>')) +
     `<div class="tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" aria-selected="${t.tab === k}" class="${t.tab === k ? 'on' : ''}" data-act="te-tab" data-tab="${k}">${l}</button>`).join('')}</div>
@@ -113,6 +139,7 @@ function drawTeamEditor() {
     dlg.dataset.dirty = '1'; const el = e.target;
     if (el.dataset.pr) { const row = TE.planRows[Number(el.closest('[data-prow]').dataset.prow)]; if (row) row[el.dataset.pr] = el.value; }
     if (el.dataset.sched) { const s = TE.schedule.find(x => x.day === Number(el.dataset.sched)); s[el.dataset.k] = el.value; }
+    if (el.dataset.cyc) { const y = Number(el.dataset.cyc); TE.cycles[y] = { ...(TE.cycles[y] || {}), [el.dataset.k]: el.value || null }; }
     if (el.id === 'teAgeMin') { const ge = Number(el.value) >= 18 && el.value !== ''; $('#teAgeMax').disabled = ge; if (ge) $('#teAgeMax').value = ''; }
   });
   f.addEventListener('change', e => {
@@ -140,6 +167,8 @@ async function saveTeam() {
   if (TE.ageMin !== '' && TE.ageMax != null && TE.ageMax < TE.ageMin) return err('A idade máxima deve ser maior que a mínima.', 'dados');
   const bad = TE.schedule.find(s => toMin(s.end) <= toMin(s.start));
   if (bad) return err(`${DOW_FULL[bad.day]}: o fim do treino deve ser depois do início.`, 'horarios');
+  const cycleErr = teamCyclesError(TE);
+  if (cycleErr) return err(cycleErr, 'horarios');
   const { planRows, planOthers, isNew, ...data } = TE;
   const before = isNew ? null : teamOf(data.id);
   const payload = { name: data.name, category: data.category, description: data.desc,
@@ -184,6 +213,15 @@ async function saveTeam() {
     }
     for (const position of newPos) if (!oldPos.has(position)) {
       const { error } = await financeDbClient().from('team_open_positions').insert({ team_id: teamId, position });
+      if (error) throw error;
+    }
+    // Primeiro e último treino de cada ciclo (migração 106): grava só o que mudou; as duas datas vazias = volta à data geral
+    for (const y of teamCycleYears()) {
+      const was = (before?.cycles || {})[y] || {}, now = (data.cycles || {})[y] || {};
+      if ((was.from || null) === (now.from || null) && (was.until || null) === (now.until || null)) continue;
+      const { error } = !now.from && !now.until
+        ? await financeDbClient().from('team_cycles').delete().eq('team_id', teamId).eq('season', y)
+        : await financeDbClient().from('team_cycles').upsert({ team_id: teamId, season: y, starts_on: now.from || null, ends_on: now.until || null }, { onConflict: 'team_id,season' });
       if (error) throw error;
     }
     const oldDates = new Set(before?.blocked || []), newDates = new Set(data.blocked);
@@ -318,7 +356,7 @@ function packageCommit(id, v) {
 function nextDatesFor(t, n = FEEDER.datesCount) {
   const out = []; let d = new Date(TODAY);
   for (let k = 0; k < 90 && out.length < n; k++, d = addDays(d, 1)) {
-    const s = t.schedule.find(x => x.day === d.getDay()); if (!s || t.blocked.includes(ymd(d)) || t.cancelled?.includes(ymd(d))) continue;
+    const s = t.schedule.find(x => x.day === d.getDay()); if (!s || t.blocked.includes(ymd(d)) || t.cancelled?.includes(ymd(d)) || !teamTrainsOn(t, ymd(d))) continue;
     const at = new Date(d); const [h, m] = s.start.split(':').map(Number); at.setHours(h, m);
     if ((at - NOW) / 36e5 < FEEDER.minHoursAhead) continue;
     const hd = x => x.replace(':', 'h').replace(/^0(\d)/, '$1').replace(/h00$/, 'h');

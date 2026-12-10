@@ -476,3 +476,4 @@ select option:disabled{color:var(--muted)}
 .health-list li{padding:8px 0;border-bottom:1px solid var(--line-2);display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .health-list li:last-child{border-bottom:0}
 .health-list .btn{margin-left:auto}
+.mcal-grid button.recess{background:var(--line-2);color:var(--faint);border:1px dashed var(--line)}

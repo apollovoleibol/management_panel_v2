@@ -58,36 +58,44 @@ test('virada de ano: aprovado em 29/12 oferece janeiro', () => {
 test('o texto mostra a conta inteira, em português', () => {
   const t = explainProration(quoteEnrollment({ ...base, startDate: '2027-02-20' })).join(' ');
   assert.match(t, /R\$\s?100,00/); assert.match(t, /7 treinos \(8 previstos, 1 cancelado\)/);
-  assert.match(t, /20\/02\/2027/); assert.match(t, /× 2 ÷ 7 = R\$\s?28,57/); assert.match(t, /mensalidade inteira/);
+  assert.match(t, /20\/02\/2027/); assert.match(t, /×\s2\s÷\s7\s=\sR\$\s?28,57/); assert.match(t, /mensalidade inteira/);
   const full = explainProration(quoteEnrollment({ ...base, startDate: '2027-02-02' })).join(' ');
   assert.match(full, /paga a mensalidade inteira/);
 });
 
-// ── Recesso (correção de 09/12/2026): treinos fora do período de treinos do ciclo não contam ──
-const CICLOS = [{ year: 2026, trainings_from: null, trainings_until: '2026-12-12' }, { year: 2027, trainings_from: '2027-01-18', trainings_until: null }];
-const ARMSTRONG = [{ day: 1, start: '19:00', end: '20:00' }, { day: 3, start: '19:00', end: '20:00' }, { day: 6, start: '09:00', end: '10:15' }];
-test('caso real (Dandara, 09/12): 1x no sábado, começa em 12/12, último treino do ano: 1 de 2 = R$ 59,95', () => {
-  const q = quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG.filter(s => s.day === 6), seasons: CICLOS, startDate: '2026-12-12' });
-  assert.equal(q.held, 2); assert.equal(q.planned, 2); assert.equal(q.remaining, 1); assert.equal(q.cents, 5995);
-  assert.deepEqual(q.sessions, ['2026-12-12']);
-  assert.match(explainProration(q).join(' '), /2 treinos\./); assert.doesNotMatch(explainProration(q).join(' '), /previstos/);
-  // sem os ciclos, a conta antiga contava 19/12 e 26/12 (o erro): 3 de 4 = R$ 89,93
-  assert.equal(quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG.filter(s => s.day === 6), startDate: '2026-12-12' }).cents, 8993);
+// ── Recesso entre ciclos (09/12/2026) e base do mês completo (10/12/2026) ──
+// Os treinos do recesso não acontecem: não entram no que o atleta paga, mas a base continua sendo o mês completo da grade.
+const CICLOS = [{ year: 2026, trainings_from: null, trainings_until: '2026-12-12' }, { year: 2027, trainings_from: '2027-01-16', trainings_until: null }];
+const SAB = [{ day: 6, start: '10:30', end: '12:30' }];                                              // Johnson (sábado)
+const TER_QUI = [{ day: 2, start: '16:30', end: '18:00' }, { day: 4, start: '16:30', end: '18:00' }]; // Sub-17/18 Masculino
+const TER_QUI_SEX = [...TER_QUI, { day: 5, start: '15:00', end: '16:30' }];                          // 3x por semana
+test('regra de 10/12: quem começa no primeiro treino do ciclo 2027 (16/01) paga só os treinos de janeiro', () => {
+  const sab = quoteEnrollment({ monthlyCents: 10000, schedule: SAB, seasons: CICLOS, startDate: '2027-01-16' });
+  assert.deepEqual([sab.held, sab.recess, sab.remaining, sab.cents, sab.full], [5, 2, 3, 6000, false]); // 3 de 5 sábados
+  assert.deepEqual(sab.sessions, ['2027-01-16', '2027-01-23', '2027-01-30']);
+  const tq = quoteEnrollment({ monthlyCents: 10000, schedule: TER_QUI, seasons: CICLOS, startDate: '2027-01-19' });
+  assert.deepEqual([tq.held, tq.recess, tq.remaining, tq.cents], [8, 4, 4, 5000]);                     // 4 de 8
+  const tqs = quoteEnrollment({ monthlyCents: 19990, schedule: TER_QUI_SEX, seasons: CICLOS, startDate: '2027-01-19' });
+  assert.deepEqual([tqs.held, tqs.remaining, tqs.cents], [13, 6, Math.round(19990 * 6 / 13)]);        // 6 de 13
+  assert.throws(() => quoteEnrollment({ monthlyCents: 10000, schedule: SAB, seasons: CICLOS, startDate: '2027-01-09' }), /dia de treino/, '09/01 é recesso');
 });
-test('caso real (Emily, 02/12): começa no primeiro treino do mês, paga a mensalidade inteira', () => {
-  const q = quoteEnrollment({ monthlyCents: 9890, schedule: [{ day: 3, start: '18:00', end: '19:00' }], seasons: CICLOS, startDate: '2026-12-02' });
-  assert.equal(q.cents, 9890); assert.equal(q.full, true); assert.deepEqual(q.sessions, ['2026-12-02', '2026-12-09']);
+test('o texto explica o recesso e nunca fala em mensalidade inteira para janeiro', () => {
+  const t = explainProration(quoteEnrollment({ monthlyCents: 10000, schedule: SAB, seasons: CICLOS, startDate: '2027-01-16' })).join(' ');
+  assert.match(t, /em janeiro, a grade da equipe tem 5 treinos\./);
+  assert.match(t, /2 desses treinos ficam no recesso entre os ciclos e não são cobrados/);
+  assert.match(t, /×\s3\s÷\s5\s=\sR\$\s?60,00/);
+  assert.doesNotMatch(t, /paga a mensalidade inteira/);
 });
-test('janeiro: os treinos antes do retorno (18/01) não contam; quem começa no retorno paga janeiro inteiro', () => {
-  const sat = [{ day: 6, start: '09:00', end: '10:15' }];
-  const first = quoteEnrollment({ monthlyCents: 11990, schedule: ARMSTRONG, seasons: CICLOS, startDate: '2027-01-18' });
-  assert.equal(first.full, true); assert.equal(first.cents, 11990); assert.equal(first.sessions[0], '2027-01-18');
-  const late = quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2027-01-30' });
-  assert.equal(late.held, 2); assert.equal(late.remaining, 1); assert.equal(late.cents, 5995);
-  assert.throws(() => quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2027-01-09' }), /dia de treino/);
-  assert.throws(() => quoteEnrollment({ monthlyCents: 11990, schedule: sat, seasons: CICLOS, startDate: '2026-12-19' }), /dia de treino/);
+test('fim de ciclo (dezembro): 1 sábado de 4 no mês; os do recesso não são cobrados', () => {
+  const q = quoteEnrollment({ monthlyCents: 11990, schedule: SAB, seasons: CICLOS, startDate: '2026-12-12' });
+  assert.deepEqual([q.held, q.recess, q.remaining, q.cents], [4, 2, 1, 2998]);
+  assert.throws(() => quoteEnrollment({ monthlyCents: 11990, schedule: SAB, seasons: CICLOS, startDate: '2026-12-19' }), /dia de treino/);
 });
-test('opções de início em 09/12 (Armstrong 1x sábado): nenhuma data no recesso nem antes do retorno', () => {
-  const opts = startOptions({ monthlyCents: 11990, schedule: [{ day: 6, start: '09:00', end: '10:15' }], seasons: CICLOS, fromDate: '2026-12-09' });
-  assert.deepEqual(opts.map(o => [o.startDate, o.cents]), [['2026-12-12', 5995], ['2027-01-23', 11990], ['2027-01-30', 5995]]);
+test('mês completo, sem recesso: nada muda (primeiro treino = mensalidade inteira)', () => {
+  const q = quoteEnrollment({ monthlyCents: 10000, schedule: TER_QUI, seasons: CICLOS, startDate: '2027-02-02' });
+  assert.deepEqual([q.recess, q.full, q.cents], [0, true, 10000]);
+});
+test('opções de início no ciclo 2027 (sábado): 16/01, 23/01, 30/01 e o primeiro de fevereiro', () => {
+  const opts = startOptions({ monthlyCents: 10000, schedule: SAB, seasons: CICLOS, fromDate: '2027-01-16' });
+  assert.deepEqual(opts.map(o => [o.startDate, o.cents]), [['2027-01-16', 6000], ['2027-01-23', 4000], ['2027-01-30', 2000], ['2027-02-06', 10000]]);
 });

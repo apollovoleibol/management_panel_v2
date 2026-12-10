@@ -1,11 +1,13 @@
-// Primeira mensalidade proporcional da matrícula (decisão de 01/12/2026).
+// Primeira mensalidade proporcional da matrícula (decisões de 01/12/2026 e 10/12/2026).
 //
-//   valor = mensalidade × treinos restantes no mês ÷ (treinos previstos no mês − treinos cancelados)
+//   valor = mensalidade × treinos que o atleta fará no mês ÷ (treinos da grade no mês − treinos cancelados)
 //
-// "Restantes" são os treinos do mês a partir da data de início escolhida (inclusive) que não foram cancelados.
-// Treinos fora do período de treinos do ciclo (antes de seasons.trainings_from ou depois de seasons.trainings_until, o recesso)
-// não existem: não entram nem nos previstos nem nos restantes (correção de 09/12/2026).
-// Arredonda ao centavo mais próximo (metade para cima). Quem começa no primeiro treino do mês paga a mensalidade inteira.
+// A base (o divisor) é o mês completo da grade: a mensalidade vale por um mês inteiro de treinos.
+// "Que o atleta fará" são os treinos do mês a partir da data de início (inclusive), não cancelados e dentro do ciclo da equipe.
+// Treinos fora do ciclo (antes do primeiro treino ou depois do último, o recesso entre ciclos) não acontecem: não entram no que
+// o atleta paga, mas continuam na base. Ex.: ciclo que começa em 16/01, equipe de sábado: janeiro tem 5 sábados e o atleta faz 3,
+// então paga 3/5 da mensalidade, nunca janeiro inteiro (correção de 10/12/2026; antes o recesso saía também da base).
+// Arredonda ao centavo mais próximo (metade para cima). Quem começa no primeiro treino de um mês completo paga a mensalidade inteira.
 // Só datas "AAAA-MM-DD" e dias da semana (0 = domingo): sem fuso horário, igual no navegador e no servidor.
 
 const pad = n => String(n).padStart(2, '0');
@@ -50,20 +52,21 @@ export function monthSessions(schedule, year, month, cancelled = [], seasons = [
   return plannedSessions(schedule, year, month, seasons).filter(s => !off.has(s.date));
 }
 
-// Cotação para um início em `startDate` (precisa ser um dia de treino não cancelado).
+// Cotação para um início em `startDate` (precisa ser um dia de treino do ciclo, não cancelado).
 export function quoteEnrollment({ monthlyCents, schedule, cancelled = [], seasons = [], startDate }) {
   if (!Number.isInteger(monthlyCents) || monthlyCents <= 0) throw new Error('Mensalidade inválida.');
   if (!isoOk(startDate)) throw new Error('Data de início inválida.');
   const { y, m } = parts(startDate);
-  const planned = plannedSessions(schedule, y, m, seasons);
-  const held = monthSessions(schedule, y, m, cancelled, seasons);
-  if (!held.length) throw new Error('A equipe não tem treinos neste mês.');
-  const remaining = held.filter(s => s.date >= startDate);
-  if (!held.some(s => s.date === startDate)) throw new Error('A data de início precisa ser um dia de treino.');
+  const planned = plannedSessions(schedule, y, m);              // a grade do mês completo
+  const held = monthSessions(schedule, y, m, cancelled);        // a base: o mês completo menos os cancelados
+  const inCycle = monthSessions(schedule, y, m, cancelled, seasons); // os que de fato acontecem (fora do recesso)
+  if (!inCycle.length) throw new Error('A equipe não tem treinos neste mês.');
+  if (!inCycle.some(s => s.date === startDate)) throw new Error('A data de início precisa ser um dia de treino.');
+  const remaining = inCycle.filter(s => s.date >= startDate);
   const cents = Math.round(monthlyCents * remaining.length / held.length);
   return {
     startDate, month: `${y}-${pad(m)}`, monthlyCents, planned: planned.length, cancelled: planned.length - held.length,
-    held: held.length, remaining: remaining.length, cents, full: remaining.length === held.length,
+    held: held.length, recess: held.length - inCycle.length, remaining: remaining.length, cents, full: remaining.length === held.length,
     sessions: remaining.map(s => s.date)
   };
 }
@@ -87,15 +90,20 @@ export function startOptions({ monthlyCents, schedule, cancelled = [], seasons =
 const BRL = c => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(c / 100);
 const BR_DATE = iso => { const { y, m, d } = parts(iso); return `${pad(d)}/${pad(m)}/${y}`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const monthName = ym => MONTH_NAMES[Number(String(ym).slice(5, 7)) - 1] || '';
 
 // Texto que o atleta lê antes de pagar. Sempre mostra a conta inteira.
 export function explainProration(q) {
+  const mes = monthName(q.month);
   const lines = [
-    `A mensalidade é ${BRL(q.monthlyCents)} e, neste mês, a equipe terá ${plural(q.held, 'treino', 'treinos')}${q.cancelled ? ` (${q.planned} previstos, ${plural(q.cancelled, 'cancelado', 'cancelados')})` : ''}.`
+    `A mensalidade é ${BRL(q.monthlyCents)} e, em ${mes}, a grade da equipe tem ${plural(q.held, 'treino', 'treinos')}${q.cancelled ? ` (${q.planned} previstos, ${plural(q.cancelled, 'cancelado', 'cancelados')})` : ''}.`
   ];
+  if (q.recess) lines.push(`${q.recess === 1 ? '1 desses treinos fica' : `${q.recess} desses treinos ficam`} no recesso entre os ciclos e não ${q.recess === 1 ? 'é cobrado' : 'são cobrados'}.`);
   if (q.full) lines.push(`Você começa no primeiro treino do mês, então paga a mensalidade inteira: ${BRL(q.cents)}.`);
-  else lines.push(`Você começa em ${BR_DATE(q.startDate)} e fará ${plural(q.remaining, 'treino', 'treinos')} neste mês.`,
-    `Você paga só o que resta: ${BRL(q.monthlyCents)} × ${q.remaining} ÷ ${q.held} = ${BRL(q.cents)}.`);
+  else lines.push(`Você começa em ${BR_DATE(q.startDate)} e fará ${plural(q.remaining, 'treino', 'treinos')} em ${mes}.`,
+    // A conta não quebra no meio (espaços fixos): o resultado nunca fica sozinho na última linha
+    `Você paga só esses treinos: ${[BRL(q.monthlyCents), '×', q.remaining, '÷', q.held, '=', BRL(q.cents)].join(' ')}.`);
   lines.push('A partir do mês seguinte, vale a mensalidade inteira.');
   return lines;
 }

@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.28.0 · Ciclo de treinos por equipe e matrícula pelo chat para 2027 (10/12/2026)
+
+- **Primeiro e último treino de cada equipe (migração 106):** em Equipes e núcleos → equipe → Horários, o bloco "Ciclos de treino" guarda o primeiro e o último treino da equipe em cada ciclo. Em branco, vale a data geral do ciclo (2026 até 12/12; 2027 a partir de 16/01). Entre o último treino de um ciclo e o primeiro do seguinte é recesso: não conta para a mensalidade e o assistente não oferece agendamento.
+- **"Sem novos testes" não é recesso:** a aba deixa claro que o treino continua acontecendo, e o calendário mostra o recesso da equipe em cinza.
+- **Matrícula pelo chat sempre para o ciclo 2027:** nada de começar em dezembro. A primeira mensalidade é proporcional aos treinos que o atleta fará no mês de início, sobre os treinos de um mês completo da grade (ex.: equipe de sábado que começa em 16/01: 3 de 5 sábados), e vence em 10/01/2027.
+- **Ciclo 2027 começa em 16/01/2027** (antes estava 18/01).
+
 ## v2.27.0 · Conciliação com o Asaas, telas mais limpas (10/12/2026)
 
 - **Conciliação diária com o Asaas (migração 105, função asaas-reconcile):** todo dia às 06:00 o Huddle copia do Asaas, só lendo, o extrato completo (entradas, taxas, estornos, transferências, saques), todas as cobranças de qualquer origem, o saldo e o estado dos avisos (webhook). Depois compara com o que o Huddle sabe e aponta: cobrança que o Huddle não conhece, cobrança apagada no Asaas, situação ou valor diferente, mensalidade em dobro, cobrança sem atleta, movimento do extrato sem cobrança, saldo que não bate e fila de avisos pausada.

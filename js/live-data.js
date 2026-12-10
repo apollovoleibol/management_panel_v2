@@ -76,6 +76,17 @@ async function liveHeavy(force) {
 
 // Grade por ciclo: team_season_schedules (067). Preenchido em liveLoadPanel.
 let TEAM_GRADES = new Map();
+// Período de treinos de cada ciclo (migração 106): data geral (seasons) e a de cada equipe (team_cycles, em TEAMS[].cycles).
+// Entre o último treino de um ciclo e o primeiro do seguinte é recesso: sem mensalidade e sem agendamento.
+let SEASON_DATES = new Map();
+function teamCycleOf(t, year) {
+  const own = (t && t.cycles && t.cycles[year]) || {}, g = SEASON_DATES.get(Number(year)) || {};
+  return { from: own.from || g.from || null, until: own.until || g.until || null, own, general: g };
+}
+function teamTrainsOn(t, dateStr) {
+  const c = teamCycleOf(t, Number(String(dateStr).slice(0, 4)));
+  return !(c.from && dateStr < c.from) && !(c.until && dateStr > c.until);
+}
 // Grade que vale no ciclo: a da linha do ciclo (vazia se a equipe não treina no ciclo); senão teams.training_schedule.
 function liveGradeOf(team, year) {
   const row = TEAM_GRADES.get(`${team.id}|${year}`);
@@ -213,6 +224,11 @@ async function liveLoadPanel(forceHeavy = true) {
     // Grade por ciclo (migração 067). Sem a migração ou sem linha no ciclo, vale teams.training_schedule.
     TEAM_GRADES = new Map((await liveAll('team_season_schedules', 'team_id,season,schedule,active', 'team_id,season').catch(() => []))
       .map(r => [`${r.team_id}|${r.season}`, { schedule: liveTeamSchedule(r.schedule), active: r.active !== false }]));
+    const [seasonDates, cycleRows] = await Promise.all([
+      liveAll('seasons', 'year,trainings_from,trainings_until', 'year').catch(() => []),
+      liveAll('team_cycles', 'team_id,season,starts_on,ends_on', 'team_id,season').catch(() => [])]);
+    SEASON_DATES = new Map(seasonDates.map(r => [Number(r.year), { from: r.trainings_from || null, until: r.trainings_until || null }]));
+    const cyclesOf = id => Object.fromEntries(cycleRows.filter(r => r.team_id === id).map(r => [Number(r.season), { from: r.starts_on || null, until: r.ends_on || null }]));
     const positionOfTryout = new Map((await liveAll('tryouts', 'id,position').catch(() => [])).map(r => [r.id, r.position || '']));
     TEAMS = teams.map(t => ({
       competitive: competitiveOf.get(t.id) === true, openPositions: openRows.filter(r => r.team_id === t.id).map(r => r.position),
@@ -223,7 +239,7 @@ async function liveLoadPanel(forceHeavy = true) {
       available: t.available_for_booking !== false, active: t.is_active !== false,
       schedule: liveGradeOf(t, SEASON.year), baseSchedule: liveTeamSchedule(t.training_schedule),
       cycleGrade: TEAM_GRADES.has(`${t.id}|${SEASON.year}`), cycleActive: TEAM_GRADES.get(`${t.id}|${SEASON.year}`)?.active !== false, blocked: blocked.get(t.id) || [], cancelled: cancelled.get(t.id) || [],
-      cancelInfo: cancelInfo.get(t.id) || {}, changes: changesByTeam.get(t.id) || []
+      cancelInfo: cancelInfo.get(t.id) || {}, changes: changesByTeam.get(t.id) || [], cycles: cyclesOf(t.id)
     }));
     const planMap = new Map();
     let planNumber = 1;
