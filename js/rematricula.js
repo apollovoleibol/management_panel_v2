@@ -868,11 +868,12 @@ function offerVagas(o) {
   const n = Math.min(...days.map(d => v[d] ?? 0));
   return `<small class="vagas${n > 0 ? '' : ' none'}">${n > 0 ? `${vagasTxt(n)} ainda ${n === 1 ? 'disponível' : 'disponíveis'}` : 'Sem vagas no momento'}</small>`;
 }
-// Dias que o atleta já ocupa nesta turma (a vaga é dele: continua podendo escolher, mesmo com o dia lotado)
+// Dias que o atleta já ocupa nesta equipe (a vaga é dele: continua podendo escolher, mesmo com o dia lotado,
+// inclusive ao trocar de frequência, como de 1x para 2x)
 function ownDays(key) {
-  const r = reen(athlete());
-  if (!r || r.offer_key !== key || r.status === 'declinada') return [];
-  return r.train_days || offerOf(key)?.day_options || [];
+  const r = reen(athlete()), mine = r && offerOf(r.offer_key), o = offerOf(key);
+  if (!mine || !o || mine.team_id !== o.team_id || r.status === 'declinada') return [];
+  return r.train_days || mine.day_options || [];
 }
 // Sem vaga (migração 110): dias fixos com um dia lotado, ou à escolha sem dias livres suficientes
 function offerFull(o) {
