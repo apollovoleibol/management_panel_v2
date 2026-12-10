@@ -31,7 +31,10 @@ test('tela: horário dentro do seletor de dias, sem o campo de texto; lixeira al
   assert.match(cfg, /type="time" step="300" data-ms-time="\$\{i\}" data-d="\$\{d\}" data-w="0"/);
   assert.match(cfg, /time_label: MensCore\.formatTimes\(mensPlanTimes\(p, team\), p\.days\)/);
   assert.match(cfg, /término antes do início/); assert.match(cfg, /informe início e término/);
-  assert.match(css, /\.ms-plan-table \.ms-col-active,\.ms-plan-table \.row-actions\{vertical-align:middle\}/);
+  assert.match(css, /\.ms-plan-table \.ms-col-active,\.ms-plan-table \.row-actions\{vertical-align:top\}/);
+  assert.match(css, /\.ms-plan-table \.ms-col-active \.toggle\{margin-top:9px\}/, '(40 - 22) / 2: centro do toggle no centro dos campos');
+  assert.match(css, /\.ms-plan-table \.row-actions \.btn\{margin-top:4px\}/, '(40 - 32) / 2');
+  assert.match(css, /\.ms-days \.ms-dx \.ms-dx-day\{width:100%;min-width:44px;height:38px;/, '38 + 2 de borda = 40, a altura dos campos');
 });
 
 test('cartão da equipe: atletas ativos à esquerda; vagas por dia em pílulas visíveis fechado, vermelhas a 2 vagas de fechar', () => {

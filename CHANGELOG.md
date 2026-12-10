@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.37.1 · Planos: tudo na mesma linha (10/12/2026)
+
+- Os dias da semana têm a mesma altura da frequência e da mensalidade (40px).
+- O botão de ativo e a lixeira ficam centralizados nessa mesma faixa, e não mais no meio da linha quando um dia está aberto com o horário.
+
 ## v2.37.0 · Planos: dias que se abrem com o horário e vagas à vista (10/12/2026)
 
 - **Horário dentro do dia:** o dia marcado se expande num retângulo logo abaixo dele, com início e término (digitar ou escolher no relógio). Dia desmarcado volta a ser só o botão.
