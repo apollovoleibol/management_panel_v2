@@ -361,11 +361,25 @@ i.r{background:#22c55e}
 .ms-dx.in-grade .ms-dx-day{color:var(--ink)}
 .ms-dx.on .ms-dx-day{background:var(--ink);color:var(--surface,#fff)}
 .ms-dx-day:disabled{cursor:not-allowed}
-.ms-dx-time{display:flex;flex-direction:column;gap:4px;padding:6px;animation:ms-dx-open .18s ease-out}
+.ms-dx-time{display:flex;flex-direction:column;gap:4px;padding:6px;overflow:hidden}
 .ms-dx-time label{display:flex;flex-direction:column;gap:1px}
 .ms-dx-time span{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-left:2px}
 .ms-dx-time input{width:92px;height:28px;padding:2px 6px;border:1px solid var(--line);border-radius:7px;background:var(--surface,#fff);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
 .ms-dx-time input:focus{outline:2px solid color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:0;border-color:var(--ink)}
 .ms-dx-time input::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer;margin-left:2px}
-@keyframes ms-dx-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.ms-dx-time{animation:none}}
+/* Microinteração: ao marcar o dia, o botão dá um toque, o contorno pulsa, o retângulo desce e início/término entram em sequência;
+   ao desmarcar, o retângulo se recolhe antes de sumir. Só no dia clicado (MENS_CFG.dayAnim), nunca nos outros a cada redesenho. */
+.ms-dx.opening{animation:ms-dx-ring .7s ease-out}
+.ms-dx.opening .ms-dx-day{animation:ms-dx-tap .34s cubic-bezier(.34,1.56,.64,1)}
+.ms-dx.opening .ms-dx-time{animation:ms-dx-unfold .38s cubic-bezier(.22,1,.36,1) both}
+.ms-dx.opening .ms-dx-time label{animation:ms-dx-rise .32s cubic-bezier(.22,1,.36,1) both}
+.ms-dx.opening .ms-dx-time label:nth-child(1){animation-delay:.1s}
+.ms-dx.opening .ms-dx-time label:nth-child(2){animation-delay:.17s}
+.ms-dx.closing .ms-dx-time{animation:ms-dx-fold .19s cubic-bezier(.4,0,1,1) both}
+.ms-dx.closing .ms-dx-day{animation:ms-dx-tap .3s ease-out}
+@keyframes ms-dx-unfold{from{max-height:0;padding-top:0;padding-bottom:0;opacity:.4}to{max-height:120px;padding-top:6px;padding-bottom:6px;opacity:1}}
+@keyframes ms-dx-fold{from{max-height:120px;opacity:1}to{max-height:0;padding-top:0;padding-bottom:0;opacity:0}}
+@keyframes ms-dx-rise{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ms-dx-tap{0%{transform:scale(1)}35%{transform:scale(.9)}100%{transform:scale(1)}}
+@keyframes ms-dx-ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ink) 35%,transparent),0 2px 8px #0f172a14}100%{box-shadow:0 0 0 8px transparent,0 2px 8px #0f172a14}}
+@media (prefers-reduced-motion:reduce){.ms-dx.opening,.ms-dx.opening .ms-dx-day,.ms-dx.opening .ms-dx-time,.ms-dx.opening .ms-dx-time label,.ms-dx.closing .ms-dx-time,.ms-dx.closing .ms-dx-day{animation:none}}

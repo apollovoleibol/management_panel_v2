@@ -45,3 +45,15 @@ test('cartão da equipe: atletas ativos à esquerda; vagas por dia em pílulas v
   assert.match(cfg, /tone = f <= 2 \? 'full' : f <= 5 \? 'low' : ''/);
   assert.match(css, /\.ms-cap-day\.full\{border-color:var\(--brand-btn\);background:var\(--brand-btn\);color:#fff\}/);
 });
+
+test('microinteração: o horário desce ao marcar o dia e se recolhe ao desmarcar, só no dia clicado e sem movimento para quem pediu menos', () => {
+  const cfg = readFileSync('./js/mens-config.js', 'utf8'), css = readFileSync('./mensalidades.css', 'utf8');
+  assert.match(cfg, /MENS_CFG\.dayAnim = opening \? `\$\{el\.dataset\.i\}-\$\{d\}` : null; render\(\); MENS_CFG\.dayAnim = null;/, 'anima uma vez, no dia clicado');
+  assert.match(cfg, /box\.classList\.add\('closing'\); el\.disabled = true; return setTimeout\(apply, 190\);/);
+  assert.match(cfg, /prefers-reduced-motion: reduce/);
+  assert.match(css, /\.ms-dx\.opening \.ms-dx-time\{animation:ms-dx-unfold/);
+  assert.match(css, /\.ms-dx\.opening \.ms-dx-time label:nth-child\(2\)\{animation-delay:\.17s\}/, 'início e término entram em sequência');
+  assert.match(css, /\.ms-dx\.closing \.ms-dx-time\{animation:ms-dx-fold \.19s/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.ms-dx\.opening,/);
+  assert.doesNotMatch(css, /\.ms-dx-time\{[^}]*animation/, 'o retângulo não anima a cada redesenho');
+});

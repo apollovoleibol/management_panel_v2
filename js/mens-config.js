@@ -277,7 +277,7 @@ function mensDaySelector(p, i, team, lk, dis) {
   return `<div class="ms-days" role="group" aria-label="Dias e horários de treino">${MENS_WD.map(d => {
     const on = p.days.includes(d), [a, b] = times[d] || ['', ''], name = MensCore.daysText([d]);
     const grade = (team?.schedule || []).some(s => s.day === d);
-    return `<div class="ms-dx${on ? ' on' : ''}${grade ? ' in-grade' : ''}">
+    return `<div class="ms-dx${on ? ' on' : ''}${grade ? ' in-grade' : ''}${on && MENS_CFG.dayAnim === `${i}-${d}` ? ' opening' : ''}">
       <button type="button" class="ms-dx-day" data-act="ms-plan-day" data-i="${i}" data-d="${d}" aria-pressed="${on}" ${lk}>${MENS_WD_SHORT[d]}</button>
       ${on ? `<div class="ms-dx-time">
         <label><span>Início</span><input type="time" step="300" data-ms-time="${i}" data-d="${d}" data-w="0" value="${esc(a)}" aria-label="Início do treino de ${name}" ${dis}></label>
@@ -410,8 +410,18 @@ function mensConfigAction(a, el) {
     case 'ms-plan-season': MENS_CFG.season = Number(el.dataset.y); return render();
     case 'ms-plan-toggle': { const id = el.dataset.team; MENS_CFG.open.has(id) ? MENS_CFG.open.delete(id) : MENS_CFG.open.add(id); return render(); }
     case 'ms-plan-expand': if (MENS_CFG.open.size) MENS_CFG.open.clear(); else TEAMS.forEach(t => MENS_CFG.open.add(t.id)); return render();
-    case 'ms-plan-day': { const p = plans[Number(el.dataset.i)], d = Number(el.dataset.d); p.days = p.days.includes(d) ? p.days.filter(x => x !== d) : [...p.days, d]; p._dirty = true;
-      const tm = mensPlanTimes(p, teamOf(p.team_id)); if (p.days.includes(d) && !(tm[d]?.[0] && tm[d]?.[1])) tm[d] = mensGradeTime(teamOf(p.team_id), d, tm); return render(); }
+    case 'ms-plan-day': {
+      const p = plans[Number(el.dataset.i)], d = Number(el.dataset.d), opening = !p.days.includes(d);
+      const apply = () => {
+        p.days = opening ? [...p.days, d] : p.days.filter(x => x !== d); p._dirty = true;
+        const tm = mensPlanTimes(p, teamOf(p.team_id)); if (opening && !(tm[d]?.[0] && tm[d]?.[1])) tm[d] = mensGradeTime(teamOf(p.team_id), d, tm);
+        MENS_CFG.dayAnim = opening ? `${el.dataset.i}-${d}` : null; render(); MENS_CFG.dayAnim = null; // anima só o dia que acabou de abrir
+      };
+      // Fechar: o horário se recolhe antes de o dia voltar a ser só o botão
+      const box = el.closest('.ms-dx');
+      if (!opening && box?.querySelector('.ms-dx-time') && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { box.classList.add('closing'); el.disabled = true; return setTimeout(apply, 190); }
+      return apply();
+    }
     case 'ms-plan-new': return mensPlanNew();
     case 'ms-plan-sync': return mensPlanSync(el);
     case 'ms-plan-add': return mensPlanAdd(el.dataset.team);

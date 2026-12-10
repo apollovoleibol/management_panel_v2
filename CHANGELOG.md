@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.37.2 · Planos: o horário do dia abre com animação (10/12/2026)
+
+- Ao marcar um dia de treino, o botão dá um leve toque, o contorno pulsa, o retângulo do horário desce e início e término entram em sequência. Ao desmarcar, o retângulo se recolhe antes de sumir.
+- A animação roda só no dia clicado, uma vez; editar outro campo não faz os dias abertos animarem de novo. Quem pediu menos movimento no sistema não vê a animação.
+
 ## v2.37.1 · Planos: tudo na mesma linha (10/12/2026)
 
 - Os dias da semana têm a mesma altura da frequência e da mensalidade (40px).
