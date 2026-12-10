@@ -320,35 +320,37 @@ const itemValue = it => { if (it.status === 'aprovado' && it.amount != null) ret
 
 /* Usuários e permissões */
 const PAGES = [
-  { id: 'overview', label: 'Visão geral', icon: 'grid', group: 'OPERAÇÃO' },
+  // Visão geral fica sozinha no topo, sem grupo. Rotina do dia a dia em Operação; o que se ajusta de vez em quando em Cadastros
+  { id: 'overview', label: 'Visão geral', icon: 'grid', group: '' },
   { id: 'bookings', label: 'Agendamentos', icon: 'calendar', group: 'OPERAÇÃO' },
   { id: 'athletes', label: 'Atletas', icon: 'users', group: 'OPERAÇÃO' },
   // Rematrícula: mesma permissão de Atletas (derived), sem coluna própria na matriz de permissões
   { id: 'rematricula', label: 'Rematrículas 2027', icon: 'refresh', group: 'OPERAÇÃO', derived: 'athletes' },
   // Comunicados (080): vê quem vê Atletas; quem envia é decidido no servidor pelo papel
   { id: 'comunicados', label: 'Comunicados', icon: 'megaphone', group: 'OPERAÇÃO', derived: 'athletes' },
-  { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'OPERAÇÃO' },
-  { id: 'packages', label: 'Planos', icon: 'plan', group: 'OPERAÇÃO' },
+  { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'CADASTROS' },
+  { id: 'packages', label: 'Planos', icon: 'plan', group: 'CADASTROS' },
   // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
-  { id: 'uniformes', label: 'Uniformes', icon: 'shirt', group: 'OPERAÇÃO', derived: 'billing' },
-  { id: 'feeder', label: 'Chatbot Feeder', icon: 'bot', group: 'OPERAÇÃO' },
+  { id: 'uniformes', label: 'Uniformes', icon: 'shirt', group: 'CADASTROS', derived: 'billing' },
+  { id: 'feeder', label: 'Assistente (chatbot)', icon: 'bot', group: 'CADASTROS' },
+  { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },
-  { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'marketing', label: 'Planejamento', icon: 'target', group: 'MARKETING' },
   { id: 'studio', label: 'Estúdio de peças', icon: 'sparkle', group: 'MARKETING' },
   { id: 'settings', label: 'Configurações', icon: 'settings', group: 'SISTEMA', footer: true },
 ];
 // Páginas com permissão própria (as derivadas seguem outra página)
 const PERM_PAGES = PAGES.filter(p => !p.derived);
-const P = (...pairs) => Object.fromEntries(PERM_PAGES.map((p, i) => [p.id, pairs[i] || 'none']));
+// Perfis por nome da página (não pela posição): mudar a ordem do menu não troca a permissão de ninguém
+const P = given => Object.fromEntries(PERM_PAGES.map(p => [p.id, given[p.id] || 'none']));
 const ROLE_PRESETS = {
-  'Administrador': P('edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit', 'edit'),
-  'Coordenação técnica': P('view', 'edit', 'edit', 'edit', 'none', 'edit', 'none', 'none', 'none', 'none'),
-  'Financeiro': P('view', 'none', 'view', 'none', 'edit', 'none', 'edit', 'edit', 'edit', 'none'),
-  'Atendimento': P('view', 'edit', 'view', 'view', 'none', 'view', 'none', 'none', 'none', 'none'),
-  'Técnico': P('view', 'view', 'view', 'view', 'none', 'none', 'none', 'none', 'none', 'none'),
-  'Marketing': P('none', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'none', 'edit', 'edit'),
+  'Administrador': P(Object.fromEntries(PERM_PAGES.map(p => [p.id, 'edit']))),
+  'Coordenação técnica': P({ overview: 'view', bookings: 'edit', athletes: 'edit', teams: 'edit', feeder: 'edit' }),
+  'Financeiro': P({ overview: 'view', athletes: 'view', packages: 'edit', billing: 'edit', payments: 'edit', finance: 'edit' }),
+  'Atendimento': P({ overview: 'view', bookings: 'edit', athletes: 'view', teams: 'view', feeder: 'view' }),
+  'Técnico': P({ overview: 'view', bookings: 'view', athletes: 'view', teams: 'view' }),
+  'Marketing': P({ marketing: 'edit', studio: 'edit' }),
 };
 let USERS = [];
 

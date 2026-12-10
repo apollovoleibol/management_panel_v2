@@ -30,7 +30,7 @@ const GUIDE_PAGES = {
     ['Detalhes', 'Abra um plano para ver vínculos e condições. Ações de edição dependem da permissão da sua conta.', '.table-wrap, .grid']
   ],
   feeder: [
-    ['Chatbot Feeder', 'Veja quais dados de equipes e horários alimentam o assistente. A página distingue dados sincronizados de configurações ainda pendentes.', '.page-head'],
+    ['Assistente (chatbot)', 'Veja quais dados de equipes e horários alimentam o assistente. A página distingue dados sincronizados de configurações ainda pendentes.', '.page-head'],
     ['Origem dos dados', 'Abra uma equipe para conferir o dado, sua origem e onde corrigi-lo.', '.fd-team, .tabs']
   ],
   payments: [

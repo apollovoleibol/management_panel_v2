@@ -48,24 +48,24 @@ const v29 = readFileSync('huddle-v29.css', 'utf8');
 
 test('menu compacto só no computador com mouse; abre por cima da página e fecha ao escolher', () => {
   const block = css.slice(css.indexOf('@media (min-width:861px) and (hover:hover){'));
-  assert.match(block, /^@media \(min-width:861px\) and \(hover:hover\)\{\n  \.sidebar\{width:70px;/);
+  assert.match(block, /^@media \(min-width:861px\) and \(hover:hover\)\{\n  \.sidebar\{--side-ease:[^;]+;width:70px;/);
   assert.match(block, /\.sidebar~\.main\{margin-left:70px\}/, 'a página não se mexe quando o menu abre');
   assert.match(block, /\.sidebar\.expanded\{width:244px;/);
   assert.match(block, /\.sidebar:not\(\.expanded\) \.brand-a\{display:block/);
   assert.match(css, /\n\.brand \.brand-a\{display:none\}/, 'aberto, volta a marca inteira (vence o .brand img)');
   assert.match(html, /<img class="brand-a" src="assets\/apollo-a\.svg" alt="" aria-hidden="true">/);
   assert.match(main, /<span class="nav-text">\$\{p\.label\}<\/span>/, 'o nome continua no botão para leitores de tela');
-  assert.match(main, /sb\.classList\.remove\('open', 'expanded'\); sb\.classList\.add\('picked'\)/);
+  assert.match(main, /sideSet\(false\); sb\.classList\.remove\('open'\); sb\.classList\.add\('picked'\)/);
   assert.match(main, /mouseleave[\s\S]*sb\.classList\.remove\('picked'\)/);
   assert.match(main, /focusin/);
 });
 
-test('Uniformes em Operação depois de Planos; ícones de megafone, cartão do plano e camiseta', () => {
+test('Uniformes em Cadastros depois de Planos; ícones de megafone, cartão do plano e camiseta', () => {
   const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '(\w+)', group: '([^']+)'/g)].map(m => [m[1], m[2], m[3]]);
   const ids = order.map(o => o[0]);
   assert.equal(ids.indexOf('uniformes'), ids.indexOf('packages') + 1);
   const by = Object.fromEntries(order.map(o => [o[0], o]));
-  assert.equal(by.uniformes[2], 'OPERAÇÃO'); assert.equal(by.uniformes[1], 'shirt');
+  assert.equal(by.uniformes[2], 'CADASTROS'); assert.equal(by.uniformes[1], 'shirt');
   assert.equal(by.comunicados[1], 'megaphone'); assert.equal(by.packages[1], 'plan');
   const groups = order.map(o => o[2]).filter((g, i, a) => g !== a[i - 1]);
   assert.equal(new Set(groups).size, groups.length, 'cada grupo aparece uma vez só');
@@ -75,4 +75,34 @@ test('Uniformes em Operação depois de Planos; ícones de megafone, cartão do 
 test('números do menu sempre no vermelho do Huddle', () => {
   assert.match(v29, /\.nav \.count,\.nav \.count\.urgent\{background:var\(--brand-btn\);color:#fff\}/);
   assert.doesNotMatch(v29, /\.nav \.count\{background:#ffffff1f/);
+});
+
+test('organização: Visão geral sem grupo; Operação, Cadastros, Finanças e Marketing nessa ordem', () => {
+  const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '\w+', group: '([^']*)'/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(order[0], ['overview', '']);
+  assert.deepEqual([...new Set(order.slice(1).map(o => o[1]))], ['OPERAÇÃO', 'CADASTROS', 'FINANÇAS', 'MARKETING', 'SISTEMA']);
+  assert.deepEqual(order.filter(o => o[1] === 'FINANÇAS').map(o => o[0]), ['finance', 'billing', 'payments']);
+  assert.match(main, /if \(group\) html \+= `<div class="nav-label"/, 'sem rótulo vazio para a Visão geral');
+  assert.match(main, /\$\('#crumbGroup'\)\.hidden = \$\('#crumbGroup'\)\.nextElementSibling\.hidden = !cur\.group/);
+});
+
+test('perfis de acesso por nome da página: mudar a ordem do menu não troca permissão', () => {
+  assert.match(core, /const P = given => Object\.fromEntries\(PERM_PAGES\.map\(p => \[p\.id, given\[p\.id\] \|\| 'none'\]\)\)/);
+  assert.match(core, /'Financeiro': P\(\{ overview: 'view', athletes: 'view', packages: 'edit', billing: 'edit', payments: 'edit', finance: 'edit' \}\)/);
+  assert.match(core, /'Técnico': P\(\{ overview: 'view', bookings: 'view', athletes: 'view', teams: 'view' \}\)/);
+});
+
+test('animações: abre devagar em cascata, fecha rápido, e só anima no instante de abrir ou fechar', () => {
+  assert.match(css, /\.sidebar\.expanded\{width:244px;box-shadow:24px 0 60px #0007;transition:width \.34s var\(--side-ease\)/);
+  assert.match(css, /calc\(\.05s \+ var\(--i,0\) \* 14ms\)/);
+  assert.match(css, /\.sidebar\.side-anim:not\(\.expanded\) \.nav \.count\{animation:side-badge/);
+  assert.match(css, /\.nav button\.active\.enter::before\{animation:side-bar/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.sidebar,\.sidebar \*,\.sidebar \*::before,\.sidebar~\.main::after\{transition:none!important;animation:none!important\}\}/);
+  assert.match(main, /setTimeout\(\(\) => sb\.classList\.remove\('side-anim'\), 700\)/);
+});
+
+test('etiqueta do ciclo em prévia não herda a caixa .preview (padding 12px e fonte 13px)', () => {
+  assert.match(readFileSync('js/season.js', 'utf8'), /el\.classList\.toggle\('is-preview', SEASON\.preview\)/);
+  assert.match(css, /\n\.season-chip\.is-preview\{/);
+  assert.doesNotMatch(css, /\.season-chip\.preview\{/);
 });

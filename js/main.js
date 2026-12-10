@@ -3,18 +3,20 @@
 
 const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, packages: renderPackages, feeder: renderFeeder, billing: renderBilling, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
+let navLastPage = '';
 function renderNav() {
   let html = '', group = '';
   // Configurações fica no rodapé, ao lado de Sair: o menu cabe na tela sem rolagem
-  PAGES.filter(p => canView(p.id) && !p.footer).forEach(p => {
-    if (p.group !== group) { group = p.group; html += `<div class="nav-label">${group}</div>`; }
+  PAGES.filter(p => canView(p.id) && !p.footer).forEach((p, i) => {
+    if (p.group !== group) { group = p.group; if (group) html += `<div class="nav-label" style="--i:${i}">${group}</div>`; }
     const badge = p.id === 'bookings' ? BOOKINGS.filter(b => !b.archived && b.status === 'Agendado' && parseLocal(b.date) > NOW && parseLocal(b.date) - NOW <= 48 * 36e5).length : p.id === 'finance' ? (FIN_REPORTS.open ? new Set(finAlertRows().map(r => r.clientId)).size : 0) : 0;
     const urgent = p.id === 'finance' && FIN_REPORTS.open && finAlertRows().some(r => r.days > 60);
     const badgeLabel = p.id === 'bookings' ? `${badge} teste(s) nas próximas 48 horas` : `${badge} atleta(s) com mensalidade vencida${urgent ? ', alguns há mais de 60 dias' : ''}`;
-    html += `<button data-page="${p.id}" class="${S.page === p.id ? 'active' : ''}" ${S.page === p.id ? 'aria-current="page"' : ''}>${icon(p.icon)}<span class="nav-text">${p.label}</span>${!canEdit(p.id) && p.id !== 'comunicados' ? `<span class="lock" title="Somente visualização">${icon('eye')}</span>` : badge ? `<span class="count ${urgent ? 'urgent' : ''}" title="${badgeLabel}" aria-label="${badgeLabel}">${badge}</span>` : ''}</button>`;
+    html += `<button data-page="${p.id}" style="--i:${i}" class="${S.page === p.id ? `active${navLastPage !== S.page ? ' enter' : ''}` : ''}" ${S.page === p.id ? 'aria-current="page"' : ''}>${icon(p.icon)}<span class="nav-text">${p.label}</span>${!canEdit(p.id) && p.id !== 'comunicados' ? `<span class="lock" title="Somente visualização">${icon('eye')}</span>` : badge ? `<span class="count ${urgent ? 'urgent' : ''}" title="${badgeLabel}" aria-label="${badgeLabel}">${badge}</span>` : ''}</button>`;
   });
   const nav = $('#nav');
   nav.innerHTML = html;
+  navLastPage = S.page;
   navFadeBind(nav);
   nav.querySelector('button.active')?.scrollIntoView({ block: 'nearest' });
   navFade();
@@ -24,6 +26,7 @@ function renderNav() {
   const cur = PAGES.find(p => p.id === S.page);
   // O caminho no topo segue o menu: grupo / página (os títulos das páginas saíram para não repetir esta informação)
   $('#crumbGroup').textContent = cur.group.charAt(0) + cur.group.slice(1).toLowerCase();
+  $('#crumbGroup').hidden = $('#crumbGroup').nextElementSibling.hidden = !cur.group; // Visão geral não tem grupo
   $('#crumb').textContent = cur.label;
   document.title = `${cur.label} · Huddle`; // aba do navegador e leitores de tela dizem a página
 }
@@ -51,21 +54,27 @@ function render() {
   if (typeof inboxSchedule === 'function') inboxSchedule();
 }
 function go(page) { S.page = page; closeSidebar(); render(); window.scrollTo(0, 0); $('#content').focus({ preventScroll: true }); }
-function closeSidebar() { const sb = $('#sidebar'); sb.classList.remove('open', 'expanded'); sb.classList.add('picked'); clearTimeout(sideTimer); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
+function closeSidebar() { const sb = $('#sidebar'); sideSet(false); sb.classList.remove('open'); sb.classList.add('picked'); clearTimeout(sideTimer); $('#menuBtn').setAttribute('aria-expanded', 'false'); }
 /* Menu compacto (computador com mouse): só os ícones; ao passar o mouse ele se abre por cima da página e,
    ao escolher um item ou tirar o mouse, volta a fechar. "picked" segura fechado até o mouse sair do menu. */
-let sideTimer = 0;
+let sideTimer = 0, sideAnimTimer = 0;
+// Abre ou fecha o menu; "side-anim" dura o tempo das entradas animadas e sai depois, para não repetir a cada clique na página
+function sideSet(open) {
+  const sb = $('#sidebar'); if (sb.classList.contains('expanded') === open) return;
+  sb.classList.toggle('expanded', open); sb.classList.add('side-anim');
+  clearTimeout(sideAnimTimer); sideAnimTimer = setTimeout(() => sb.classList.remove('side-anim'), 700);
+}
 function sideBind() {
   const sb = $('#sidebar');
-  sb.addEventListener('mouseenter', () => { clearTimeout(sideTimer); if (!sb.classList.contains('picked')) sideTimer = setTimeout(() => sb.classList.add('expanded'), 130); });
+  sb.addEventListener('mouseenter', () => { clearTimeout(sideTimer); if (!sb.classList.contains('picked')) sideTimer = setTimeout(() => sideSet(true), 130); });
   sb.addEventListener('mouseleave', () => {
     clearTimeout(sideTimer); sb.classList.remove('picked');
     if (document.getElementById('seasonMenu')) return; // com o menu de ciclos aberto, fecha junto com ele
-    sb.classList.remove('expanded');
+    sideSet(false);
   });
   // Teclado: Tab entra no menu e ele abre; sai do menu e ele fecha
-  sb.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) sb.classList.add('expanded'); });
-  sb.addEventListener('focusout', e => { if (!sb.contains(e.relatedTarget) && !sb.matches(':hover') && !document.getElementById('seasonMenu')) sb.classList.remove('expanded'); });
+  sb.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) sideSet(true); });
+  sb.addEventListener('focusout', e => { if (!sb.contains(e.relatedTarget) && !sb.matches(':hover') && !document.getElementById('seasonMenu')) sideSet(false); });
 }
 sideBind();
 function fillViewAs() {

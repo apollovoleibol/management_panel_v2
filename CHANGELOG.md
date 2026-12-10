@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.32.0 · Menu reorganizado e com animações (10/12/2026)
+
+- **Nova organização:** Visão geral sozinha no topo; **Operação** com o dia a dia (Agendamentos, Atletas, Rematrículas, Comunicados); **Cadastros** com o que se ajusta de vez em quando (Equipes e núcleos, Planos, Uniformes e o assistente); **Finanças** na ordem de uso (Financeiro, Mensalidades, Folha dos técnicos); Marketing sem mudança.
+- **"Chatbot Feeder" passa a se chamar "Assistente (chatbot)"** no menu.
+- **Permissões dos perfis guardadas pelo nome da página**, não mais pela posição: mudar a ordem do menu não troca o acesso de ninguém (conferido perfil a perfil: nada mudou).
+- **Animações:** o menu abre com desaceleração suave e os nomes entram em cascata, de cima para baixo; fecha mais rápido e sem cascata. A marca troca com um leve zoom, os grupos viram fio, os números saltam para o ícone, a página escurece de leve atrás do menu aberto. O ícone cresce um pouco ao passar o mouse, o botão afunda ao clicar e a marca vermelha do item aberto entra de cima para baixo. Quem pede menos movimento no sistema não vê animação.
+- **Etiqueta do ciclo em prévia do tamanho certo:** com o ciclo 2027 em prévia, a etiqueta herdava o estilo das caixas de valor ("Atual / Nova") e ficava muito maior. Agora tem o mesmo tamanho em qualquer ciclo.
+
 ## v2.31.0 · Menu lateral compacto (10/12/2026)
 
 - **Menu que abre ao passar o mouse:** no computador, o menu fica fechado só com os ícones e o "A" da Apollo no topo. Ao passar o mouse, ele abre por cima da página (a página não se mexe); ao escolher um item ou tirar o mouse, volta a fechar. Pelo teclado (Tab), abre também. Fechado, o ciclo aparece só com o ano e as pendências viram um selo sobre o ícone. No celular e em telas de toque, nada muda.

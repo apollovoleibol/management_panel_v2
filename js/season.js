@@ -58,7 +58,7 @@ function seasonRenderChip() {
   if (!el) return;
   el.textContent = 'Ciclo ' + SEASON.year;
   el.hidden = false;
-  el.classList.toggle('preview', SEASON.preview);
+  el.classList.toggle('is-preview', SEASON.preview); // não usar 'preview': é a classe das caixas de valor (padding e fonte grandes)
   const admin = typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access && APOLLO_AUTH.access.role === 'admin' && SEASON.years.length > 1;
   const archived = SEASON.preview && SEASON.year < SEASON.currentYear;
   el.textContent = (archived ? 'Arquivo · ' : '') + 'Ciclo ' + SEASON.year + (SEASON.preview && !archived ? ' (prévia)' : '') + (admin ? ' ▾' : '');
@@ -109,7 +109,7 @@ async function seasonSwitch(year) {
   seasonCloseMenu();
   await liveReload();
 }
-function seasonCloseMenu() { const m = document.getElementById('seasonMenu'); if (m) m.remove(); const sb = document.getElementById('sidebar'); if (sb && !sb.matches(':hover')) sb.classList.remove('expanded'); }
+function seasonCloseMenu() { const m = document.getElementById('seasonMenu'); if (m) m.remove(); const sb = document.getElementById('sidebar'); if (sb && !sb.matches(':hover') && typeof sideSet === 'function') sideSet(false); }
 function seasonToggleMenu(ev) {
   if (ev) ev.stopPropagation();
   if (document.getElementById('seasonMenu')) return seasonCloseMenu();

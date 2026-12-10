@@ -65,25 +65,56 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 @media (max-height:460px){.nav-label{font-size:0;padding:0;height:1px;background:var(--nav-line);margin:4px 12px;flex-shrink:0}.nav-label:first-child{display:none}.nav button{height:25px}}
 .brand .brand-a{display:none}
 /* Menu compacto (computador com mouse): 70px só com os ícones; ao passar o mouse (ou navegar pelo teclado) abre por cima da página,
-   que não se mexe. Os ícones ficam no mesmo lugar aberto ou fechado (14px de margem + 12px do botão). Telas de toque seguem com o menu aberto. */
+   que não se mexe. Os ícones ficam no mesmo lugar aberto ou fechado (14px de margem + 12px do botão). Telas de toque seguem com o menu aberto.
+   Movimento: abre com desaceleração suave (.34s) e os nomes entram em cascata, de cima para baixo; fecha mais rápido (.22s) e sem cascata. */
 @media (min-width:861px) and (hover:hover){
-  .sidebar{width:70px;transition:width .18s ease,box-shadow .18s ease}
+  .sidebar{--side-ease:cubic-bezier(.22,1,.36,1);width:70px;transition:width .22s cubic-bezier(.4,0,.2,1),box-shadow .22s ease}
   .sidebar~.main{margin-left:70px}
-  .sidebar.expanded{width:244px;box-shadow:24px 0 60px #0007}
-  .sidebar :is(.nav-text,.side-who,.side-actions,.nav .lock){white-space:nowrap;transition:opacity .12s ease .06s}
-  .sidebar:not(.expanded) :is(.nav-text,.side-who,.side-actions,.nav .lock){opacity:0;pointer-events:none;transition-delay:0s}
-  /* Topo: fechado, só o "A" da Apollo e o ano do ciclo; aberto, a marca inteira */
+  .sidebar.expanded{width:244px;box-shadow:24px 0 60px #0007;transition:width .34s var(--side-ease),box-shadow .34s ease}
+  /* A página escurece de leve enquanto o menu está aberto por cima dela */
+  .sidebar~.main::after{content:"";position:fixed;inset:0 0 0 70px;z-index:25;background:#070a1f;opacity:0;pointer-events:none;transition:opacity .22s ease}
+  .sidebar.expanded~.main::after{opacity:.16;transition-duration:.34s}
+  /* Nomes, rodapé e cadeado: fecham juntos e rápido; abrem deslizando, um item depois do outro */
+  .sidebar :is(.nav-text,.side-who,.side-actions,.nav .lock){white-space:nowrap;transition:opacity .1s ease,transform .1s ease}
+  .sidebar .nav-text{display:inline-block}
+  .sidebar:not(.expanded) :is(.nav-text,.side-who,.side-actions,.nav .lock){opacity:0;transform:translateX(-8px);pointer-events:none}
+  .sidebar.expanded :is(.nav-text,.nav .lock){transition:opacity .26s ease calc(.05s + var(--i,0) * 14ms),transform .34s var(--side-ease) calc(.05s + var(--i,0) * 14ms)}
+  .sidebar.expanded :is(.side-who,.side-actions){transition:opacity .26s ease .12s,transform .34s var(--side-ease) .12s}
+  /* Topo: fechado, só o "A" da Apollo e o ano do ciclo; aberto, a marca inteira. Cada troca entra com um leve zoom */
   .sidebar .brand{padding-left:0;padding-right:0;margin:0 0 clamp(4px,.8vh,8px)}
   .sidebar:not(.expanded) .brand-row{display:none}
   .sidebar:not(.expanded) .brand-a{display:block;height:clamp(26px,3.8vh,34px);width:auto}
+  .sidebar.side-anim:not(.expanded) .brand-a{animation:side-pop .3s var(--side-ease) both}
+  .sidebar.side-anim.expanded .brand-row{animation:side-pop .36s var(--side-ease) .06s both}
   .sidebar:not(.expanded) .season-chip{font-size:0;padding:2px 7px}
+  .sidebar.side-anim:not(.expanded) .season-chip{animation:side-fade .25s ease both}
   .sidebar:not(.expanded) .season-chip::after{content:attr(data-short);font-size:10.5px}
+  .sidebar.side-anim.expanded .season-chip{animation:side-pop .34s var(--side-ease) .1s both}
   /* Fechado, os grupos viram um fio e o número de pendências vira um selo sobre o ícone */
   .sidebar:not(.expanded) .nav-label{font-size:0;padding:0;height:1px;background:var(--nav-line);margin:clamp(5px,1vh,9px) 8px}
-  .sidebar:not(.expanded) .nav-label:first-child{display:none}
+  .sidebar.side-anim:not(.expanded) .nav-label{animation:side-line .3s var(--side-ease) both}
+  .sidebar.side-anim.expanded .nav-label{animation:side-slide .34s var(--side-ease) calc(.05s + var(--i,0) * 14ms) both}
   .sidebar:not(.expanded) .nav .count{position:absolute;left:24px;top:calc(50% - 15px);margin:0;min-width:16px;height:16px;padding:0 4px;font-size:9.5px;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--nav)}
+  .sidebar.side-anim:not(.expanded) .nav .count{animation:side-badge .34s var(--side-ease) both}
+  .sidebar.side-anim.expanded .nav .count{animation:side-slide .34s var(--side-ease) calc(.08s + var(--i,0) * 14ms) both}
 }
-@media (min-width:861px) and (hover:hover) and (prefers-reduced-motion:reduce){.sidebar,.sidebar *{transition:none!important}}
+/* Microinterações do menu (todas as telas): fundo do item acende suave, o ícone cresce um pouco ao passar o mouse,
+   o botão afunda ao clicar e a marca vermelha do item aberto entra de cima para baixo (só quando a página muda).
+   As entradas com animação (marca, ciclo, grupos, selos) só rodam no instante de abrir ou fechar (classe side-anim). */
+.nav button{transition:background-color .18s ease,color .18s ease,transform .12s ease}
+.nav button svg{transition:transform .22s cubic-bezier(.22,1,.36,1),color .18s ease}
+.nav button:hover svg{transform:scale(1.1)}
+.nav button:active{transform:scale(.97)}
+.nav button.active.enter::before{animation:side-bar .38s cubic-bezier(.22,1,.36,1) both}
+.side-act{transition:background-color .18s ease,color .18s ease,transform .12s ease}
+.side-act:active{transform:scale(.92)}
+@keyframes side-pop{from{opacity:0;transform:scale(.86)}}
+@keyframes side-fade{from{opacity:0}}
+@keyframes side-slide{from{opacity:0;transform:translateX(-8px)}}
+@keyframes side-line{from{opacity:0;transform:scaleX(.2)}}
+@keyframes side-badge{0%{opacity:0;transform:scale(.4)}60%{opacity:1;transform:scale(1.15)}100%{transform:scale(1)}}
+@keyframes side-bar{from{transform:scaleY(0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sidebar,.sidebar *,.sidebar *::before,.sidebar~.main::after{transition:none!important;animation:none!important}}
 .side-user strong{display:block;color:#fff;font-size:12.5px}
 .side-user small{color:var(--nav-muted);font-size:11px}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;background:var(--surface-3);color:var(--ink-2);flex-shrink:0}
@@ -106,7 +137,7 @@ body.season-archive .topbar{box-shadow:inset 0 -3px 0 #475569;background:color-m
 .archive-banner>div{flex:1;min-width:220px;display:flex;flex-direction:column;gap:2px}
 .archive-banner span{font-size:13px;color:var(--muted)}
 .season-preview .topbar{box-shadow:inset 0 -3px 0 #b45309}
-.season-chip.preview{color:#fbbf24;border-color:#b45309;background:rgba(245,158,11,.14)}
+.season-chip.is-preview{color:#fbbf24;border-color:#b45309;background:rgba(245,158,11,.14)}
 .top-right{margin-left:auto;display:flex;align-items:center;gap:10px}
 .proto-tag{font-size:10.5px;font-weight:700;letter-spacing:.4px;color:var(--warn);background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:6px;padding:3px 8px}
 .viewas{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:4px 6px 4px 10px;background:var(--surface);font-size:12px;color:var(--muted)}
