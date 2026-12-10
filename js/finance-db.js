@@ -81,7 +81,13 @@ async function financeDbAll(table, fields, order) {
 // Linhas completas dos relatórios (sem recorte); FIN_REPORTS é o que o ciclo exibido enxerga
 let FIN_RAW = null;
 function finApplyLens() {
-  if (!FIN_RAW) return;
+  // Ciclo 2027 em diante: os dados vêm do Asaas (finance-asaas.js), sem relatório importado
+  if (typeof finAsaasLens === 'function' && finAsaasLens()) {
+    const rep = finAsaasReports();
+    for (const type of Object.keys(FIN_REPORTS)) FIN_REPORTS[type] = rep ? rep[type] : null;
+    return;
+  }
+  if (!FIN_RAW) { for (const type of Object.keys(FIN_REPORTS)) if (FIN_REPORTS[type]?.source === 'asaas') FIN_REPORTS[type] = null; return; }
   for (const type of Object.keys(FIN_REPORTS)) {
     const data = seasonLensReport(type, FIN_RAW.filter(r => r.report_type === type).map(r => r.data));
     FIN_REPORTS[type] = FIN_DB.coverage.some(c => c.report_type === type) ? { type, data, count: data.length, at: FIN_HISTORY.find(h => h.type === type)?.at } : null;
@@ -101,6 +107,7 @@ async function financeDbRefresh() {
     history.forEach(h => FIN_HISTORY.push({ id: h.id, type: h.report_type, start: h.period_start, end: h.period_end, count: h.row_count, at: h.imported_at }));
     FIN_RAW = rows;
     finApplyLens();
+    if (typeof finAsaasLoad === 'function') finAsaasLoad();
     FIN_DB.error = '';
   } catch (e) { FIN_DB.error = `Não foi possível ler os dados financeiros: ${e.message}`; throw e; }
   render();

@@ -477,3 +477,7 @@ select option:disabled{color:var(--muted)}
 .health-list li:last-child{border-bottom:0}
 .health-list .btn{margin-left:auto}
 .mcal-grid button.recess{background:var(--line-2);color:var(--faint);border:1px dashed var(--line)}
+/* Financeiro 2027 (Asaas): linha discreta com a atualização dos dados */
+.fin-sync{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;text-wrap:pretty}
+.fin-sync .icon{width:16px;height:16px;color:var(--ok)}
+.fin-sync .btn{margin-left:auto}

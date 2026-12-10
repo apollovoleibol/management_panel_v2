@@ -117,6 +117,7 @@ function renderCoachOverview() {
 const fmtStamp = iso => { if (!iso) return ''; const d = new Date(iso); return `${fmtShort(d)} às ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 // Um número principal (recebido líquido) e dois de apoio (vencido, a vencer), com a data da última importação.
 function ovFinanceHTML() {
+  if (typeof finAsaasLens === 'function' && finAsaasLens() && !finHasImports()) return `<div class="empty-cta">${icon('clock')}<p>Carregando os dados do Asaas…</p></div>`;
   if (!finHasImports()) return `<div class="empty-cta">${icon('upload')}<p><b>Importe os relatórios do Tecnofit</b> para ver aqui o recebido no mês, as mensalidades vencidas e o que ainda vai vencer.</p><button class="btn primary" data-act="ov-finance" data-tab="imports">Ir para importações</button></div>`;
   const r = finSummary(CUR_MONTH), alerts = finAlertRows();
   const overdue = alerts.reduce((s, x) => s + x.alertAmount, 0), athletes = new Set(alerts.map(x => x.clientId)).size;
@@ -126,7 +127,7 @@ function ovFinanceHTML() {
     <div class="ov-main"><div class="lbl">Recebido no mês (líquido) ${metricInfo('Recebido líquido')}</div><div class="val">${FIN_REPORTS.receivables ? money(r.net) : '—'}</div><small>${FIN_REPORTS.receivables ? `Bruto ${money(r.gross)} · taxas ${money(r.fees)} · ${r.paid.length} recebimento(s)` : 'Importe Contas a Receber'}</small></div>
     <div><div class="lbl">Mensalidades vencidas ${metricInfo('Em atraso')}</div><div class="val" style="color:${overdue ? 'var(--brand-ink)' : 'inherit'}">${FIN_REPORTS.open ? money(overdue) : '—'}</div><small>${FIN_REPORTS.open ? `${athletes} atleta(s) com atraso` : 'Importe Vendas em Aberto'}</small>${FIN_REPORTS.open && athletes ? `<button class="btn sm link" data-act="ov-finance" data-tab="alerts">Ver alertas ${icon('arrow')}</button>` : ''}</div>
     <div><div class="lbl">A vencer ${metricInfo('A vencer')}</div><div class="val">${FIN_REPORTS.open ? money(upcoming.reduce((s, x) => s + x.amount, 0)) : '—'}</div><small>${FIN_REPORTS.open ? `${upcoming.length} parcela(s) dentro do prazo` : 'Importe Vendas em Aberto'}</small></div>
-  </div><div class="ov-fin-foot"><span>Mês de referência: ${MONTHS[TODAY.getMonth()]} de ${TODAY.getFullYear()}${stamp ? ` · Tecnofit importado em ${fmtStamp(stamp)}` : ''}</span><button class="btn sm ghost" data-act="ov-finance" data-tab="summary">Abrir Financeiro ${icon('arrow')}</button></div>`;
+  </div><div class="ov-fin-foot"><span>Mês de referência: ${MONTHS[TODAY.getMonth()]} de ${TODAY.getFullYear()}${stamp ? (FIN_REPORTS.receivables?.source === 'asaas' ? ` · Asaas, atualizado em ${fmtStamp(stamp)}` : ` · Tecnofit importado em ${fmtStamp(stamp)}`) : ''}</span><button class="btn sm ghost" data-act="ov-finance" data-tab="summary">Abrir Financeiro ${icon('arrow')}</button></div>`;
 }
 // Trabalho pendente reunido num só lugar; cada item abre a lista já filtrada.
 function pendingItems() {

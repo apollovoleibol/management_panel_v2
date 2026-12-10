@@ -40,8 +40,8 @@ test('Visão geral: exceções e saúde para administração e financeiro; Tecno
   assert.match(home, /const healthMissing = h =>/, 'antes da migração, sem alarme falso');
   assert.match(home, /const TECNOFIT_ATE = '2027-01-01';/);
   assert.match(inbox, /\.\.\.\(tecnofitAtivo\(\) \? \[\['registered', 'Inserir no Tecnofit'/);
-  assert.match(inbox, /if \(!\(seesFinance\(\) && tecnofitAtivo\(\)\)\) return \[\];/);
+  assert.match(inbox, /if \(!\(seesFinance\(\) && tecnofitAtivo\(\)\)/);
   assert.match(main, /case 'ov-health': return ovHealthDialog\(el\.dataset\.k \|\| ''\);/);
   assert.match(main, /case 'ops-resolve': return opsResolve\(el\.dataset\.id\);/);
-  assert.match(html, /js\/home\.js\?v=2\.2\d\.\d/); assert.match(html, /js\/main\.js\?v=2\.2\d\.\d/); assert.match(html, /styles\.css\?v=2\d/);
+  assert.match(html, /js\/home\.js\?v=2\.[23]\d\.\d/); assert.match(html, /js\/main\.js\?v=2\.[23]\d\.\d/); assert.match(html, /styles\.css\?v=[23]\d/);
 });

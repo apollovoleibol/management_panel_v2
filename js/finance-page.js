@@ -14,7 +14,7 @@ function finWhatsappHref(phone) {
     ? `https://wa.me/55${national}` : '';
 }
 function finContactFor(row) {
-  const athlete = ATHLETES.find(a => a.active && String(a.tecnofitClientId || '') === String(row.clientId));
+  const athlete = row.athleteId ? ATHLETES.find(a => a.id === row.athleteId) : ATHLETES.find(a => a.active && String(a.tecnofitClientId || '') === String(row.clientId));
   if (!athlete) return null;
   const birth = athlete.birth ? parseYmd(athlete.birth) : null;
   const minor = birth ? birth > new Date(TODAY.getFullYear() - 18, TODAY.getMonth(), TODAY.getDate()) : isMinorTeam(teamOf(athlete.teamId));
@@ -248,7 +248,7 @@ async function openPaymentContacts() {
 }
 function finManualHtml(key) {
   const rows = FIN_MANUAL.filter(r => r.date.slice(0, 7) === key).sort((a, b) => b.date.localeCompare(a.date));
-  return `<div class="panel-pad"><p class="muted small">Despesas e outras receitas lançadas manualmente nesta sessão. Não são confundidas com o extrato nem com os recebimentos importados.</p></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th class="num">Valor</th></tr></thead><tbody>${rows.map(r => `<tr><td>${finDateLabel(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.cat)}</td><td>${r.type === 'out' ? 'Saída' : 'Entrada'}</td><td class="num">${money(r.amount)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum lançamento manual neste mês.</td></tr>'}</tbody></table></div>`;
+  return `<div class="panel-pad"><p class="muted small">Despesas e outras receitas lançadas manualmente nesta sessão. Não são confundidas com o extrato nem com os recebimentos ${typeof finAsaasLens === 'function' && finAsaasLens() ? 'do Asaas' : 'importados'}.</p></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th class="num">Valor</th></tr></thead><tbody>${rows.map(r => `<tr><td>${finDateLabel(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.cat)}</td><td>${r.type === 'out' ? 'Saída' : 'Entrada'}</td><td class="num">${money(r.amount)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum lançamento manual neste mês.</td></tr>'}</tbody></table></div>`;
 }
 function finCoverageCard(type, name) {
   const history = FIN_HISTORY.filter(h => h.type === type);
@@ -285,6 +285,7 @@ function finImportsHtml() {
     <div class="panel-pad"><h3>Histórico de importações</h3>${FIN_HISTORY.length ? FIN_HISTORY.map(h => `<div class="stat-line"><span>${esc(finReportNames[h.type])} · ${finDateLabel(h.start)} a ${finDateLabel(h.end)}</span><small>${h.count} linhas · ${new Date(h.at).toLocaleString('pt-BR')}</small></div>`).join('') : '<p class="muted">Nenhuma importação registrada no banco.</p>'}</div>`;
 }
 function renderFinanceV3() {
+  if (typeof finAsaasLens === 'function' && finAsaasLens()) return renderFinanceAsaas();
   const key = S.fin.month, summary = finSummary(key), alerts = finAlertRows();
   const asaas = typeof finAsaasHtml === 'function' && typeof seesHealth === 'function' && seesHealth();
   const tabs = [['summary', 'Resumo'], ...(asaas ? [['asaas', 'Asaas']] : []), ['receipts', 'Recebimentos'], ['statement', 'Extrato'], ['flow', 'Fluxo de caixa'], ['alerts', `Alertas ${FIN_REPORTS.open ? `(${alerts.length})` : ''}`], ['manual', 'Lançamentos'], ['imports', 'Importações']];

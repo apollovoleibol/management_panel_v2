@@ -305,7 +305,7 @@ inboxRegister('payroll', () => {
 });
 
 inboxRegister('tecnofit', () => {
-  if (!(seesFinance() && tecnofitAtivo())) return [];
+  if (!(seesFinance() && tecnofitAtivo()) || (typeof finAsaasLens === 'function' && finAsaasLens())) return [];
   const age = finImportAgeDays();
   if (!(age === null || age > 10)) return [];
   return [{ key: 'import', n: icon('upload'), title: 'Importar relatórios do Tecnofit', hint: age === null ? 'Nenhum relatório importado ainda' : `Última importação há ${age} dias: o Financeiro está desatualizado`,

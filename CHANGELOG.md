@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.30.0 · Financeiro do ciclo 2027 direto do Asaas (10/12/2026)
+
+- **Sem importar relatórios no ciclo 2027 (migração 108):** Resumo, Recebimentos, Extrato, Fluxo de caixa e Alertas leem o Asaas. As cobranças chegam na hora, pelo aviso do Asaas; o extrato e o saldo são copiados de hora em hora (antes, uma vez por dia) e também ao abrir o Financeiro, se a última cópia tiver mais de 15 minutos. Botão "Atualizar agora" para pedir a cópia na hora (só leitura).
+- **Mais dados que o Tecnofit:** cada pagamento já vem ligado ao atleta e à equipe, com forma, bruto, taxa do Asaas, líquido, data de crédito, situação e link da fatura; estornos aparecem separados; o extrato mostra o saldo após cada movimento; o Resumo mostra o saldo da conta agora.
+- **Alertas sem vínculo manual:** mensalidades vencidas já apontam o atleta e o WhatsApp de quem paga; não é mais preciso vincular cliente do Tecnofit.
+- **A aba Asaas vira "Conciliação"**, no ciclo 2027. Início, sino e contador do menu também passam a usar o Asaas no ciclo 2027.
+- **Ciclo 2026 sem mudança:** continua com os relatórios do Tecnofit, como histórico.
+
 ## v2.29.0 · Matrícula do zero com janeiro proporcional (10/12/2026)
 
 - **Mesma regra da matrícula pelo chat (migração 107):** na matrícula de atleta novo pelo formulário, a primeira mensalidade deixa de ser janeiro inteiro. É proporcional aos treinos que o atleta fará em janeiro a partir do primeiro treino da turma, sobre os treinos de um mês completo da grade; os treinos do recesso entre os ciclos não são cobrados. Turmas com escolha de dias contam só os dias escolhidos.

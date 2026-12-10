@@ -233,6 +233,7 @@ document.addEventListener('click', async e => {
     case 'fin-link-save': return finLinkAthleteSave(el.dataset.client);
     case 'fin-import': return financeImportWizard(el.dataset.report);
     case 'finance-import-commit': return financeImportCommit();
+    case 'fin-asaas-sync': return finAsaasSync();
     case 'fin-db-refresh': return financeDbRefresh().catch(e => toast(e.message, true));
     case 'finance-manual-new': return financeManualForm();
     case 'finance-manual-save': return financeManualSave();
