@@ -60,6 +60,10 @@ test('matrícula do zero (095): janeiro já pago inteiro na matrícula não é c
   // 107: a primeira mensalidade paga agora é proporcional (menor que o plano); mesmo assim janeiro não sai de novo
   const hp = harness({ row: { is_new: true, fee_due_cents: 6294 } }); await hp.run();
   assert.equal(hp.calls.filter(c => c[0] === '/payments').length, 0, 'proporcional: sem cobrança do saldo de janeiro');
+  // Equipe que começa depois de janeiro: a 1ª mensalidade (proporcional) é a do mês da entrada; a integral começa no mês seguinte
+  const hm = harness({ athlete: { ...MINOR, joined_at: '2027-03-06' }, row: { is_new: true, fee_due_cents: 5000 } }); await hm.run();
+  assert.equal(hm.calls.find(c => c[0] === '/subscriptions')[1].nextDueDate, '2027-04-10');
+  assert.equal(hm.calls.filter(c => c[0] === '/payments').length, 0);
   // Rematrícula com a taxa registrada como valor pago (fee_due_cents = 4000): janeiro = plano − 40, como antes
   const h2 = harness({ row: { is_new: false, fee_due_cents: 4000 } }); await h2.run();
   assert.equal(h2.calls.find(c => c[0] === '/payments')[1].value, 149.9);

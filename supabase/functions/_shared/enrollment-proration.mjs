@@ -91,6 +91,19 @@ const BRL = c => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 const BR_DATE = iso => { const { y, m, d } = parts(iso); return `${pad(d)}/${pad(m)}/${y}`; };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const MONTH_NAMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+// Descrição da primeira cobrança de quem acabou de se matricular (chat ou matrícula do zero), em qualquer mês.
+// Deixa claro no extrato e nos relatórios que o valor é "quebrado" de propósito: só os treinos previstos na grade do mês,
+// sem os cancelados, a partir da entrada. Da mensalidade seguinte em diante o valor é integral.
+export function firstChargeDescription({ name, startDate, remaining, held, full }) {
+  const iso = String(startDate || ''), mes = `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1] || ''}/${iso.slice(0, 4)}`;
+  const quem = String(name || '').trim() || 'atleta';
+  if (full || !(held > 0) || remaining >= held)
+    return `1ª mensalidade de atleta RECÉM-MATRICULADO(A) · ${quem} · ${mes}: entrada no 1º treino do mês, valor integral.`.slice(0, 500);
+  const dia = `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return (`1ª mensalidade PROPORCIONAL de atleta RECÉM-MATRICULADO(A) · ${quem} · ${mes}: cobra só os treinos a partir da entrada em ${dia} `
+    + `(${remaining} de ${held} treinos previstos na grade do mês, sem os cancelados). Valor quebrado de propósito; as mensalidades seguintes são integrais.`).slice(0, 500);
+}
 const monthName = ym => MONTH_NAMES[Number(String(ym).slice(5, 7)) - 1] || '';
 
 // Texto que o atleta lê antes de pagar. Sempre mostra a conta inteira.

@@ -3,7 +3,7 @@
 // Quem chama é o chatbot (sem login): o agendamento aprovado + o WhatsApp dele são a identificação,
 // com limite de tentativas. O preço nunca vem do navegador.
 import { UserError, assertPayer, assertValueWithinLimits } from './billing-guard.mjs';
-import { startOptions, quoteEnrollment, explainProration, MONTH_NAMES } from './enrollment-proration.mjs';
+import { startOptions, quoteEnrollment, explainProration, MONTH_NAMES, firstChargeDescription } from './enrollment-proration.mjs';
 
 export const CONTRACT_VERSION = 'contrato-2027-v2'; // igual a CONTRATO_VERSION em js/contrato-2027.js
 // Ciclo da matrícula (o do contrato): desde 10/12/2026 toda matrícula pelo chat é para o ciclo 2027, mesmo feita em 2026.
@@ -311,7 +311,7 @@ export async function handleEnrollment(ctx) {
     const payer = { name: minor ? row.parent_name : row.full_name, doc: digits(input.payerCpf), email, phone: minor ? row.parent_phone : row.phone };
     const customer = await store.customer(payer);
     payment = await asaas('/payments', 'POST', { customer: customer.asaas_id, billingType: method, value: quote.cents / 100, dueDate: due,
-      description: `Mensalidade proporcional de ${monthLabel(chosen.startDate)} Apollo (${quote.remaining} de ${quote.held} treinos)`.slice(0, 200),
+      description: firstChargeDescription({ name: row.full_name, startDate: chosen.startDate, remaining: quote.remaining, held: quote.held, full: quote.full }),
       externalReference: enrollmentId, fine: { value: 0 }, interest: { value: 0 } });
     await store.attachPayment(enrollmentId, payment.id);
   } catch (error) {

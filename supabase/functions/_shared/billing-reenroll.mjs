@@ -50,7 +50,11 @@ export async function createSeasonBilling({ store, provider, reenrollmentId, tod
     if (!payer.name || payer.doc.length !== 11) throw new DataError('CPF de quem paga ausente ou inválido no cadastro.');
     const policy = validatePolicy(ctx.policy.policy);
     const season = Number(row.season), dueDay = ctx.dueDay;
-    const notBefore = `${season}-02-01`;
+    // Recorrência a partir de fevereiro. Matrícula do zero (107): a primeira mensalidade (proporcional) é a do mês da entrada,
+    // que pode ser depois de janeiro se a equipe começar mais tarde; a recorrência integral começa no mês seguinte a ela.
+    const joined = row.is_new && /^\d{4}-\d{2}-\d{2}/.test(String(athlete.joined_at || '')) && String(athlete.joined_at).slice(0, 4) === String(season) ? String(athlete.joined_at) : null;
+    const after = joined ? new Date(Date.UTC(season, Number(joined.slice(5, 7)), 1)).toISOString().slice(0, 10) : null;
+    const notBefore = after && after > `${season}-02-01` ? after : `${season}-02-01`;
     const recurring = calculateQuote(offer.fee_cents, 'PIX', policy, 0);
     const description = `Mensalidade Apollo · ${athlete.full_name} · ${ctx.teamName}`.slice(0, 200);
 

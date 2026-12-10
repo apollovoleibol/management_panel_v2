@@ -49,7 +49,7 @@ function store(admin: any) {
     },
     // deno-lint-ignore no-explicit-any
     async context(row: any) {
-      const { data: athlete } = await admin.from('athletes').select('id,full_name,is_active,cpf,email,phone,parent_name,parent_cpf,parent_email,parent_phone').eq('id', row.athlete_id).maybeSingle().throwOnError();
+      const { data: athlete } = await admin.from('athletes').select('id,full_name,is_active,joined_at,cpf,email,phone,parent_name,parent_cpf,parent_email,parent_phone').eq('id', row.athlete_id).maybeSingle().throwOnError();
       const { data: offer } = await admin.from('reenroll_offers').select('key,season,team_id,freq,fee_cents').eq('key', row.offer_key).maybeSingle().throwOnError();
       const { data: team } = offer ? await admin.from('teams').select('name,available_payment_plans').eq('id', offer.team_id).maybeSingle().throwOnError() : { data: null };
       const days = offer ? Number(String(offer.freq).split('x')[0]) : 0;

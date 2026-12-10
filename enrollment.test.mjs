@@ -242,7 +242,7 @@ test('conclusão em 10/12/2026: matrícula para 2027, janeiro proporcional, venc
   const r = await run(w, { action: 'finish', ...adultForm({ startDate: '2027-01-19', planDays: 2, acceptedCents: 5000 }) }, '2026-12-10');
   const pay = w.calls.asaas.find(c => c.path === '/payments' && c.method === 'POST');
   assert.equal(pay.body.value, 50); assert.equal(pay.body.dueDate, '2027-01-10');
-  assert.match(pay.body.description, /Mensalidade proporcional de janeiro\/2027 Apollo \(4 de 8 treinos\)/);
+  assert.match(pay.body.description, /^1ª mensalidade PROPORCIONAL de atleta RECÉM-MATRICULADO\(A\) · .+ · janeiro\/2027: cobra só os treinos a partir da entrada em \d\d\/01 \(4 de 8 treinos previstos na grade do mês, sem os cancelados\)\. Valor quebrado de propósito; as mensalidades seguintes são integrais\.$/);
   assert.equal(r.welcome.season, 2027); assert.equal(r.welcome.dueDate, '2027-01-10'); assert.equal(r.welcome.firstMonth, '2027-01');
   assert.equal(w.calls.committed[0].athlete.joined_at, '2027-01-19');
   assert.equal(w.calls.subs[0].startDate, '2027-01-19', 'a recorrência começa no mês seguinte (not_before = 01/02/2027)');

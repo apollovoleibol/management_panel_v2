@@ -2,6 +2,7 @@
 // A família se identifica pela sessão da rematrícula (token). A cobrança é única por atleta: enquanto houver Pix válido ele é reaproveitado,
 // e o pagamento é conferido no Asaas (consulta direta) antes de dar a taxa como paga. Nada financeiro de outro atleta é devolvido.
 import { UserError } from './billing-guard.mjs';
+import { firstChargeDescription } from './enrollment-proration.mjs';
 
 const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 const digits = v => String(v ?? '').replace(/\D/g, '');
@@ -52,7 +53,8 @@ export async function handleReenrollPay({ store, asaas, input, today }) {
   const customer = await store.customer(payer);
   const payment = await asaas('/payments', 'POST', {
     customer: customer.asaas_id, billingType: 'PIX', value: ctx.fee_cents / 100, dueDate: addDays(today, 2),
-    description: `${ctx.is_new ? 'Mensalidade proporcional de janeiro/2027' : 'Taxa de rematrícula 2027'} - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
+    description: ctx.is_new ? firstChargeDescription({ name: ctx.athlete_name, startDate: ctx.new_quote?.start, remaining: ctx.new_quote?.remaining, held: ctx.new_quote?.held, full: ctx.new_quote?.full ?? true })
+      : `Taxa de rematrícula 2027 - ${ctx.athlete_name || 'atleta'}`.slice(0, 500), externalReference: `reenroll:${ctx.reenrollment_id}`,
     fine: { value: 0 }, interest: { value: 0 }
   });
   await store.attach(input.athleteId, payment.id);

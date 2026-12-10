@@ -34,7 +34,7 @@ test('formulário: a posição é obrigatória na equipe competitiva', () => {
   assert.ok(js.includes("offerOf(reen(a).offer_key)?.competitive && !reen(a).position"));
   assert.ok(js.includes("if (o?.competitive) {") && js.includes("Escolha a posição em que joga."));
   assert.ok(js.includes('<div id="offerPos">'));
-  assert.match(html, /js\/rematricula\.js\?v=32/);
+  assert.match(html, /js\/rematricula\.js\?v=34/);
 });
 
 test('reversão e verificação existem', () => {
