@@ -242,7 +242,7 @@ test('conclusão em 10/12/2026: matrícula para 2027, janeiro proporcional, venc
   const r = await run(w, { action: 'finish', ...adultForm({ startDate: '2027-01-19', planDays: 2, acceptedCents: 5000 }) }, '2026-12-10');
   const pay = w.calls.asaas.find(c => c.path === '/payments' && c.method === 'POST');
   assert.equal(pay.body.value, 50); assert.equal(pay.body.dueDate, '2027-01-10');
-  assert.match(pay.body.description, /^1ª mensalidade PROPORCIONAL de atleta RECÉM-MATRICULADO\(A\) · .+ · janeiro\/2027: cobra só os treinos a partir da entrada em \d\d\/01 \(4 de 8 treinos previstos na grade do mês, sem os cancelados\)\. Valor quebrado de propósito; as mensalidades seguintes são integrais\.$/);
+  assert.match(pay.body.description, /^1ª MENSALIDADE PROPORCIONAL · .+ · janeiro\/2027: cobra só os treinos a partir da entrada em \d\d\/01 \(4 de 8 treinos previstos na grade do mês, sem os cancelados\)$/);
   assert.equal(r.welcome.season, 2027); assert.equal(r.welcome.dueDate, '2027-01-10'); assert.equal(r.welcome.firstMonth, '2027-01');
   assert.equal(w.calls.committed[0].athlete.joined_at, '2027-01-19');
   assert.equal(w.calls.subs[0].startDate, '2027-01-19', 'a recorrência começa no mês seguinte (not_before = 01/02/2027)');
@@ -284,4 +284,18 @@ test('padrão da rematrícula: recusa nome sem sobrenome, emergência incompleta
     emergency: { name: 'José', relation: '', phone: '123' }, emergency_contact: undefined };
   await assert.rejects(run(world(), { action: 'finish', ...adultForm({ athlete: bad }) }), e =>
     /Nome do\(a\) atleta/.test(e.message) && /Número inválido/.test(e.message) && /UF inválida/.test(e.message) && /CEP inválido/.test(e.message) && /Contato de emergência/.test(e.message));
+});
+
+test('turma que só volta em fevereiro, aprovada em dezembro de 2026: nada em janeiro; 1ª mensalidade proporcional de fevereiro, vence 10/02; integral a partir de março', async () => {
+  const w = world({ seasons: SEASONS });
+  w.store.teamCycles = async () => [{ season: 2027, starts_on: '2027-02-13', ends_on: null }];
+  const r = await run(w, { action: 'options', tryoutId: TRY, whatsapp: '(41) 9 9999-0000' }, '2026-12-10');
+  assert.ok(r.options.length && r.options.every(o => o.startDate >= '2027-02-13'), 'nenhuma data antes do primeiro treino da turma');
+  const first = r.options[0];
+  await run(w, { action: "finish", ...adultForm({ startDate: first.startDate, acceptedCents: first.cents }) }, "2026-12-10");
+  const pay = w.calls.asaas.find(c => c.path === '/payments');
+  assert.equal(pay.body.dueDate, '2027-02-10');
+  assert.equal(pay.body.value * 100, first.cents);
+  assert.match(pay.body.description, /^1ª MENSALIDADE PROPORCIONAL · Ana Souza · fevereiro\/2027: cobra só os treinos a partir da entrada em 13\/02 /);
+  assert.equal(w.calls.subs[0].startDate, first.startDate);
 });

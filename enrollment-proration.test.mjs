@@ -100,9 +100,9 @@ test('opções de início no ciclo 2027 (sábado): 16/01, 23/01, 30/01 e o prime
   assert.deepEqual(opts.map(o => [o.startDate, o.cents]), [['2027-01-16', 6000], ['2027-01-23', 4000], ['2027-01-30', 2000], ['2027-02-06', 10000]]);
 });
 
-test('descrição da 1ª cobrança de recém-matriculado: qualquer mês, valor quebrado explicado; mês inteiro = integral', () => {
-  const d = firstChargeDescription({ name: 'Ana Lima', startDate: '2027-05-19', remaining: 2, held: 4, full: false });
-  assert.equal(d, '1ª mensalidade PROPORCIONAL de atleta RECÉM-MATRICULADO(A) · Ana Lima · maio/2027: cobra só os treinos a partir da entrada em 19/05 (2 de 4 treinos previstos na grade do mês, sem os cancelados). Valor quebrado de propósito; as mensalidades seguintes são integrais.');
-  assert.match(firstChargeDescription({ name: 'Ana Lima', startDate: '2027-08-02', remaining: 5, held: 5, full: true }), /^1ª mensalidade de atleta RECÉM-MATRICULADO\(A\) · Ana Lima · agosto\/2027: entrada no 1º treino do mês, valor integral\.$/);
+test('descrição da 1ª cobrança de recém-matriculado: qualquer mês; mês inteiro = integral', () => {
+  assert.equal(firstChargeDescription({ name: 'Ana Lima', startDate: '2027-05-19', remaining: 2, held: 4, full: false }),
+    '1ª MENSALIDADE PROPORCIONAL · Ana Lima · maio/2027: cobra só os treinos a partir da entrada em 19/05 (2 de 4 treinos previstos na grade do mês, sem os cancelados)');
+  assert.equal(firstChargeDescription({ name: 'Ana Lima', startDate: '2027-08-02', remaining: 5, held: 5, full: true }), '1ª MENSALIDADE INTEGRAL · Ana Lima · agosto/2027: entrada no 1º treino do mês');
   assert.ok(firstChargeDescription({ name: 'x'.repeat(600), startDate: '2027-03-10', remaining: 1, held: 4 }).length <= 500);
 });

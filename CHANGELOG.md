@@ -7,7 +7,7 @@
 - **Janeiro não é cobrado de novo:** a cobrança de 2027 de quem fez a matrícula do zero começa em fevereiro.
 - **Contrato (versão inalterada):** os textos da matrícula de atleta novo (Quadro-Resumo, item 2.7 e Anexo) descrevem a primeira mensalidade proporcional.
 - **Entrada do atleta:** passa a ser o primeiro treino dele na turma, e não mais a data geral do ciclo.
-- **Descrição da 1ª cobrança de recém-matriculado (chat e matrícula do zero), em qualquer mês:** "1ª mensalidade PROPORCIONAL de atleta RECÉM-MATRICULADO(A) · nome · mês/ano: cobra só os treinos a partir da entrada em dd/mm (x de y treinos previstos na grade do mês, sem os cancelados). Valor quebrado de propósito; as mensalidades seguintes são integrais." Nos relatórios do Asaas, essas cobranças se distinguem das mensalidades integrais.
+- **Descrição da 1ª cobrança de recém-matriculado (chat e matrícula do zero), em qualquer mês:** "1ª MENSALIDADE PROPORCIONAL · nome · mês/ano: cobra só os treinos a partir da entrada em dd/mm (x de y treinos previstos na grade do mês, sem os cancelados)". Se a entrada for no 1º treino do mês: "1ª MENSALIDADE INTEGRAL · nome · mês/ano: entrada no 1º treino do mês".
 - **Equipe que começa depois de janeiro:** na matrícula do zero, a mensalidade integral começa no mês seguinte ao da entrada.
 
 ## v2.28.0 · Ciclo de treinos por equipe e matrícula pelo chat para 2027 (10/12/2026)
