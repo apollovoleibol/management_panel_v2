@@ -26,8 +26,19 @@ test('tela: horário dentro do seletor de dias, sem o campo de texto; lixeira al
   const cfg = readFileSync('./js/mens-config.js', 'utf8'), css = readFileSync('./mensalidades.css', 'utf8');
   assert.doesNotMatch(cfg, /data-k="time"/, 'sem o campo de texto do horário');
   assert.match(cfg, /<th>Dias e horários<\/th>/);
-  assert.match(cfg, /type="time" step="900" data-ms-time/);
+  assert.match(cfg, /<div class="ms-dx\$\{on \? ' on' : ''\}/, 'o dia marcado se expande num bloco');
+  assert.match(cfg, /\$\{on \? `<div class="ms-dx-time">/, 'início e término só no dia marcado, logo abaixo dele');
+  assert.match(cfg, /type="time" step="300" data-ms-time="\$\{i\}" data-d="\$\{d\}" data-w="0"/);
   assert.match(cfg, /time_label: MensCore\.formatTimes\(mensPlanTimes\(p, team\), p\.days\)/);
   assert.match(cfg, /término antes do início/); assert.match(cfg, /informe início e término/);
   assert.match(css, /\.ms-plan-table \.ms-col-active,\.ms-plan-table \.row-actions\{vertical-align:middle\}/);
+});
+
+test('cartão da equipe: atletas ativos à esquerda; vagas por dia em pílulas visíveis fechado, vermelhas a 2 vagas de fechar', () => {
+  const cfg = readFileSync('./js/mens-config.js', 'utf8'), css = readFileSync('./mensalidades.css', 'utf8');
+  assert.match(cfg, /class="ms-plan-count\$\{n \? '' : ' zero'\}"/);
+  assert.match(cfg, /ATHLETES\.filter\(a => a\.active && a\.teamId === t\.id\)\.length/);
+  assert.match(cfg, /<span class="ms-plan-right"><span class="ms-plan-sum">[\s\S]*?\$\{mensCapDays\(t\)\}<\/span>\$\{icon\('right'\)\}<\/button>/, 'no cabeçalho, fora do corpo que abre');
+  assert.match(cfg, /tone = f <= 2 \? 'full' : f <= 5 \? 'low' : ''/);
+  assert.match(css, /\.ms-cap-day\.full\{border-color:var\(--brand-btn\);background:var\(--brand-btn\);color:#fff\}/);
 });

@@ -338,13 +338,32 @@ i.r{background:#22c55e}
 .ms-cap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 18px;border-bottom:1px solid var(--line-2)}
 .ms-cap-in{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
 .ms-cap-in .input{width:76px}
-.ms-cap-days{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
-.ms-cap-day{font-size:12px;padding:4px 9px;border-radius:999px;background:var(--line-2);white-space:nowrap}
-.ms-cap-day b{font-weight:600}
-.ms-cap-day.low{background:color-mix(in srgb,var(--warn) 22%,transparent)}
-.ms-cap-day.full{background:color-mix(in srgb,var(--brand-btn) 25%,transparent)}
-/* Horário por dia, dentro do seletor de dias */
-.ms-times{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 6px}
-.ms-time{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
-.ms-time b{width:30px;color:var(--ink);font-weight:700}
-.ms-plan-table .ms-time input.input{width:96px;max-width:none;height:32px;padding:4px 8px;font-size:13px}
+.ms-cap-days{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+/* Vagas por dia: pílula que se enche com a ocupação (verde; amarela com 5 vagas ou menos; vermelha com 2 ou menos) */
+.ms-cap-day{position:relative;overflow:hidden;min-width:104px;height:30px;padding:0 12px;border-radius:999px;border:1.5px solid #16a34a;background:#f0fdf4;color:#14532d;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ms-cap-day i{position:absolute;inset:0 auto 0 0;background:#bbf7d0;transition:width .3s ease}
+.ms-cap-day b,.ms-cap-day span{position:relative}
+.ms-cap-day b{font-weight:800}.ms-cap-day span{font-weight:600}
+.ms-cap-day.low{border-color:#d97706;background:#fffbeb;color:#78350f}.ms-cap-day.low i{background:#fde68a}
+.ms-cap-day.full{border-color:var(--brand-btn);background:var(--brand-btn);color:#fff}.ms-cap-day.full i{display:none}
+/* Cartão da equipe: atletas ativos à esquerda; preços e ocupação por dia à direita (visíveis fechado) */
+.ms-plan-count{flex:none;min-width:40px;height:40px;padding:0 8px;border-radius:12px;display:grid;place-items:center;background:var(--ink);color:var(--surface,#fff);font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.ms-plan-count.zero{background:var(--line-2);color:var(--muted)}
+.ms-plan-right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+/* Seletor de dias: o dia marcado se expande num retângulo com início e término */
+.ms-days{align-items:flex-start;gap:6px;margin-bottom:6px}
+.ms-dx{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.ms-dx.in-grade{border-color:color-mix(in srgb,var(--ink) 40%,var(--line))}
+.ms-dx.on{border-color:var(--ink);box-shadow:0 2px 8px #0f172a14}
+.ms-days .ms-dx .ms-dx-day{width:100%;min-width:42px;height:30px;border:0;border-radius:0;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}
+.ms-dx.in-grade .ms-dx-day{color:var(--ink)}
+.ms-dx.on .ms-dx-day{background:var(--ink);color:var(--surface,#fff)}
+.ms-dx-day:disabled{cursor:not-allowed}
+.ms-dx-time{display:flex;flex-direction:column;gap:4px;padding:6px;animation:ms-dx-open .18s ease-out}
+.ms-dx-time label{display:flex;flex-direction:column;gap:1px}
+.ms-dx-time span{font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-left:2px}
+.ms-dx-time input{width:92px;height:28px;padding:2px 6px;border:1px solid var(--line);border-radius:7px;background:var(--surface,#fff);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ms-dx-time input:focus{outline:2px solid color-mix(in srgb,var(--ink) 35%,transparent);outline-offset:0;border-color:var(--ink)}
+.ms-dx-time input::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer;margin-left:2px}
+@keyframes ms-dx-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.ms-dx-time{animation:none}}

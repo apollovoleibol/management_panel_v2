@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.37.0 · Planos: dias que se abrem com o horário e vagas à vista (10/12/2026)
+
+- **Horário dentro do dia:** o dia marcado se expande num retângulo logo abaixo dele, com início e término (digitar ou escolher no relógio). Dia desmarcado volta a ser só o botão.
+- **Atletas ativos à esquerda do cartão:** cada equipe mostra, num marcador, quantos atletas ativos tem hoje.
+- **Vagas por dia à vista com o cartão fechado:** no canto direito, uma pílula por dia de treino que se enche com a ocupação ("Sáb 23/25"). Verde com folga, amarela com 5 vagas ou menos e vermelha com 2 ou menos, para avisar antes de fechar.
+
 ## v2.36.0 · Horário de cada dia no seletor de dias dos Planos (10/12/2026)
 
 - **Sem campo de texto para o horário:** em Mensalidades → Planos, cada dia marcado ganha início e término logo abaixo dos dias da semana. Ao marcar um dia novo, o horário vem da grade da equipe. Término antes do início ou dia sem horário não deixa salvar.

@@ -222,17 +222,25 @@ function mensPlanCount(p) {
   const x = L.plans?.[p.key] || {};
   return ` · ${mensPrevistos(x.confirmed || 0, x.reserved || 0).replace(/ /g, ' ')}`; // contagem nunca quebra no meio (sem palavra sozinha na última linha)
 }
+// Ocupação de cada dia de treino (no canto direito do cartão, visível mesmo fechado)
+function mensCapDays(t) {
+  const L = mensTeamLoad(t.id);
+  if (!L) return '';
+  const cap = L.capacity;
+  const days = Object.entries(L.free || {}).sort(([a], [b]) => ((+a + 6) % 7) - ((+b + 6) % 7)).map(([d, f]) => {
+    // Pílula que se enche com a ocupação: verde; amarela com 5 vagas ou menos; vermelha com 2 ou menos (perto de fechar)
+    const used = cap - f, tone = f <= 2 ? 'full' : f <= 5 ? 'low' : '';
+    return `<span class="ms-cap-day ${tone}" title="${MensCore.daysText([+d])}: ${used} de ${cap} vagas ocupadas (confirmados e reservados)${f <= 0 ? ' · lotado' : ` · ${f === 1 ? '1 vaga livre' : `${f} vagas livres`}`}"><i style="width:${Math.min(100, Math.round(used / cap * 100))}%"></i><b>${MENS_WD_SHORT[d]}</b><span>${used}/${cap}</span></span>`;
+  }).join('');
+  return days ? `<span class="ms-cap-days">${days}</span>` : '';
+}
 function mensCapBar(t) {
   const L = mensTeamLoad(t.id);
   if (!L) return '';
   const cap = L.capacity, edit = canEdit('billing');
-  const days = Object.entries(L.free || {}).sort(([a], [b]) => ((+a + 6) % 7) - ((+b + 6) % 7)).map(([d, f]) => {
-    const used = cap - f;
-    return `<span class="ms-cap-day ${f <= 0 ? 'full' : f <= 3 ? 'low' : ''}"><b>${MENS_WD_SHORT[d]}</b> ${used} de ${cap}${f <= 0 ? ' · lotado' : ''}</span>`;
-  }).join('');
   return `<div class="ms-cap"><label class="ms-cap-in"><span>Vagas por treino</span><input class="input" type="number" min="1" max="200" inputmode="numeric" data-ms-cap="${esc(t.id)}" value="${cap}" ${edit ? '' : 'disabled'}></label>
     <button class="btn sm" data-act="ms-plan-cap-save" data-team="${esc(t.id)}" data-edit ${edit ? '' : 'disabled'}>Salvar vagas</button>
-    <div class="ms-cap-days" title="Atletas por treino (confirmados e reservados) / vagas">${days}</div></div>`;
+    <small class="hint">Vale para cada dia de treino da equipe. Baixar o número não tira ninguém: só deixa de entrar gente nova no treino lotado.</small></div>`;
 }
 async function mensCapSave(teamId, el) {
   const season = mensPlanSeason(), n = Number(document.querySelector(`[data-ms-cap="${CSS.escape(teamId)}"]`)?.value);
@@ -263,12 +271,19 @@ function mensGradeTime(team, d, times = {}) {
   const other = Object.values(times).find(x => x?.[0] && x?.[1]);
   return other ? other.slice() : ['', ''];
 }
-function mensPlanTimesHtml(p, i, team, dis) {
-  const times = mensPlanTimes(p, team), days = [...p.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
-  if (!days.length) return '';
-  return `<div class="ms-times">${days.map(d => { const [a, b] = times[d] || ['', '']; return `<div class="ms-time"><b>${MENS_WD_SHORT[d]}</b>
-    <input class="input" type="time" step="900" data-ms-time="${i}" data-d="${d}" data-w="0" value="${esc(a)}" aria-label="Início do treino de ${MENS_WD_SHORT[d]}" ${dis}>
-    <span>às</span><input class="input" type="time" step="900" data-ms-time="${i}" data-d="${d}" data-w="1" value="${esc(b)}" aria-label="Término do treino de ${MENS_WD_SHORT[d]}" ${dis}></div>`; }).join('')}</div>`;
+// Seletor de dias: o dia marcado se expande num retângulo logo abaixo, com início e término (digitar ou escolher)
+function mensDaySelector(p, i, team, lk, dis) {
+  const times = mensPlanTimes(p, team);
+  return `<div class="ms-days" role="group" aria-label="Dias e horários de treino">${MENS_WD.map(d => {
+    const on = p.days.includes(d), [a, b] = times[d] || ['', ''], name = MensCore.daysText([d]);
+    const grade = (team?.schedule || []).some(s => s.day === d);
+    return `<div class="ms-dx${on ? ' on' : ''}${grade ? ' in-grade' : ''}">
+      <button type="button" class="ms-dx-day" data-act="ms-plan-day" data-i="${i}" data-d="${d}" aria-pressed="${on}" ${lk}>${MENS_WD_SHORT[d]}</button>
+      ${on ? `<div class="ms-dx-time">
+        <label><span>Início</span><input type="time" step="300" data-ms-time="${i}" data-d="${d}" data-w="0" value="${esc(a)}" aria-label="Início do treino de ${name}" ${dis}></label>
+        <label><span>Término</span><input type="time" step="300" data-ms-time="${i}" data-d="${d}" data-w="1" value="${esc(b)}" aria-label="Término do treino de ${name}" ${dis}></label>
+      </div>` : ''}</div>`;
+  }).join('')}</div>`;
 }
 // Linha de ajuda do plano: dias fixos ou "o atleta escolhe N entre ..."
 
@@ -290,13 +305,13 @@ function mensPlansTab() {
     const prices = list.filter(x => x.p.active).map(x => `${x.p.freq}x ${money(x.p.cents)}`).join(' · ');
     return `<article class="panel ms-plan ${open ? 'is-open' : ''}">
       <button type="button" class="ms-plan-head" data-act="ms-plan-toggle" data-team="${esc(t.id)}" aria-expanded="${open}">
+        ${(n => `<span class="ms-plan-count${n ? '' : ' zero'}" title="${n === 1 ? '1 atleta ativo' : `${n} atletas ativos`} na equipe">${n}</span>`)(ATHLETES.filter(a => a.active && a.teamId === t.id).length)}
         <div><h3>${esc(t.name)}${dirty ? ' <span class="tag nodot st-warn">Não salvo</span>' : ''}</h3><small>${t.n ? nTag(t.n) : ''} ${esc(mensCoachIds(t).map(mensCoachName).filter(Boolean).join(', ') || 'Sem técnico')} · Grade: ${esc(grade)}</small>${(L => L ? `<small class="ms-plan-occ">${esc(mensPrevistos(L.confirmed || 0, L.reserved || 0))} · ${L.capacity} vagas por treino${Object.values(L.free || {}).some(f => f <= 0) ? ' · <b class="ms-occ-full">treino lotado</b>' : ''}</small>` : '')(mensTeamLoad(t.id))}</div>
-        <span class="ms-plan-sum">${prices || '<span class="muted">Sem planos</span>'}</span>${icon('right')}</button>
+        <span class="ms-plan-right"><span class="ms-plan-sum">${prices || '<span class="muted">Sem planos</span>'}</span>${mensCapDays(t)}</span>${icon('right')}</button>
       ${open ? `<div class="ms-plan-body">${mensCapBar(t)}<div class="table-wrap"><table class="ms-plan-table"><thead><tr><th>Frequência</th><th>Dias e horários</th><th class="num" title="Valor com desconto de pontualidade (pago até o vencimento)">Mensalidade em dia</th><th>Ativo</th><th></th></tr></thead><tbody>
         ${list.map(({ p, i }) => { const v = mensPlanErrors(p, t), lk = p.locked ? 'disabled' : dis; return `<tr class="${v.errs.length ? 'has-err' : ''} ${p.locked ? 'is-locked' : ''} ${p.active ? '' : 'is-inactive'}">
           <td><select class="select" data-ms-plan="${i}" data-k="freq" ${lk}>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${p.freq === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></td>
-          <td><div class="ms-days" role="group" aria-label="Dias de treino">${MENS_WD.map(d => `<button type="button" class="${p.days.includes(d) ? 'on' : ''} ${(t.schedule || []).some(s => s.day === d) ? 'in-grade' : ''}" data-act="ms-plan-day" data-i="${i}" data-d="${d}" aria-pressed="${p.days.includes(d)}" ${lk}>${MENS_WD_SHORT[d]}</button>`).join('')}</div>
-            ${mensPlanTimesHtml(p, i, t, dis)}
+          <td>${mensDaySelector(p, i, t, lk, dis)}
             ${p.locked ? '<small class="ms-warn">Escolhido na rematrícula: preço, dias e frequência travados.</small>' : ''}
             ${v.errs.length ? `<small class="ms-err">${esc(v.errs.join(' · '))}</small>` : v.warn ? `<small class="ms-warn">${esc(v.warn)}</small>` : `<small class="hint">${esc(mensPlanHint(p) + mensPlanCount(p))}</small>`}</td>
           <td class="num"><div class="br-input-unit ms-money"><span>R$</span><input class="input" inputmode="decimal" data-ms-plan="${i}" data-k="cents" value="${esc(p.cents ? (p.cents / 100).toFixed(2).replace('.', ',') : '')}" ${lk}></div>${p.cents ? `<small class="hint ms-full" title="Valor integral, cobrado de quem paga depois do vencimento (contrato, cláusula 4.2)">em atraso: ${money(Math.round(p.cents * (100 + (MENS_CFG.policy?.punctuality || MENS_PUNCTUALITY)) / 100))}</small>` : ''}</td>
