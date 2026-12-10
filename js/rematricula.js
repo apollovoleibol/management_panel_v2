@@ -1317,7 +1317,7 @@ function newQuoteHtml(cents, q) {
   const tr = n => `${n} ${n === 1 ? 'treino' : 'treinos'}`;
   return `${head}<small>A mensalidade é ${nb(ctMoney(q.monthly_cents))} e, em ${mes}, a grade da turma tem ${nb(tr(q.held))}.`
     + `${q.recess ? ` ${nb(tr(q.recess))} ${q.recess === 1 ? 'fica' : 'ficam'} no recesso entre os ciclos e não ${q.recess === 1 ? 'é cobrado' : 'são cobrados'}.` : ''}`
-    + ` O primeiro treino é em ${nb(d)}, então a conta é <span style="white-space:nowrap">${ctMoney(q.monthly_cents)} × ${q.remaining} ÷ ${q.held} = ${ctMoney(cents)}</span>. Não há taxa de matrícula.</small>`;
+    + ` O primeiro treino é em ${nb(d)}, então a conta é <span style="white-space:nowrap">${ctMoney(q.monthly_cents)} × ${q.remaining} ÷ ${q.held} = ${ctMoney(cents)}</span>. Não há ${nb('taxa de matrícula.')}</small>`;
 }
 function payBoxHtml(p) {
   if (p.state === 'paid' || p.paid) {
