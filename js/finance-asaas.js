@@ -76,6 +76,7 @@ async function finAsaasSync(quiet = false) {
 // Enquanto o Financeiro de 2027 está aberto, as cobranças são relidas a cada minuto (o aviso do Asaas já as atualizou no banco)
 function finAsaasEnsure() {
   if (!FA.loading && Date.now() - FA.loadedAt > 60000) finAsaasLoad({ sync: true });
+  else if (FA.feed && !FA.syncing && Date.now() - new Date(FA.feed.synced_at || 0).getTime() > 15 * 60000) finAsaasSync(true);
   if (!FA.timer) FA.timer = setInterval(() => {
     if (document.visibilityState === 'visible' && S.page === 'finance' && finAsaasLens()) finAsaasLoad({ sync: true });
   }, 60000);
@@ -165,14 +166,14 @@ function faReceiptsHtml(key) {
   const refundRows = refunds.map(p => `<tr><td>${faDate(p.refunded_at || p.paid)}</td><td><strong>${esc(displayName(p.athlete || p.customer || ''))}</strong></td><td>${esc(faItem(p))}</td><td>${esc(FA_METHOD[p.method] || '')}</td>
       <td class="num">${money(p.value_cents)}</td><td class="num">—</td><td class="num">—</td><td>—</td><td>${faStatusTag(p.status)}</td></tr>`).join('');
   return `<div class="panel-pad"><p class="muted small">${paid.length} pagamento(s) em ${monthLabel(key)}: bruto ${money(finSum(paid, 'gross'))}, taxas ${money(finSum(paid, 'fees'))}, líquido ${money(finSum(paid, 'net'))}.${refunds.length ? ` Estornos aparecem no fim e não entram nos totais.` : ''}</p></div>
-    <div class="table-wrap"><table><thead><tr><th>Pago em</th><th>Atleta</th><th>Cobrança</th><th>Forma</th><th class="num">Bruto</th><th class="num">Taxa</th><th class="num">Líquido</th><th>Crédito</th><th>Situação</th></tr></thead>
+    <div class="table-wrap"><table class="fa-table"><thead><tr><th>Pago em</th><th>Atleta</th><th>Cobrança</th><th>Forma</th><th class="num">Bruto</th><th class="num">Taxa</th><th class="num">Líquido</th><th>Crédito</th><th>Situação</th></tr></thead>
     <tbody>${rows + refundRows || '<tr><td colspan="9" class="muted">Nenhum pagamento neste mês.</td></tr>'}</tbody></table></div>`;
 }
 function faStatementHtml(key) {
   const list = (FIN_REPORTS.statement?.data || []).filter(r => faMonth(r.date) === key);
   const inn = finSum(list.filter(r => r.amount > 0), 'amount'), out = -finSum(list.filter(r => r.amount < 0), 'amount');
   return `<div class="panel-pad"><p class="muted small">${list.length} movimento(s) na conta Asaas em ${monthLabel(key)}: entradas ${money(inn)}, saídas ${money(out)}.</p></div>
-    <div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Atleta ou descrição</th><th class="num">Valor</th><th class="num">Saldo</th></tr></thead>
+    <div class="table-wrap"><table class="fa-table"><thead><tr><th>Data</th><th>Tipo</th><th>Atleta ou descrição</th><th class="num">Valor</th><th class="num">Saldo</th></tr></thead>
     <tbody>${list.map(r => `<tr><td>${faDate(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.client ? displayName(r.client) : '—')}</td><td class="num" style="color:${r.amount < 0 ? 'var(--brand-ink)' : 'inherit'}">${r.amount < 0 ? '− ' : ''}${money(Math.abs(r.amount))}</td><td class="num">${r.balance == null ? '—' : money(r.balance)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sem movimentos neste mês.</td></tr>'}</tbody></table></div>`;
 }
 function faFlowHtml(key) {
@@ -211,7 +212,7 @@ function faAlertsHtml() {
       <td class="c-status num"><strong>${money(r.alertAmount)}</strong></td></tr>`;
   }).join('');
   return `<div class="panel-pad"><div class="grid g3 kpis">${finKpi('Atletas com atraso', String(new Set(all.map(r => r.clientId)).size), `${all.length} cobrança(s)`, 'users')}${finKpi('Saldo vencido', money(finSum(all, 'alertAmount')), 'Mensalidades vencidas e não pagas', 'alert')}${finKpi('A vencer', money(finSum(upcoming, 'amount')), `${upcoming.length} cobrança(s) no prazo`, 'clock')}</div></div>
-    <div class="table-wrap"><table class="cards"><thead><tr><th>Atleta</th><th>Contato</th><th>Cobrança</th><th class="num">Atraso</th><th class="num">Valor</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">Nenhuma mensalidade vencida.</td></tr>'}</tbody></table></div>`;
+    <div class="table-wrap"><table class="cards fa-table"><thead><tr><th>Atleta</th><th>Contato</th><th>Cobrança</th><th class="num">Atraso</th><th class="num">Valor</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="muted">Nenhuma mensalidade vencida.</td></tr>'}</tbody></table></div>`;
 }
 
 function renderFinanceAsaas() {

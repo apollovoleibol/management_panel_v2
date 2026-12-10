@@ -481,3 +481,4 @@ select option:disabled{color:var(--muted)}
 .fin-sync{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px;text-wrap:pretty}
 .fin-sync .icon{width:16px;height:16px;color:var(--ok)}
 .fin-sync .btn{margin-left:auto}
+.fa-table td.num,.fa-table td:first-child{white-space:nowrap}
