@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.31.0 · Menu lateral compacto (10/12/2026)
+
+- **Menu que abre ao passar o mouse:** no computador, o menu fica fechado só com os ícones e o "A" da Apollo no topo. Ao passar o mouse, ele abre por cima da página (a página não se mexe); ao escolher um item ou tirar o mouse, volta a fechar. Pelo teclado (Tab), abre também. Fechado, o ciclo aparece só com o ano e as pendências viram um selo sobre o ícone. No celular e em telas de toque, nada muda.
+- **Ícones novos:** Comunicados com megafone (o sino fica só para a Central de avisos), Planos com cartão com estrela e cifrão, Uniformes com camiseta.
+- **Uniformes passa para Operação**, logo depois de Planos.
+- **Números do menu em vermelho:** as contagens (como os testes das próximas 48 horas em Agendamentos) usam sempre o vermelho dos botões do Huddle.
+
 ## v2.30.0 · Financeiro do ciclo 2027 direto do Asaas (10/12/2026)
 
 - **Sem importar relatórios no ciclo 2027 (migração 108):** Resumo, Recebimentos, Extrato, Fluxo de caixa e Alertas leem o Asaas. As cobranças chegam na hora, pelo aviso do Asaas; o extrato e o saldo são copiados de hora em hora (antes, uma vez por dia) e também ao abrir o Financeiro, se a última cópia tiver mais de 15 minutos. Botão "Atualizar agora" para pedir a cópia na hora (só leitura).

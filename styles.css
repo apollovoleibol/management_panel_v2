@@ -52,7 +52,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .nav .count{margin-left:auto;background:var(--brand);color:#fff;font-size:10.5px;padding:1px 7px;border-radius:10px;font-weight:600}
 .nav .lock{margin-left:auto;color:var(--nav-muted)}
 .nav .lock svg{width:14px;height:14px}
-.side-user{border-top:1px solid var(--nav-line);margin-top:clamp(6px,1.2vh,10px);padding:clamp(8px,1.6vh,14px) 6px 0 10px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.side-user{border-top:1px solid var(--nav-line);margin-top:clamp(6px,1.2vh,10px);padding:clamp(8px,1.6vh,14px) 6px 0 4px;display:flex;align-items:center;gap:10px;flex-shrink:0}
 .side-who{min-width:0;flex:1}
 .side-who strong,.side-who small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side-actions{display:flex;gap:2px;flex-shrink:0}
@@ -63,6 +63,27 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* Telas baixas: a marca sai e os grupos encolhem antes de a lista precisar rolar */
 @media (max-height:560px){.brand{display:none}.nav-label{padding:5px 12px 2px}.nav button{height:27px}}
 @media (max-height:460px){.nav-label{font-size:0;padding:0;height:1px;background:var(--nav-line);margin:4px 12px;flex-shrink:0}.nav-label:first-child{display:none}.nav button{height:25px}}
+.brand .brand-a{display:none}
+/* Menu compacto (computador com mouse): 70px só com os ícones; ao passar o mouse (ou navegar pelo teclado) abre por cima da página,
+   que não se mexe. Os ícones ficam no mesmo lugar aberto ou fechado (14px de margem + 12px do botão). Telas de toque seguem com o menu aberto. */
+@media (min-width:861px) and (hover:hover){
+  .sidebar{width:70px;transition:width .18s ease,box-shadow .18s ease}
+  .sidebar~.main{margin-left:70px}
+  .sidebar.expanded{width:244px;box-shadow:24px 0 60px #0007}
+  .sidebar :is(.nav-text,.side-who,.side-actions,.nav .lock){white-space:nowrap;transition:opacity .12s ease .06s}
+  .sidebar:not(.expanded) :is(.nav-text,.side-who,.side-actions,.nav .lock){opacity:0;pointer-events:none;transition-delay:0s}
+  /* Topo: fechado, só o "A" da Apollo e o ano do ciclo; aberto, a marca inteira */
+  .sidebar .brand{padding-left:0;padding-right:0;margin:0 0 clamp(4px,.8vh,8px)}
+  .sidebar:not(.expanded) .brand-row{display:none}
+  .sidebar:not(.expanded) .brand-a{display:block;height:clamp(26px,3.8vh,34px);width:auto}
+  .sidebar:not(.expanded) .season-chip{font-size:0;padding:2px 7px}
+  .sidebar:not(.expanded) .season-chip::after{content:attr(data-short);font-size:10.5px}
+  /* Fechado, os grupos viram um fio e o número de pendências vira um selo sobre o ícone */
+  .sidebar:not(.expanded) .nav-label{font-size:0;padding:0;height:1px;background:var(--nav-line);margin:clamp(5px,1vh,9px) 8px}
+  .sidebar:not(.expanded) .nav-label:first-child{display:none}
+  .sidebar:not(.expanded) .nav .count{position:absolute;left:24px;top:calc(50% - 15px);margin:0;min-width:16px;height:16px;padding:0 4px;font-size:9.5px;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--nav)}
+}
+@media (min-width:861px) and (hover:hover) and (prefers-reduced-motion:reduce){.sidebar,.sidebar *{transition:none!important}}
 .side-user strong{display:block;color:#fff;font-size:12.5px}
 .side-user small{color:var(--nav-muted);font-size:11px}
 .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;background:var(--surface-3);color:var(--ink-2);flex-shrink:0}

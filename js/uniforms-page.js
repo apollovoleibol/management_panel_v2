@@ -58,7 +58,7 @@ async function uniLoadPeriod() {
 function renderUniforms() {
   if (!UNI.periods && !UNI.loading && !UNI.error) setTimeout(() => uniLoad(), 0);
   const p = uniPeriod();
-  const head = `<div class="page-head"><div><div class="eyebrow">Finanças · encomendas</div><h1>Uniformes</h1>
+  const head = `<div class="page-head"><div><div class="eyebrow">Operação · encomendas</div><h1>Uniformes</h1>
       <p>Abra um período de encomenda, acompanhe os pedidos e envie ao fornecedor a grade de tamanhos e a lista de quem pagou.</p></div>
     <div class="head-actions">${p ? `<button class="btn" data-uni="grid" ${UNI.orders.some(o => UNI_PAID.includes(o.status)) ? '' : 'disabled'}>${icon('download')} Grade de tamanhos</button>
       <button class="btn" data-uni="paid" ${UNI.orders.some(o => UNI_PAID.includes(o.status)) ? '' : 'disabled'}>${icon('download')} Lista de quem pagou</button>` : ''}

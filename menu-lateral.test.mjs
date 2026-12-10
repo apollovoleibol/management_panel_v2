@@ -41,3 +41,38 @@ test('marca: logo à esquerda, fio vertical e HUDDLE; ciclo abaixo, à esquerda,
   assert.match(rule('.brand-name'), /letter-spacing:3\.5px/);
   assert.doesNotMatch(css, /\.season-menu\{[^}]*translateX/, 'menu de ciclos alinhado à esquerda, sem centralizar');
 });
+
+// Menu compacto (10/12/2026): fechado só com os ícones; abre ao passar o mouse e fecha ao escolher um item ou tirar o mouse
+const core = readFileSync('js/core.js', 'utf8');
+const v29 = readFileSync('huddle-v29.css', 'utf8');
+
+test('menu compacto só no computador com mouse; abre por cima da página e fecha ao escolher', () => {
+  const block = css.slice(css.indexOf('@media (min-width:861px) and (hover:hover){'));
+  assert.match(block, /^@media \(min-width:861px\) and \(hover:hover\)\{\n  \.sidebar\{width:70px;/);
+  assert.match(block, /\.sidebar~\.main\{margin-left:70px\}/, 'a página não se mexe quando o menu abre');
+  assert.match(block, /\.sidebar\.expanded\{width:244px;/);
+  assert.match(block, /\.sidebar:not\(\.expanded\) \.brand-a\{display:block/);
+  assert.match(css, /\n\.brand \.brand-a\{display:none\}/, 'aberto, volta a marca inteira (vence o .brand img)');
+  assert.match(html, /<img class="brand-a" src="assets\/apollo-a\.svg" alt="" aria-hidden="true">/);
+  assert.match(main, /<span class="nav-text">\$\{p\.label\}<\/span>/, 'o nome continua no botão para leitores de tela');
+  assert.match(main, /sb\.classList\.remove\('open', 'expanded'\); sb\.classList\.add\('picked'\)/);
+  assert.match(main, /mouseleave[\s\S]*sb\.classList\.remove\('picked'\)/);
+  assert.match(main, /focusin/);
+});
+
+test('Uniformes em Operação depois de Planos; ícones de megafone, cartão do plano e camiseta', () => {
+  const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '(\w+)', group: '([^']+)'/g)].map(m => [m[1], m[2], m[3]]);
+  const ids = order.map(o => o[0]);
+  assert.equal(ids.indexOf('uniformes'), ids.indexOf('packages') + 1);
+  const by = Object.fromEntries(order.map(o => [o[0], o]));
+  assert.equal(by.uniformes[2], 'OPERAÇÃO'); assert.equal(by.uniformes[1], 'shirt');
+  assert.equal(by.comunicados[1], 'megaphone'); assert.equal(by.packages[1], 'plan');
+  const groups = order.map(o => o[2]).filter((g, i, a) => g !== a[i - 1]);
+  assert.equal(new Set(groups).size, groups.length, 'cada grupo aparece uma vez só');
+  for (const k of ['megaphone', 'plan', 'shirt']) assert.match(core, new RegExp(`\n  ${k}: '`));
+});
+
+test('números do menu sempre no vermelho do Huddle', () => {
+  assert.match(v29, /\.nav \.count,\.nav \.count\.urgent\{background:var\(--brand-btn\);color:#fff\}/);
+  assert.doesNotMatch(v29, /\.nav \.count\{background:#ffffff1f/);
+});

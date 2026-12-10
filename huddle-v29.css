@@ -34,9 +34,8 @@
 .btn.wa-ghost:hover{background:color-mix(in srgb,var(--wa) 10%,transparent);border-color:var(--wa)}
 .btn.wa-ghost .i{width:17px;height:17px}
 
-/* 13 · Contagens do menu: neutras; vermelho só para o que é urgente */
-.nav .count{background:#ffffff1f;color:#fff}
-.nav .count.urgent{background:var(--brand-btn)}
+/* 13 · Contagens do menu: sempre no vermelho dos botões do Huddle (10/12/2026) */
+.nav .count,.nav .count.urgent{background:var(--brand-btn);color:#fff}
 
 /* 2 · Agenda semanal legível */
 .ev{padding:6px 8px;font-size:12px;gap:2px;cursor:pointer}

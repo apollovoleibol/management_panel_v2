@@ -39,7 +39,7 @@ function anCompose() {
       </div>
       <div class="field"><label for="anTitle">Título</label><input class="input" id="anTitle" maxlength="120" placeholder="Ex.: Recesso de fim de ano"></div>
       <div class="field"><label for="anBody">Texto</label><textarea class="input" id="anBody" rows="5" maxlength="2000" placeholder="Escreva como falaria com atletas e responsáveis."></textarea><div class="hint"><span id="anCount">0</span>/2000</div></div>
-      <div class="an-actions"><button class="btn primary" data-act="an-send" ${AN.sending ? 'disabled' : ''}>${icon('bell')} ${AN.sending ? 'Enviando…' : 'Enviar comunicado'}</button></div>
+      <div class="an-actions"><button class="btn primary" data-act="an-send" ${AN.sending ? 'disabled' : ''}>${icon('megaphone')} ${AN.sending ? 'Enviando…' : 'Enviar comunicado'}</button></div>
     </div></section>`;
 }
 
@@ -63,7 +63,7 @@ function renderAnnouncements() {
   const head = `<div class="page-head"><div><div class="eyebrow">Operação · atletas</div><h1>Comunicados</h1>
     <p>Avisos escritos para atletas e responsáveis, com confirmação de leitura. Administração e coordenação enviam para todos, um núcleo ou uma equipe; o técnico, para as próprias equipes.</p></div></div>`;
   if (AN.error) return `${head}<section class="panel">${emptyState('Comunicados indisponíveis', esc(AN.error), AN.missing ? '' : `<button class="btn sm" data-act="an-reload">${icon('refresh')} Tentar de novo</button>`)}</section>`;
-  if (!AN.data) return `${head}<section class="panel"><div class="empty">${icon('bell')}<h3>Carregando comunicados…</h3></div></section>`;
+  if (!AN.data) return `${head}<section class="panel"><div class="empty">${icon('megaphone')}<h3>Carregando comunicados…</h3></div></section>`;
   const items = AN.data.items || [];
   const compose = AN.data.can_send && !S.previewRole ? anCompose() : '';
   return `${head}${compose}<section class="panel"><div class="panel-head"><div><h2>Enviados</h2><div class="sub">Últimos 6 meses${AN.data.role === 'coach' ? ' · leitura só dos atletas das suas equipes' : ''}</div></div></div>

@@ -82,6 +82,9 @@ const ICONS = {
   star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z',
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0',
   help: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01',
+  megaphone: 'M3 9.5v5h4l9 5v-15l-9 5z M19.5 9a4 4 0 0 1 0 6 M7 14.5 8.6 20h2.8l-1.2-4.6',
+  plan: 'M4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5z M8 8.8l.9 2.1 2.2.2-1.7 1.4.6 2.2L8 13.5l-2 1.2.6-2.2-1.7-1.4 2.2-.2z M18.5 9.3h-2.4a1.2 1.2 0 0 0 0 2.4h1.3a1.2 1.2 0 0 1 0 2.4h-2.6 M16.6 8.2v7.6',
+  shirt: 'M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
 };
 // O WhatsApp usa o símbolo oficial preenchido; os demais ícones são em contorno.
@@ -323,13 +326,13 @@ const PAGES = [
   // Rematrícula: mesma permissão de Atletas (derived), sem coluna própria na matriz de permissões
   { id: 'rematricula', label: 'Rematrículas 2027', icon: 'refresh', group: 'OPERAÇÃO', derived: 'athletes' },
   // Comunicados (080): vê quem vê Atletas; quem envia é decidido no servidor pelo papel
-  { id: 'comunicados', label: 'Comunicados', icon: 'bell', group: 'OPERAÇÃO', derived: 'athletes' },
+  { id: 'comunicados', label: 'Comunicados', icon: 'megaphone', group: 'OPERAÇÃO', derived: 'athletes' },
   { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'OPERAÇÃO' },
-  { id: 'packages', label: 'Planos', icon: 'layers', group: 'OPERAÇÃO' },
+  { id: 'packages', label: 'Planos', icon: 'plan', group: 'OPERAÇÃO' },
+  // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
+  { id: 'uniformes', label: 'Uniformes', icon: 'shirt', group: 'OPERAÇÃO', derived: 'billing' },
   { id: 'feeder', label: 'Chatbot Feeder', icon: 'bot', group: 'OPERAÇÃO' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
-  // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
-  { id: 'uniformes', label: 'Uniformes', icon: 'layers', group: 'FINANÇAS', derived: 'billing' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },
   { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'marketing', label: 'Planejamento', icon: 'target', group: 'MARKETING' },

@@ -62,6 +62,7 @@ function seasonRenderChip() {
   const admin = typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access && APOLLO_AUTH.access.role === 'admin' && SEASON.years.length > 1;
   const archived = SEASON.preview && SEASON.year < SEASON.currentYear;
   el.textContent = (archived ? 'Arquivo · ' : '') + 'Ciclo ' + SEASON.year + (SEASON.preview && !archived ? ' (prévia)' : '') + (admin ? ' ▾' : '');
+  el.dataset.short = String(SEASON.year) + (admin ? ' ▾' : ''); // menu compacto mostra só o ano
   el.onclick = admin ? seasonToggleMenu : null; el.style.cursor = admin ? 'pointer' : '';
   if (admin) { el.setAttribute('role', 'button'); el.tabIndex = 0; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seasonToggleMenu(e); } }; }
   document.body.classList.toggle('season-preview', SEASON.preview);
@@ -108,7 +109,7 @@ async function seasonSwitch(year) {
   seasonCloseMenu();
   await liveReload();
 }
-function seasonCloseMenu() { const m = document.getElementById('seasonMenu'); if (m) m.remove(); }
+function seasonCloseMenu() { const m = document.getElementById('seasonMenu'); if (m) m.remove(); const sb = document.getElementById('sidebar'); if (sb && !sb.matches(':hover')) sb.classList.remove('expanded'); }
 function seasonToggleMenu(ev) {
   if (ev) ev.stopPropagation();
   if (document.getElementById('seasonMenu')) return seasonCloseMenu();

@@ -6,7 +6,7 @@ const read = f => readFileSync(f, 'utf8');
 
 test('Huddle: página Comunicados segue Atletas e carrega antes do main', () => {
   const core = read('js/core.js'), main = read('js/main.js'), idx = read('index.html');
-  assert.match(core, /\{ id: 'comunicados', label: 'Comunicados', icon: 'bell', group: 'OPERAÇÃO', derived: 'athletes' \}/);
+  assert.match(core, /\{ id: 'comunicados', label: 'Comunicados', icon: 'megaphone', group: 'OPERAÇÃO', derived: 'athletes' \}/);
   assert.match(main, /comunicados: renderAnnouncements/);
   assert.ok(idx.indexOf('js/announcements-page.js') > 0 && idx.indexOf('js/announcements-page.js') < idx.indexOf('js/main.js'));
   assert.match(idx, /announcements\.css\?v=\d/);
