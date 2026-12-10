@@ -206,7 +206,8 @@ tr.ms-group th small{color:var(--muted);font-weight:500}
 .ms-plan-table .select{min-width:140px}
 .ms-plan-table input.input{max-width:130px}
 .ms-plan-table tr.has-err td{background:color-mix(in srgb,var(--brand) 5%,transparent)}
-.ms-plan-table .ms-col-active{vertical-align:middle}
+/* Botão de ativo e lixeira na mesma linha (os dois ao centro da linha) */
+.ms-plan-table .ms-col-active,.ms-plan-table .row-actions{vertical-align:middle}
 .ms-plan-table .ms-col-active .toggle input:checked+span{background:#25d366}
 /* Plano desativado: a linha inteira fica acinzentada; só o toggle continua em destaque para religar */
 .ms-plan-table tr.is-inactive td{background:color-mix(in srgb,var(--line-2) 60%,transparent)}
@@ -342,3 +343,8 @@ i.r{background:#22c55e}
 .ms-cap-day b{font-weight:600}
 .ms-cap-day.low{background:color-mix(in srgb,var(--warn) 22%,transparent)}
 .ms-cap-day.full{background:color-mix(in srgb,var(--brand-btn) 25%,transparent)}
+/* Horário por dia, dentro do seletor de dias */
+.ms-times{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 6px}
+.ms-time{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.ms-time b{width:30px;color:var(--ink);font-weight:700}
+.ms-plan-table .ms-time input.input{width:96px;max-width:none;height:32px;padding:4px 8px;font-size:13px}

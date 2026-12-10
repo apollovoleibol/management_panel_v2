@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.36.0 · Horário de cada dia no seletor de dias dos Planos (10/12/2026)
+
+- **Sem campo de texto para o horário:** em Mensalidades → Planos, cada dia marcado ganha início e término logo abaixo dos dias da semana. Ao marcar um dia novo, o horário vem da grade da equipe. Término antes do início ou dia sem horário não deixa salvar.
+- O texto que a rematrícula e o contrato mostram ("19h–20h (seg. e qua.); 9h–10h15 (sáb.)") passa a ser montado a partir desses horários. Os 17 horários de 2027 já salvos voltam idênticos: salvar sem mexer não muda nada.
+- A lixeira fica na mesma altura do botão de ativo.
+
 ## v2.35.0 · Vagas por treino e atletas previstos nos Planos (10/12/2026)
 
 - **Por equipe:** em Mensalidades → Planos, cada equipe mostra quantos atletas estão previstos no ciclo (confirmados e reservados) e as vagas por treino. Aberta, mostra a ocupação de cada dia ("Sáb 19 de 25") e deixa mudar as vagas por treino (25 de partida). Baixar as vagas não tira ninguém: só deixa de entrar gente nova no treino lotado.

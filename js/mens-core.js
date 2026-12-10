@@ -249,6 +249,38 @@ function planDaysText(days, freq) {
   const names = set.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => WEEKDAYS[d].toLowerCase());
   return `${freq} ${freq === 1 ? 'dia' : 'dias'} à escolha: ${names.slice(0, -1).join(', ')} ou ${names[names.length - 1]}`;
 }
+// Horário de cada dia do plano. O texto (time_label) é o que a rematrícula e o contrato mostram:
+// "19h–20h" (todos os dias iguais) ou "19h–20h (seg. e qua.); 9h–10h15 (sáb.)". Na tela vira início e término por dia.
+const DAY_ABBR = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+const hmOf = (h, m) => `${String(Number(h)).padStart(2, '0')}:${m || '00'}`;
+const hText = hm => { const [h, m] = String(hm).split(':'); return `${Number(h)}h${m && m !== '00' ? m : ''}`; };
+const monFirst = (a, b) => ((a + 6) % 7) - ((b + 6) % 7);
+function abbrDay(w) {
+  const k = String(w).normalize('NFD').replace(/[̀-ͯ.]/g, '').trim().toLowerCase().slice(0, 3);
+  return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'].indexOf(k);
+}
+// "19h–20h (seg. e qua.); 9h–10h15 (sáb.)" → { 1: ['19:00','20:00'], 3: [...], 6: ['09:00','10:15'] }. Texto fora do formato: {}.
+function parseTimes(label, days) {
+  const out = {};
+  for (const part of String(label || '').split(';')) {
+    const m = part.trim().match(/^(\d{1,2})h(\d{2})?\s*[–-]\s*(\d{1,2})h(\d{2})?\s*(?:\((.+)\))?$/);
+    if (!m) { if (part.trim()) return {}; continue; }
+    const range = [hmOf(m[1], m[2]), hmOf(m[3], m[4])];
+    const which = m[5] ? m[5].split(/,|\se\s/).map(abbrDay).filter(d => d >= 0) : days;
+    which.forEach(d => { out[d] = range.slice(); });
+  }
+  return out;
+}
+// Volta para o texto, agrupando os dias com o mesmo horário (segunda primeiro)
+function formatTimes(times, days) {
+  const ds = [...new Set(days)].sort(monFirst).filter(d => times?.[d]?.[0] && times[d][1]);
+  const groups = [];
+  ds.forEach(d => { const k = times[d].join('-'), g = groups.find(x => x.k === k); if (g) g.days.push(d); else groups.push({ k, t: times[d], days: [d] }); });
+  const rng = t => `${hText(t[0])}–${hText(t[1])}`;
+  if (groups.length === 1) return rng(groups[0].t);
+  const list = a => a.length === 1 ? a[0] : `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}`;
+  return groups.map(g => `${rng(g.t)} (${list(g.days.map(d => DAY_ABBR[d]))})`).join('; ');
+}
 function parseDays(text) {
   const t = String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const keys = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
@@ -257,6 +289,6 @@ function parseDays(text) {
 
 return { PAID, PAYABLE, CANCELED, TILE, MONTHS, MONTHS_SHORT, KIND, AGING, WEEKDAYS, monthKey, isOverdue, businessDue, hasGrace, isPaid, isOpen, monthState, yearStates, packageMonths,
   daysLate, daysBetween, kindOf, debtAsCharge, unifyCharges, summary, aging, monthly, groupBy, brl, monthName, firstName, paidParts, paidTime, HOUR_BANDS, timing,
-  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, WA_REMINDER_PIX, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, planDaysText, parseDays };
+  WA_OVERDUE, WA_OVERDUE_LINK, WA_REMINDER, WA_REMINDER_PIX, fillTemplate, messageVars, whatsappText, waUrl, csv, centsCell, daysText, planDaysText, parseDays, parseTimes, formatTimes };
 })();
 if (typeof module !== 'undefined') module.exports = MensCore;
