@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.33.0 · Listas carregam sozinhas ao rolar (10/12/2026)
+
+- **Sem clicar em "Mostrar mais":** Agendamentos, Atletas, Rematrículas e a grade de Mensalidades mostram 25 itens por vez e, ao rolar até o fim, trazem os próximos 25 sozinhas. O botão continua no fim da lista para quem navega pelo teclado.
+- Mensalidades passa de 120 para 25 por vez, como as outras listas. Ao mudar busca, filtro ou ordem, a lista volta aos primeiros 25.
+
 ## v2.32.0 · Menu reorganizado e com animações (10/12/2026)
 
 - **Nova organização:** Visão geral sozinha no topo; **Operação** com o dia a dia (Agendamentos, Atletas, Rematrículas, Comunicados); **Cadastros** com o que se ajusta de vez em quando (Equipes e núcleos, Planos, Uniformes e o assistente); **Finanças** na ordem de uso (Financeiro, Mensalidades, Folha dos técnicos); Marketing sem mudança.

@@ -106,3 +106,17 @@ test('etiqueta do ciclo em prévia não herda a caixa .preview (padding 12px e f
   assert.match(css, /\n\.season-chip\.is-preview\{/);
   assert.doesNotMatch(css, /\.season-chip\.preview\{/);
 });
+
+test('listas longas carregam 25 por vez e sozinhas ao chegar no fim', () => {
+  const ops = readFileSync('js/pages-ops.js', 'utf8'), mens = readFileSync('js/mens-page.js', 'utf8'), re = readFileSync('js/reenroll-page.js', 'utf8');
+  assert.match(core, /const LIST_STEP = 25;/);
+  assert.match(ops, /<div class="list-more" data-auto-more>/);
+  assert.match(ops, /new IntersectionObserver\(/);
+  assert.match(ops, /querySelectorAll\('\[data-auto-more\]:not\(\[data-watch\]\)'\)/);
+  assert.match(main, /case 'at-more': S\.at\.limit \+= LIST_STEP;/);
+  assert.match(main, /case 'bk-more': S\.bk\.limit \+= LIST_STEP;/);
+  assert.match(re, /case 're-more': RE\.limit \+= LIST_STEP;/);
+  assert.match(mens, /case 'ms-more': MV\.limit \+= LIST_STEP;/);
+  assert.match(mens, /listMore\('ms-more', shown\.length, rows\.length\)/);
+  for (const src of [ops, mens, re, main, core]) assert.doesNotMatch(src, /limit (\+)?= (50|120)\b|limit: (50|120)\b/);
+});

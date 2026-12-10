@@ -151,8 +151,8 @@ document.addEventListener('click', async e => {
     case 'at-clear': S.at.pending = ''; return render();
     case 'at-kpi': Object.assign(S.at, { status: el.dataset.v, pending: '' }); return render();
     case 'at-sort': { const c = el.dataset.col; S.at.sort = { col: c, dir: S.at.sort.col === c && S.at.sort.dir === 'asc' ? 'desc' : 'asc' }; return liveTable('atTable', athletesTable); }
-    case 'at-more': S.at.limit += 50; return liveTable('atTable', athletesTable);
-    case 'bk-more': S.bk.limit += 50; return bookingsTableRefresh();
+    case 'at-more': S.at.limit += LIST_STEP; return liveTable('atTable', athletesTable);
+    case 'bk-more': S.bk.limit += LIST_STEP; return bookingsTableRefresh();
     case 'fin-alert-filter': S.fin.alertFilter = el.dataset.v; return render();
     case 'fin-series': S.fin.series = el.dataset.v; return render();
     case 'fin-link-quick': return finLinkQuick(el.dataset.client, el.dataset.athlete);

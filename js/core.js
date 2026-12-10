@@ -318,6 +318,9 @@ let PAYOUTS = {}; // chave `${coachId}|${yyyy-mm}` → {paidAt}
 })();
 const itemValue = it => { if (it.status === 'aprovado' && it.amount != null) return it.amount; const c = coachOf(it.coach); if (it.type === 'competicao') return c.daily; if (it.type === 'extra') return it.amount ?? Math.round(c.rate * it.hours); return Math.round(c.rate * it.hours); };
 
+// Listas longas (Agendamentos, Atletas, Rematrículas): 25 por vez; ao rolar até o fim, entram mais 25 sozinhos
+const LIST_STEP = 25;
+
 /* Usuários e permissões */
 const PAGES = [
   // Visão geral fica sozinha no topo, sem grupo. Rotina do dia a dia em Operação; o que se ajusta de vez em quando em Cadastros
@@ -389,8 +392,8 @@ let FEEDER = {
 const S = {
   page: 'overview', userId: 'u1', previewRole: '', theme: 'light',
   cal: { cursor: TODAY, nuclei: new Set(NUCLEI.map(n => n.id)), showTests: true, showComps: true },
-  bk: { q: '', status: '', team: '', position: '', archived: false, sort: { col: 'data', dir: 'asc' }, kpi: '', pending: '', sel: new Set(), limit: 50 },
-  at: { q: '', status: 'ativo', team: '', n: '', pending: '', sort: { col: 'nome', dir: 'asc' }, limit: 50 },
+  bk: { q: '', status: '', team: '', position: '', archived: false, sort: { col: 'data', dir: 'asc' }, kpi: '', pending: '', sel: new Set(), limit: LIST_STEP },
+  at: { q: '', status: 'ativo', team: '', n: '', pending: '', sort: { col: 'nome', dir: 'asc' }, limit: LIST_STEP },
   tm: { n: 'all', q: '' },
   pk: { n: 'all', q: '', freq: 'all' },
   fd: { tab: 'teams', simAge: '', simGender: '', open: new Set(['t1']) },

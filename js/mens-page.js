@@ -7,7 +7,7 @@
 const MENS = { loaded: false, loading: false, error: '', subs: [], pays: [], customers: new Map(), packages: [], debts: [], settings: null, offers: null, policy: null, warnings: [] };
 const MENS_SETTINGS_DEFAULT = { due_day: 10,
   wa_overdue: MensCore.WA_OVERDUE, wa_overdue_link: MensCore.WA_OVERDUE_LINK, wa_reminder: MensCore.WA_REMINDER, wa_reminder_pix: MensCore.WA_REMINDER_PIX, auto_reenroll_billing: false };
-const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', plan: '', team: '', coach: '', nucleus: '', method: '' }, group: '', limit: 120,
+const MV = { tab: 'overview', year: null, q: '', f: { status: '', month: '', plan: '', team: '', coach: '', nucleus: '', method: '' }, group: '', limit: LIST_STEP,
   c: { month: '', status: 'open', kind: '', q: '', sort: 'days' }, report: '' };
 const MENS_TABS = [['overview', 'Visão geral', 'grid'], ['charges', 'Cobranças', 'money'], ['packages', 'Pacotes', 'archive'], ['settings', 'Configurações', 'settings'], ['plans', 'Planos', 'layers'], ['reports', 'Relatórios', 'chart']];
 const MENS_ENV = BILL_SANDBOX ? 'sandbox' : 'production';
@@ -229,7 +229,7 @@ function mensOverview(m) {
     ${MV.legend ? `<ul class="ms-legend" aria-label="Legenda">${legend}</ul>` : ''}
     <div class="ms-stick">${mensFilterBar(m.rows)}</div>
     <div class="ms-flow"><table class="ms-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-    ${!MV.group && rows.length > shown.length ? `<div class="panel-foot"><button class="btn sm" data-act="ms-more">Mostrar mais ${Math.min(120, rows.length - shown.length)} de ${rows.length - shown.length}</button></div>` : ''}</section>`;
+    ${!MV.group ? listMore('ms-more', shown.length, rows.length) : ''}</section>`;
 }
 
 /* ─── Aba 2: Cobranças ─── */
@@ -545,7 +545,7 @@ document.addEventListener('click', e => {
     case 'ms-reload': MENS_MODEL = null; MENS.offers = null; return mensLoad(true).then(() => toast('Mensalidades atualizadas.'));
     case 'ms-year': MV.year = Number(el.dataset.y); MV.f.month = ''; MV.c.month = ''; return render();
     case 'ms-month': MV.f.month = MV.f.month === el.dataset.m ? '' : el.dataset.m; MV.f.status = ''; return render();
-    case 'ms-more': MV.limit += 120; return render();
+    case 'ms-more': MV.limit += LIST_STEP; return render();
     case 'ms-clear': MV.q = ''; Object.keys(MV.f).forEach(k => { MV.f[k] = ''; }); MV.group = ''; return render();
     case 'ms-goto-late': MV.tab = 'charges'; MV.c.status = 'late'; return render();
     case 'ms-cmonth': MV.c.month = el.dataset.m; if (['late', 'shortfall'].includes(MV.c.status)) MV.c.status = 'open'; return render();
@@ -571,7 +571,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('change', e => {
   if (S.page !== 'billing') return;
   const t = e.target;
-  if (t.dataset.msFilter) { MV.f[t.dataset.msFilter] = t.value; if (t.dataset.msFilter === 'month') MV.f.status = ''; MV.limit = 120; return render(); }
+  if (t.dataset.msFilter) { MV.f[t.dataset.msFilter] = t.value; if (t.dataset.msFilter === 'month') MV.f.status = ''; MV.limit = LIST_STEP; return render(); }
   if (t.matches('[data-ms-group]')) { MV.group = t.value; return render(); }
   if (t.matches('[data-ms-ckind]')) { MV.c.kind = t.value; return render(); }
   if (t.matches('[data-ms-csort]')) { MV.c.sort = t.value; return render(); }

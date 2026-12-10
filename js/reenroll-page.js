@@ -5,7 +5,7 @@
 'use strict';
 
 const REENROLL_URL = 'https://apollovoleibol.github.io/management_panel_v2/rematricula.html';
-const RE = { rows: null, loading: false, error: '', loadedAt: 0, q: '', status: 'pendentes', team: '', missing: '', limit: 50 };
+const RE = { rows: null, loading: false, error: '', loadedAt: 0, q: '', status: 'pendentes', team: '', missing: '', limit: LIST_STEP };
 const RE_MISSING = { cadastro: 'Dados', endereco: 'Endereço', saude: 'Anamnese', equipe: 'Turma 2027', termos: 'Contrato', pagamento: 'Taxa (Pix)' };
 const RE_STATUS = {
   pendente: ['Não iniciada', 'st-pendente'],
@@ -405,11 +405,11 @@ document.addEventListener('click', e => {
   if (!el || S.page !== 'rematricula' && !el.closest('dialog')) return;
   const a = el.dataset.act, r = (RE.rows || []).find(x => x.id === el.dataset.id);
   switch (a) {
-    case 're-kpi': RE.status = RE.status === el.dataset.v ? 'pendentes' : el.dataset.v; RE.limit = 50; return render();
-    case 're-team': RE.team = RE.team === el.dataset.id ? '' : el.dataset.id; RE.limit = 50; return render();
-    case 're-missing': RE.missing = RE.missing === el.dataset.v ? '' : el.dataset.v; if (RE.missing) RE.status = 'em_andamento'; RE.limit = 50; return render();
+    case 're-kpi': RE.status = RE.status === el.dataset.v ? 'pendentes' : el.dataset.v; RE.limit = LIST_STEP; return render();
+    case 're-team': RE.team = RE.team === el.dataset.id ? '' : el.dataset.id; RE.limit = LIST_STEP; return render();
+    case 're-missing': RE.missing = RE.missing === el.dataset.v ? '' : el.dataset.v; if (RE.missing) RE.status = 'em_andamento'; RE.limit = LIST_STEP; return render();
     case 're-clear': Object.assign(RE, { missing: '', team: '', q: '', status: 'pendentes' }); return render();
-    case 're-more': RE.limit += 50; return liveTable('reTable', reTable);
+    case 're-more': RE.limit += LIST_STEP; return liveTable('reTable', reTable);
     case 're-reload': RE.rows = null; RE.error = ''; render(); return reenrollLoad(true);
     case 're-copy': navigator.clipboard?.writeText(REENROLL_URL).then(() => toast('Link do formulário copiado.'), () => toast(REENROLL_URL)); return;
     case 're-export': return reExport();
@@ -424,10 +424,10 @@ document.addEventListener('click', e => {
     case 're-reopen': return r && reStaffSet(r, 'reopen');
   }
 });
-document.addEventListener('input', e => { if (e.target.id === 'reQ') { RE.q = e.target.value; RE.limit = 50; liveTable('reTable', reTable); } });
+document.addEventListener('input', e => { if (e.target.id === 'reQ') { RE.q = e.target.value; RE.limit = LIST_STEP; liveTable('reTable', reTable); } });
 document.addEventListener('change', e => {
-  if (e.target.id === 'reStatus') { RE.status = e.target.value; RE.limit = 50; render(); }
-  if (e.target.id === 'reTeam') { RE.team = e.target.value; RE.limit = 50; render(); }
+  if (e.target.id === 'reStatus') { RE.status = e.target.value; RE.limit = LIST_STEP; render(); }
+  if (e.target.id === 'reTeam') { RE.team = e.target.value; RE.limit = LIST_STEP; render(); }
 });
 // Ao voltar para a aba, atualiza (os formulários são preenchidos durante o dia)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.page === 'rematricula' && Date.now() - RE.loadedAt > 120000) reenrollLoad(true); });

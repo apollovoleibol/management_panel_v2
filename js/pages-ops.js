@@ -495,12 +495,21 @@ async function openChat(id) {
   if (target) { target.innerHTML = html; const c = target.querySelector('.chat'); if (c) c.lastElementChild?.scrollIntoView({ block: 'end' }); }
 }
 
-/* Listas longas: 50 por vez; volta a 50 quando a busca, o filtro ou a ordem mudam */
+/* Listas longas: 25 por vez (LIST_STEP); volta ao início quando a busca, o filtro ou a ordem mudam */
 function listPage(state, sig, list) {
-  if (state.sig !== sig) { state.sig = sig; state.limit = 50; }
+  if (state.sig !== sig) { state.sig = sig; state.limit = LIST_STEP; }
   return list.slice(0, state.limit);
 }
-const listMore = (act, shown, total) => total > shown ? `<div class="list-more"><span>Mostrando ${shown} de ${total}</span><button class="btn sm" data-act="${act}">Mostrar mais ${Math.min(50, total - shown)}</button></div>` : '';
+// Fim da lista: ao rolar até aqui, carrega os próximos sozinho. O botão fica para teclado e leitor de tela
+const listMore = (act, shown, total) => total > shown ? `<div class="list-more" data-auto-more><span>Mostrando ${shown} de ${total}</span><button class="btn sm" data-act="${act}">Mostrar mais ${Math.min(LIST_STEP, total - shown)}</button></div>` : '';
+const listMoreIO = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => entries.forEach(e => {
+  if (!e.isIntersecting) return;
+  listMoreIO.unobserve(e.target); // um clique por fim de lista; a lista redesenhada traz um novo fim
+  const b = e.target.querySelector('button[data-act]'); if (b && !e.target.dataset.done) { e.target.dataset.done = '1'; b.click(); }
+}), { rootMargin: '0px 0px 300px 0px' }) : null;
+// As telas são redesenhadas inteiras (render, liveTable): observa cada novo fim de lista que aparecer
+if (listMoreIO && typeof MutationObserver === 'function') new MutationObserver(() => document.querySelectorAll('[data-auto-more]:not([data-watch])').forEach(el => { el.dataset.watch = '1'; listMoreIO.observe(el); }))
+  .observe(document.body, { childList: true, subtree: true });
 
 /* ═══════════════ ATLETAS ═══════════════ */
 function renderAthletes() {
