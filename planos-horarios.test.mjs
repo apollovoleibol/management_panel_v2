@@ -55,5 +55,5 @@ test('microinteração: o horário desce ao marcar o dia e se recolhe ao desmarc
   assert.match(css, /\.ms-dx\.opening \.ms-dx-time label:nth-child\(2\)\{animation-delay:\.17s\}/, 'início e término entram em sequência');
   assert.match(css, /\.ms-dx\.closing \.ms-dx-time\{animation:ms-dx-fold \.19s/);
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.ms-dx\.opening,/);
-  assert.doesNotMatch(css, /\.ms-dx-time\{[^}]*animation/, 'o retângulo não anima a cada redesenho');
+  assert.doesNotMatch(css, /^\.ms-dx-time\{[^}]*animation/m, 'o retângulo não anima a cada redesenho');
 });
