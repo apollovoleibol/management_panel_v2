@@ -3,7 +3,7 @@
    (JSZip, já usado pela importação do Tecnofit), com uma planilha por relatório no "pacote completo". */
 'use strict';
 
-const MENS_REP = { from: '', to: '', dim: 'team' };
+const MENS_REP = { from: '', to: '', dim: 'team', filters: false };
 const MENS_REPORTS = [
   ['matrix', 'Mapa anual', 'Atleta × mês, com a situação de cada mensalidade e os totais do ano.', 'grid'],
   ['late', 'Inadimplência', 'Quem deve, quanto, desde quando e o contato de quem paga.', 'alert'],
@@ -117,29 +117,68 @@ function mensRepChart(rep, id) {
   }
   return '';
 }
+// Relatórios agrupados pela pergunta que respondem: a vitrine mostra o número principal de cada um, e o relatório
+// aberto ocupa a largura toda (filtros recolhidos, exportação num lugar só).
+const MENS_REP_GROUPS = [['Quem está devendo', ['late', 'aging']], ['Quanto entrou', ['monthly', 'receipts', 'breakdown', 'timing']], ['Controle', ['matrix', 'extra', 'nosub']]];
+const mrSum = (rep, col) => rep.rows.reduce((n, r) => n + (Number(r[col]?.cents ?? r[col]) || 0), 0);
+// Número principal de cada relatório (vitrine) e os destaques do relatório aberto: [rótulo, valor, tom]
+function mensRepHighlights(id, rep) {
+  const t = rep.total || [], c = i => money(t[i]?.cents || 0), n = rep.rows.length;
+  if (id === 'late') return [['Em atraso', c(10), 'bad'], ['Atletas', String(n)], ['Cobranças vencidas', String(t[6] || 0)]];
+  if (id === 'aging') { const top = rep.rows.at(-1); return [['Há mais de 90 dias', top ? money(top[3].cents) : money(0), 'bad'], ['Em atraso no total', c(3)], ['Cobranças', String(t[1] || 0)]]; }
+  if (id === 'monthly') return [['Recebido', c(2), 'ok'], ['Previsto', c(1)], ['Realizado', `${String(t[6] || 0).replace('.', ',')}%`]];
+  if (id === 'receipts') return [['Líquido', c(13), 'ok'], ['Pagamentos', String(n)], ['Taxas', c(12)]];
+  if (id === 'timing') { const best = [...rep.rows].filter(r => typeof r[8] === 'number').sort((a, b) => b[8] - a[8])[0]; return [['Horário mais comum', best ? best[0].replace(/\s*\(.*\)/, '') : '—'], ['Pagamentos', String(t[8] || 0)]]; }
+  if (id === 'breakdown') return [['Recebido no período', c(3), 'ok'], ['Em atraso', c(5), 'bad'], ['Grupos', String(n)]];
+  if (id === 'extra') return [['Cobranças avulsas', String(n)], ['Valor', c(4)]];
+  if (id === 'nosub') return [['Atletas sem cobrança', String(n), n ? 'bad' : 'ok']];
+  return [['Atletas', String(n)], ['Pago no ano', money(mrSum(rep, rep.cols.length - 3)), 'ok'], ['Em atraso', money(mrSum(rep, rep.cols.length - 1)), 'bad']];
+}
+const mrActiveFilters = () => Object.values(MV.f).filter(Boolean).length + (MV.q ? 1 : 0);
+
 function mensReportsTab(m) {
-  const id = MV.report, meta = MENS_REPORTS.find(r => r[0] === id) || MENS_REPORTS[0], rep = mensReport(meta[0], m), p = mensRepPeriod(m);
+  const meta = MENS_REPORTS.find(r => r[0] === MV.report);
+  return meta ? mensReportView(m, meta) : mensReportGallery(m);
+}
+function mensReportGallery(m) {
+  const byId = Object.fromEntries(MENS_REPORTS.map(r => [r[0], r])), f = mrActiveFilters();
+  return `<section class="mr-gallery">
+    <div class="mr-gallery-head"><p>Escolha o relatório pela pergunta que você quer responder. ${f ? `<b>${f} filtro(s) em uso</b> valem para todos.` : 'Todos usam o ano de ' + m.year + '.'}</p>
+      <button class="btn" data-act="ms-rep-all">${icon('download')} Baixar todos (.xlsx)</button></div>
+    ${MENS_REP_GROUPS.map(([title, ids]) => `<div class="mr-group"><h3>${title}</h3><div class="mr-cards">${ids.map(id => {
+      const [rid, label, desc, ic] = byId[id], h = mensRepHighlights(rid, mensReport(rid, m))[0];
+      return `<button class="mr-card" data-act="ms-rep" data-r="${rid}"><span class="mr-ic">${icon(ic)}</span><span class="mr-txt"><b>${label}</b><small>${desc}</small></span>
+        <span class="mr-kpi ${h[2] ? 'is-' + h[2] : ''}"><small>${h[0]}</small>${esc(h[1])}</span></button>`; }).join('')}</div></div>`).join('')}
+  </section>`;
+}
+function mensReportView(m, meta) {
+  const id = meta[0], rep = mensReport(id, m), p = mensRepPeriod(m), f = mrActiveFilters();
   const months = MC.MONTHS.map((n, i) => [`${m.year}-${String(i + 1).padStart(2, '0')}`, `${n[0].toUpperCase()}${n.slice(1)}`]);
-  const usesPeriod = ['monthly', 'receipts', 'timing', 'breakdown', 'extra'].includes(meta[0]);
-  const shown = rep.rows.slice(0, 250);
-  return `<section class="ms-reports">
-    <nav class="panel ms-rep-list" aria-label="Relatórios">${MENS_REPORTS.map(([rid, l, d, ic]) => `<button class="${rid === meta[0] ? 'on' : ''}" data-act="ms-rep" data-r="${rid}">${icon(ic)}<span><b>${l}</b><small>${d}</small></span></button>`).join('')}
-      <div class="ms-rep-all"><button class="btn primary" data-act="ms-rep-all">${icon('download')} Pacote completo (.xlsx)</button><small>Todos os relatórios, uma planilha cada, com os filtros atuais.</small></div></nav>
-    <div class="panel ms-rep-main">
-      <div class="panel-head ms-head"><div><h2>${esc(rep.title)}</h2><div class="sub">${esc(meta[2])} ${rep.rows.length} linha(s).</div></div>
-        <div class="ms-head-actions"><button class="btn sm" data-act="ms-rep-csv">${icon('download')} CSV</button><button class="btn sm primary" data-act="ms-rep-xlsx">${icon('download')} Excel</button></div></div>
-      ${mensFilterBar(m.rows, { group: false })}
-      ${usesPeriod || meta[0] === 'breakdown' ? `<div class="ms-filters ms-rep-period">
-        ${usesPeriod ? `<label class="ms-f"><span>De</span><select class="select" data-ms-rep="from">${months.map(([v, l]) => `<option value="${v}" ${p.from === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label class="ms-f"><span>Até</span><select class="select" data-ms-rep="to">${months.map(([v, l]) => `<option value="${v}" ${p.to === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
-        ${meta[0] === 'breakdown' ? `<label class="ms-f"><span>Agrupar por</span><select class="select" data-ms-rep="dim">${MENS_DIMS.map(([v, l]) => `<option value="${v}" ${MENS_REP.dim === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : ''}
-      ${mensRepChart(rep, meta[0])}
-      ${rep.rows.length ? `<div class="table-wrap ms-rep-table"><table><thead><tr>${rep.cols.map(([h, ty]) => `<th class="${ty !== 'text' ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
-        ${shown.map(row => `<tr>${row.map((v, i) => `<td class="${rep.cols[i][1] !== 'text' ? 'num' : ''} ${v && v.state ? 'ms-col-m' : ''}">${mrCellHtml(v, rep.cols[i][1])}</td>`).join('')}</tr>`).join('')}
-        </tbody>${rep.total ? `<tfoot><tr>${rep.total.map((v, i) => `<th class="${rep.cols[i][1] !== 'text' ? 'num' : ''}">${mrCellHtml(v, rep.cols[i][1])}</th>`).join('')}</tr></tfoot>` : ''}</table></div>
-        ${rep.rows.length > shown.length ? `<div class="panel-foot">Prévia com ${shown.length} de ${rep.rows.length} linhas. A exportação traz todas.</div>` : ''}`
-        : emptyState('Nada a mostrar', 'Nenhum dado com esses filtros e esse período.')}
-    </div></section>`;
+  const usesPeriod = ['monthly', 'receipts', 'timing', 'breakdown', 'extra'].includes(id);
+  const shown = rep.rows.slice(0, 250), wide = rep.cols.length > 10;
+  return `<section class="panel mr-view">
+    <div class="mr-top">
+      <button class="mr-back" data-act="ms-rep" data-r="">${icon('left')} Relatórios</button>
+      <div class="mr-title"><h2>${esc(meta[1])}</h2><p>${esc(meta[2])}</p></div>
+      <div class="mr-actions">
+        <button class="btn ${MENS_REP.filters || f ? 'is-on' : ''}" data-act="ms-rep-filters" aria-expanded="${MENS_REP.filters ? 'true' : 'false'}">${icon('filter')} Filtros${f ? ` <span class="mr-badge">${f}</span>` : ''}</button>
+        <button class="btn" data-act="ms-rep-csv">${icon('download')} CSV</button>
+        <button class="btn primary" data-act="ms-rep-xlsx">${icon('download')} Excel</button>
+      </div>
+    </div>
+    ${usesPeriod || id === 'breakdown' ? `<div class="mr-period">
+      ${usesPeriod ? `<label><span>De</span><select class="select" data-ms-rep="from">${months.map(([v, l]) => `<option value="${v}" ${p.from === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label><span>até</span><select class="select" data-ms-rep="to">${months.map(([v, l]) => `<option value="${v}" ${p.to === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+      ${id === 'breakdown' ? `<label><span>Agrupar por</span><select class="select" data-ms-rep="dim">${MENS_DIMS.map(([v, l]) => `<option value="${v}" ${MENS_REP.dim === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : ''}
+    ${MENS_REP.filters ? `<div class="mr-filters">${mensFilterBar(m.rows, { group: false })}</div>` : ''}
+    <div class="mr-kpis">${mensRepHighlights(id, rep).map(([l, v, tone]) => `<div class="mr-k ${tone ? 'is-' + tone : ''}"><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
+    ${mensRepChart(rep, id)}
+    ${rep.rows.length ? `<div class="table-wrap mr-table ${wide ? 'is-wide' : ''}"><table><thead><tr>${rep.cols.map(([h, ty]) => `<th class="${ty !== 'text' ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+      ${shown.map(row => `<tr>${row.map((v, i) => `<td class="${rep.cols[i][1] !== 'text' ? 'num' : ''} ${v && v.state ? 'ms-col-m' : ''}">${mrCellHtml(v, rep.cols[i][1])}</td>`).join('')}</tr>`).join('')}
+      </tbody>${rep.total ? `<tfoot><tr>${rep.total.map((v, i) => `<th class="${rep.cols[i][1] !== 'text' ? 'num' : ''}">${mrCellHtml(v, rep.cols[i][1])}</th>`).join('')}</tr></tfoot>` : ''}</table></div>
+      <div class="mr-foot">${rep.rows.length > shown.length ? `Mostrando ${shown.length} de ${rep.rows.length} linhas. O Excel traz todas.` : `${rep.rows.length} linha(s).`}</div>`
+      : emptyState('Nada a mostrar', f ? 'Nenhum dado com esses filtros. Limpe os filtros ou mude o período.' : 'Nenhum dado neste período.')}
+  </section>`;
 }
 
 /* ─── Exportação ─── */
@@ -184,7 +223,8 @@ function mensSaveBlob(name, blob) { const a = document.createElement('a'); a.hre
 
 async function mensReportsAction(a, el) {
   const m = mensModel();
-  if (a === 'ms-rep') { MV.report = el.dataset.r; return render(); }
+  if (a === 'ms-rep') { MV.report = el.dataset.r; render(); return $('#content .ms-tabs, #content [role=tablist]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+  if (a === 'ms-rep-filters') { MENS_REP.filters = !MENS_REP.filters; return render(); }
   if (a === 'ms-rep-csv') { const rep = mensReport(MV.report, m); return download(mensRepFile(rep, m, 'csv'), mensRepCsv(rep)); }
   if (a === 'ms-rep-xlsx' || a === 'ms-rep-all') {
     loadingBtn(el, true);

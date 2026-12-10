@@ -277,3 +277,46 @@ i.r{background:#22c55e}
 .ms-rb-toggle input:checked+span{background:#25d366}
 .ms-rb-table td{vertical-align:top}
 .ms-rb-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+/* ─── Relatórios: vitrine + relatório em largura total ─── */
+.mr-gallery{display:flex;flex-direction:column;gap:22px}
+.mr-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.mr-gallery-head p{margin:0;color:var(--muted);font-size:13.5px}
+.mr-group h3{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.mr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.mr-card{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;gap:4px 14px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff);text-align:left;font:inherit;color:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.mr-card:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));box-shadow:0 8px 24px -16px #0006;transform:translateY(-1px)}
+.mr-card:focus-visible{outline:2px solid var(--accent,#e63a2e);outline-offset:2px}
+.mr-ic{grid-row:1/3;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--line-2);color:var(--ink-2,var(--ink))}
+.mr-ic .i{width:19px;height:19px}
+.mr-txt b{display:block;font-size:14.5px;font-weight:650}
+.mr-txt small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.mr-kpi{grid-column:2;margin-top:8px;font-size:19px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.mr-kpi small{display:block;font-size:11.5px;font-weight:500;color:var(--muted);letter-spacing:0}
+.mr-kpi.is-bad,.mr-k.is-bad b{color:var(--bad,#d92d20)}
+.mr-kpi.is-ok,.mr-k.is-ok b{color:var(--ok,#16a34a)}
+.mr-view{padding:0;overflow:hidden}
+.mr-top{display:grid;grid-template-columns:1fr auto;gap:6px 16px;padding:16px 20px 14px;border-bottom:1px solid var(--line-2);align-items:end}
+.mr-back{grid-column:1/3;justify-self:start;display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:2px 0;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.mr-back:hover{color:var(--ink)}
+.mr-back .i{width:15px;height:15px}
+.mr-title h2{margin:0;font-size:19px}
+.mr-title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.mr-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mr-actions .btn.is-on{border-color:var(--ink)}
+.mr-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ink);color:var(--surface,#fff);font-size:11px;font-weight:700}
+.mr-period{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line-2)}
+.mr-period label{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.mr-period .select{width:auto;min-width:130px}
+.mr-filters{padding:4px 8px;border-bottom:1px solid var(--line-2);background:color-mix(in srgb,var(--line-2) 40%,transparent)}
+.mr-kpis{display:flex;flex-wrap:wrap;gap:12px 40px;padding:16px 20px 4px}
+.mr-k small{display:block;font-size:12px;color:var(--muted)}
+.mr-k b{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.mr-table{max-height:calc(100vh - 260px);overflow:auto;margin-top:12px;border-top:1px solid var(--line-2)}
+.mr-table thead th{position:sticky;top:0;background:var(--surface,#fff);z-index:1;white-space:nowrap}
+.mr-table tfoot th{position:sticky;bottom:0;background:var(--surface-3,var(--line-2));z-index:1}
+.mr-table td{white-space:nowrap}
+.mr-table.is-wide td:first-child,.mr-table.is-wide th:first-child{position:sticky;left:0;background:var(--surface,#fff);z-index:2}
+.mr-table.is-wide tfoot th:first-child{background:var(--surface-3,var(--line-2))}
+.mr-foot{padding:10px 20px;font-size:12px;color:var(--muted);border-top:1px solid var(--line-2)}
+@media(max-width:860px){.mr-top{grid-template-columns:1fr}.mr-back{grid-column:1}.mr-cards{grid-template-columns:1fr}.mr-kpis{gap:10px 24px}}

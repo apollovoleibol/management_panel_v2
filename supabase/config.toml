@@ -17,3 +17,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.uniform-order]
 verify_jwt = false
+[functions.asaas-reconcile]
+verify_jwt = false

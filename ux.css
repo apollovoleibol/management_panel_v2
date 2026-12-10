@@ -176,3 +176,64 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
 .ov-time{display:inline-flex;align-items:center;gap:4px;font-weight:650;color:var(--ink-2);margin-right:8px;padding:1px 7px 1px 5px;border-radius:999px;background:var(--surface-3);font-variant-numeric:tabular-nums}
 .ov-time .i{width:12px;height:12px}
 .ov-kind{font-weight:600}
+
+/* Títulos das páginas: o caminho no topo (grupo / página) já diz onde se está, então o título e a linha acima dele
+   saem da tela. O h1 continua para leitores de tela. */
+.content .page-head > div:first-child > .eyebrow{display:none}
+.content .page-head > div:first-child > h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.content .page-head{align-items:center;min-height:0}
+.content .page-head > div:first-child:not(:has(> p)){flex:1 1 0}
+@media (max-width:860px){
+  .topbar .crumbs{display:flex;min-width:0;font-size:14px}
+  .topbar .crumbs > span{display:none}
+  .topbar .crumbs b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
+/* ─── Financeiro · Asaas (conciliação) ─── */
+.ar{display:flex;flex-direction:column;gap:6px;padding:18px 20px 22px}
+.ar-status{display:grid;grid-template-columns:auto 1fr auto auto;gap:18px;align-items:center;padding:16px 18px;border-radius:14px;border:1px solid var(--line);background:var(--surface,#fff)}
+.ar-status.is-ok{background:color-mix(in srgb,#16a34a 7%,var(--surface,#fff));border-color:color-mix(in srgb,#16a34a 30%,var(--line))}
+.ar-status.is-warn{background:color-mix(in srgb,#f59e0b 8%,var(--surface,#fff));border-color:color-mix(in srgb,#f59e0b 35%,var(--line))}
+.ar-status.is-bad{background:color-mix(in srgb,#dc2626 7%,var(--surface,#fff));border-color:color-mix(in srgb,#dc2626 35%,var(--line))}
+.ar-dot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;background:#16a34a}
+.ar-status.is-warn .ar-dot{background:#d97706}.ar-status.is-bad .ar-dot{background:#dc2626}
+.ar-dot .i{width:20px;height:20px}
+.ar-status-txt b{display:block;font-size:16px}
+.ar-status-txt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.ar-facts{display:flex;gap:26px;margin:0}
+.ar-facts dt{font-size:11.5px;color:var(--muted)}
+.ar-facts dd{margin:0;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.ar-facts dd.ok{color:#16a34a}.ar-facts dd.bad{color:#dc2626}
+.ar-block{margin-top:18px}
+.ar-block h3{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.ar-block-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ar-sum{display:flex;gap:18px;font-size:13px;color:var(--muted)}
+.ar-sum b{font-variant-numeric:tabular-nums}
+.ar-sum .ok,.ar-table .pos{color:#16a34a}.ar-sum .bad,.ar-table .neg,.ar-val.neg{color:#dc2626}
+.ar-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ar-item{display:grid;grid-template-columns:96px 1fr auto auto;gap:14px;align-items:center;padding:12px 14px;border-top:1px solid var(--line-2)}
+.ar-item:first-child{border-top:0}
+.ar-tag{justify-self:start;font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;background:var(--line-2);color:var(--ink-2,var(--ink))}
+.ar-item.is-bad .ar-tag{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b42318}
+.ar-item.is-review .ar-tag{background:color-mix(in srgb,#f59e0b 18%,transparent);color:#92400e}
+.ar-item-txt b{display:block;font-size:13.5px}
+.ar-item-txt small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+.ar-val{font-weight:700;font-variant-numeric:tabular-nums}
+.ar-list.is-done .ar-item{opacity:.8}
+.ar-hint{margin:8px 2px 0;font-size:12px;color:var(--muted)}
+.ar-table{border:1px solid var(--line);border-radius:12px;max-height:520px;overflow:auto}
+.ar-table thead th{position:sticky;top:0;background:var(--surface,#fff);z-index:1}
+.ar-table td small{display:block;color:var(--muted);font-size:12px;max-width:440px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-table td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ar-table tr.ar-unexplained td:first-child{box-shadow:inset 3px 0 0 #f59e0b}
+.ar-flag{font-size:12px;font-weight:600;color:#92400e}
+.ar-toggle{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 0;font:inherit;font-size:12.5px;font-weight:650;color:var(--muted);cursor:pointer}
+.ar-toggle .i{width:14px;height:14px}
+.ar-toggle+.ar-list{margin-top:8px}
+.ar-loading{display:flex;flex-direction:column;gap:10px}
+@media(max-width:860px){.ar-status{grid-template-columns:auto 1fr}.ar-facts,.ar-status>.btn{grid-column:1/3}.ar-item{grid-template-columns:1fr auto}.ar-tag{grid-column:1/3}}
+:root[data-theme="dark"] .ar-item.is-bad .ar-tag{background:#dc262633;color:#fca5a5}
+:root[data-theme="dark"] .ar-item.is-review .ar-tag{background:#f59e0b2e;color:#fcd34d}
+:root[data-theme="dark"] .ar-flag{color:#fcd34d}
+:root[data-theme="dark"] .ar-sum .bad,:root[data-theme="dark"] .ar-table .neg,:root[data-theme="dark"] .ar-val.neg,:root[data-theme="dark"] .ar-facts dd.bad{color:#f87171}
+:root[data-theme="dark"] .ar-sum .ok,:root[data-theme="dark"] .ar-table .pos,:root[data-theme="dark"] .ar-facts dd.ok{color:#4ade80}

@@ -27,7 +27,8 @@ function archiveHTML() {
 function archiveRender() {
   document.body.classList.add('season-archive');
   $('#nav').innerHTML = '';
-  $('#crumb').textContent = 'Arquivo · Ciclo ' + SEASON.year;
+  $('#crumbGroup').textContent = 'Arquivo';
+  $('#crumb').textContent = 'Ciclo ' + SEASON.year;
   $('#content').innerHTML = archiveHTML() + `<footer class="foot"><span>Apollo · Huddle</span><span>Arquivo do ciclo ${SEASON.year} · somente leitura</span></footer>`;
 }
 

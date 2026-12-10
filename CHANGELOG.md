@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.27.0 · Conciliação com o Asaas, telas mais limpas (10/12/2026)
+
+- **Conciliação diária com o Asaas (migração 105, função asaas-reconcile):** todo dia às 06:00 o Huddle copia do Asaas, só lendo, o extrato completo (entradas, taxas, estornos, transferências, saques), todas as cobranças de qualquer origem, o saldo e o estado dos avisos (webhook). Depois compara com o que o Huddle sabe e aponta: cobrança que o Huddle não conhece, cobrança apagada no Asaas, situação ou valor diferente, mensalidade em dobro, cobrança sem atleta, movimento do extrato sem cobrança, saldo que não bate e fila de avisos pausada.
+- **Financeiro → Asaas:** mostra se está tudo certo, o que precisa de atenção (com "Conferido" e uma nota para explicar o movimento) e o extrato do mês. O botão "Conferir agora" roda a conferência na hora.
+- **Sino e celular:** divergências entram na Saúde do sistema: aparecem no sino do Huddle e as graves viram alerta no celular da administração. A conferência parada por mais de 36 horas também avisa.
+- **Títulos das páginas saíram da tela:** o caminho no topo agora segue o menu (ex.: "Finanças / Mensalidades") e já diz onde se está. No celular, o topo mostra o nome da página.
+- **Mensalidades → Relatórios refeito:** os relatórios aparecem agrupados pela pergunta que respondem (quem está devendo, quanto entrou, controle), cada um com o número principal. Aberto, o relatório ocupa a largura toda, com os destaques no topo, filtros recolhidos e exportação em Excel ou CSV.
+
 ## Cadastro em um padrão só: chat e rematrícula (09/12/2026)
 
 - **CPF e telefones só com números (migração 103):** o cadastro de atletas guarda CPF, CPF do responsável, WhatsApp e WhatsApp do responsável só com dígitos (celular com DDD, 11 dígitos). Um gatilho garante isso para qualquer origem (rematrícula, chat, Huddle, Manager, Meus dados). Os 64 registros que estavam formatados foram convertidos; os valores antigos ficam em `private.athletes_docs_before_103` para a reversão.

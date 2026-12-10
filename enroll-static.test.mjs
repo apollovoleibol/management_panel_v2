@@ -45,7 +45,7 @@ test('Huddle: classificação só por administrador, enviada só quando muda, e 
   assert.match(main, /case 'te-pos'/);
   assert.match(live, /liveAll\('team_open_positions'[^)]*\)\.catch\(\(\) => \[\]\)/);   // não quebra antes da migração
   const html = read('index.html');
-  for (const f of ['pages-config.js?v=2.25.3', 'live-data.js?v=2.26.2', 'main.js?v=2.29.3']) assert.ok(html.includes(f), f);
+  for (const f of ['pages-config.js?v=2.25.3', 'live-data.js?v=2.26.2', 'main.js?v=2.29.4']) assert.ok(html.includes(f), f);
 });
 
 test('a assinatura da matrícula nunca cobra o mês já pago: data mínima respeitada em todos os caminhos', () => {
@@ -73,7 +73,7 @@ test('Huddle, Agendamentos: mostra e filtra a posição; equipe competitiva exig
   assert.match(ops, /Escolha a posição avaliada: a equipe é competitiva\./);
   assert.match(ops, /if \(t\.competitive\) payload\.position = position;/);
   assert.match(read('js/core.js'), /bk: \{ q: '', status: '', team: '', position: ''/);
-  for (const f of ['pages-ops.js?v=2.23.4', 'live-data.js?v=2.26.2', 'main.js?v=2.29.3']) assert.ok(html.includes(f), f);
+  for (const f of ['pages-ops.js?v=2.23.4', 'live-data.js?v=2.26.2', 'main.js?v=2.29.4']) assert.ok(html.includes(f), f);
 });
 
 test('enroll: pedido limitado, pagador existente não é sobrescrito, e o aceite não vai ao técnico', () => {

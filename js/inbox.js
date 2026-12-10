@@ -249,7 +249,7 @@ inboxRegister('health', () => {
   if (probs.length) out.push({ key: 'system', n: probs.length, title: 'Saúde do sistema', hint: probs.join(' · '), tone: 'bad', btn: 'Ver', attrs: 'data-act="ov-health"', owner: 'Administração',
     rows: probs.map(p => ({ label: p, detail: '', actions: [] })), rowsTotal: probs.length });
   healthExceptions(h).forEach(e => out.push({ key: e.key, n: e.count, title: e.title, hint: `${e.hint} · ${e.owner}`, tone: e.severity === 'bad' ? 'bad' : 'warn',
-    btn: 'Ver lista', attrs: `data-act="ov-health" data-k="${esc(e.key)}"`, owner: e.owner,
+    btn: 'Ver lista', attrs: /^asaas_recon/.test(e.key) ? 'data-act="ar-open"' : `data-act="ov-health" data-k="${esc(e.key)}"`, owner: e.owner,
     rows: inboxRowsCap(e.items || [], i => ({ label: INBOX_HEALTH_NAMES[i.name] || i.name || '', detail: i.detail || '', since: i.since,
       actions: e.key === 'ops_events' && i.id ? [{ label: 'Resolvido', run: () => inboxOpsResolve(i.id) }] : [] })), rowsTotal: e.count }));
   return out;
