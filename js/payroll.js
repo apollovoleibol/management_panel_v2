@@ -91,7 +91,7 @@ function renderPayments() {
   };
   return `${viewBanner('payments')}
   <div class="page-head"><div><div class="eyebrow">Finanças · equipe técnica</div><h1>Folha dos técnicos</h1><p>Feche o mês de cada técnico em 3 passos: revise os lançamentos, faça o PIX e registre o pagamento.</p></div>
-    <div class="head-actions"><div class="pr-month" role="group" aria-label="Mês da folha">
+    <div class="head-actions"><div class="pr-month ph-context" role="group" aria-label="Mês da folha">
         <button class="btn ghost" data-act="pay-month" data-d="-1" aria-label="Mês anterior" ${key <= PAY_MIN_MONTH() ? 'disabled' : ''}>${icon('left')}</button>
         <select class="select" id="payMonth" aria-label="Mês da folha">${monthOptions(key, 12)}</select>
         <button class="btn ghost" data-act="pay-month" data-d="1" aria-label="Próximo mês" ${key >= CUR_MONTH ? 'disabled' : ''}>${icon('right')}</button></div>

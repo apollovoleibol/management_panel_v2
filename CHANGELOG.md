@@ -6,6 +6,11 @@
 - **Financeiro → Asaas:** mostra se está tudo certo, o que precisa de atenção (com "Conferido" e uma nota para explicar o movimento) e o extrato do mês. O botão "Conferir agora" roda a conferência na hora.
 - **Sino e celular:** divergências entram na Saúde do sistema: aparecem no sino do Huddle e as graves viram alerta no celular da administração. A conferência parada por mais de 36 horas também avisa.
 - **Títulos das páginas saíram da tela:** o caminho no topo agora segue o menu (ex.: "Finanças / Mensalidades") e já diz onde se está. No celular, o topo mostra o nome da página.
+- **Nome da página em destaque no topo e na aba do navegador** ("Mensalidades · Huddle"), também para leitores de tela.
+- **Explicações no botão "?":** as frases que ficavam embaixo dos títulos viraram o primeiro passo da ajuda de cada página.
+- **Carregamento sem título fantasma:** a tela de carregamento não desenha mais o título que não existe.
+- **Barra do topo padrão:** o que muda o que se vê (mês) à esquerda e as ações à direita, como em Financeiro e Folha dos técnicos.
+- **Mensalidades mais direta:** abas no alto, com as ações na mesma linha; os cartões de números ficam só na Visão geral; na grade aparecem só busca, mês e situação, e o resto abre em "Mais filtros" (com a contagem do que está em uso); a legenda abre pelo botão "Legenda".
 - **Textos de apoio também saíram:** as frases explicativas embaixo dos títulos não aparecem mais. Fica só a saudação da Visão geral, que traz as pendências e o estado do sistema.
 - **Mensalidades → Relatórios refeito:** os relatórios aparecem agrupados pela pergunta que respondem (quem está devendo, quanto entrou, controle), cada um com o número principal. Aberto, o relatório ocupa a largura toda, com os destaques no topo, filtros recolhidos e exportação em Excel ou CSV.
 

@@ -320,3 +320,14 @@ i.r{background:#22c55e}
 .mr-table.is-wide tfoot th:first-child{background:var(--surface-3,var(--line-2))}
 .mr-foot{padding:10px 20px;font-size:12px;color:var(--muted);border-top:1px solid var(--line-2)}
 @media(max-width:860px){.mr-top{grid-template-columns:1fr}.mr-back{grid-column:1}.mr-cards{grid-template-columns:1fr}.mr-kpis{gap:10px 24px}}
+
+/* ─── Topo de Mensalidades: abas à esquerda e ações à direita, na mesma linha ─── */
+.ms-topbar{display:flex;align-items:center;gap:12px 16px;border-bottom:1px solid var(--line);margin:0 0 16px}
+.ms-topbar .ms-tabs{flex:1 1 auto;min-width:0;margin:0;border-bottom:0}
+.ms-topbar-actions{display:flex;gap:8px;flex:none;padding-bottom:6px}
+@media(min-width:1281px){.ms-topbar .ms-tabs button{padding:11px 12px}}
+@media(max-width:1280px){.ms-topbar{flex-wrap:wrap-reverse}.ms-topbar .ms-tabs{flex-basis:100%}.ms-topbar-actions{margin-left:auto;padding:0}}
+.ms-more-f{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#fff);font:inherit;font-size:13px;font-weight:600;color:var(--ink-2,var(--ink));cursor:pointer}
+.ms-more-f .i{width:15px;height:15px}
+.ms-more-f:hover,.ms-more-f.on{border-color:var(--ink)}
+.ms-head-actions .btn.on{border-color:var(--ink)}

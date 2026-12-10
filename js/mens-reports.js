@@ -170,7 +170,7 @@ function mensReportView(m, meta) {
       ${usesPeriod ? `<label><span>De</span><select class="select" data-ms-rep="from">${months.map(([v, l]) => `<option value="${v}" ${p.from === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label><span>até</span><select class="select" data-ms-rep="to">${months.map(([v, l]) => `<option value="${v}" ${p.to === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
       ${id === 'breakdown' ? `<label><span>Agrupar por</span><select class="select" data-ms-rep="dim">${MENS_DIMS.map(([v, l]) => `<option value="${v}" ${MENS_REP.dim === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>` : ''}
-    ${MENS_REP.filters ? `<div class="mr-filters">${mensFilterBar(m.rows, { group: false })}</div>` : ''}
+    ${MENS_REP.filters ? `<div class="mr-filters">${mensFilterBar(m.rows, { group: false, collapsible: false })}</div>` : ''}
     <div class="mr-kpis">${mensRepHighlights(id, rep).map(([l, v, tone]) => `<div class="mr-k ${tone ? 'is-' + tone : ''}"><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
     ${mensRepChart(rep, id)}
     ${rep.rows.length ? `<div class="table-wrap mr-table ${wide ? 'is-wide' : ''}"><table><thead><tr>${rep.cols.map(([h, ty]) => `<th class="${ty !== 'text' ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>

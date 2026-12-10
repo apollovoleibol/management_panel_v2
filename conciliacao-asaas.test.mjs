@@ -36,3 +36,13 @@ test('Financeiro: aba Asaas e o sino levam à conciliação', () => {
   assert.match(read('js/inbox.js'), /\/\^asaas_recon\/\.test\(e\.key\) \? 'data-act="ar-open"'/);
   assert.match(read('index.html'), /js\/asaas-recon\.js\?v=/);
 });
+
+test('Huddle: aba do navegador com o nome da página, ajuda com a explicação e Mensalidades com abas no alto', () => {
+  assert.match(read('js/main.js'), /document\.title = `\$\{cur\.label\} · Huddle`/);
+  assert.match(read('js/onboarding.js'), /const GUIDE_INTRO = \{/);
+  const mens = read('js/mens-page.js');
+  assert.match(mens, /<div class="ms-topbar">\$\{tabs\}\$\{actions\}<\/div>/);
+  assert.match(mens, /\$\{MV\.tab === 'overview' \? mensKpis\(m\) : ''\}/);
+  assert.match(mens, /case 'ms-more-filters'/);
+  assert.match(read('js/mens-reports.js'), /collapsible: false/);
+});

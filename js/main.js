@@ -25,6 +25,7 @@ function renderNav() {
   // O caminho no topo segue o menu: grupo / página (os títulos das páginas saíram para não repetir esta informação)
   $('#crumbGroup').textContent = cur.group.charAt(0) + cur.group.slice(1).toLowerCase();
   $('#crumb').textContent = cur.label;
+  document.title = `${cur.label} · Huddle`; // aba do navegador e leitores de tela dizem a página
 }
 // Menu sem altura para todos os itens: a lista rola por dentro e esmaece a borda onde há mais itens
 function navFade() {

@@ -49,10 +49,23 @@ const GUIDE_PAGES = {
     ['Área do atleta', 'Convide ou vincule responsáveis a atletas menores. Atletas adultos usam o próprio acesso.', '.tabs']
   ]
 };
+// O que cada página faz (antes, a frase embaixo do título). Vira o primeiro passo da ajuda, apontando o nome da página no topo.
+const GUIDE_INTRO = {
+  comunicados: 'Avisos escritos para atletas e responsáveis, com confirmação de leitura. Administração e coordenação enviam para todos, um núcleo ou uma equipe; o técnico, para as próprias equipes.',
+  teams: 'Os núcleos são os locais de treino; cada equipe pertence a um núcleo. Estas informações alimentam a agenda, o cadastro de atletas e o assistente.',
+  billing: 'Você cria a mensalidade; quem paga escolhe cartão, Pix Automático ou Pix mensal na Área do atleta.',
+  uniformes: 'Abra um período de encomenda, acompanhe os pedidos e envie ao fornecedor a grade de tamanhos e a lista de quem pagou.',
+  marketing: 'Calendário de posts e campanhas. Cada post pode ter uma peça criada no Estúdio; só peças aprovadas ficam prontas para publicar.',
+  studio: 'Crie artes a partir de layouts editáveis com a marca da Apollo. A IA ajuda nos textos, nas imagens e na revisão; o custo aparece antes de cada geração.'
+};
 let guideIndex = 0, guidePage = '';
 const guidePanel = document.getElementById('guidePanel');
+const guideVisible = selector => [...document.querySelectorAll(selector)].some(el => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
 function guideSteps() {
-  return (GUIDE_PAGES[S.page] || []).filter(([, , selector]) => document.querySelector(selector));
+  const all = GUIDE_PAGES[S.page] || [], head = all.find(([, , sel]) => sel === '.page-head');
+  const intro = GUIDE_INTRO[S.page] || head?.[1];
+  const label = PAGES.find(p => p.id === S.page)?.label || '';
+  return [...(intro ? [[label, intro, '.topbar .crumbs']] : []), ...all.filter(([, , sel]) => sel !== '.page-head' && guideVisible(sel))];
 }
 function guideSync() {
   document.querySelectorAll('.guide-target').forEach(el => el.classList.remove('guide-target'));
@@ -62,7 +75,7 @@ function guideSync() {
   if (!steps.length) return guideClose();
   guideIndex = Math.min(guideIndex, steps.length - 1);
   const [title, description, selector] = steps[guideIndex];
-  const target = document.querySelector(selector);
+  const target = [...document.querySelectorAll(selector)].find(el => el.getClientRects().length) || document.querySelector(selector);
   target.classList.add('guide-target');
   guidePanel.innerHTML = `<div class="guide-count">PASSO ${guideIndex + 1} DE ${steps.length} · ${esc(PAGES.find(p => p.id === S.page)?.label || '')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p><div class="guide-actions"><button class="btn sm" data-guide="close">Fechar</button><button class="btn sm" data-guide="back" ${guideIndex ? '' : 'disabled'}>Anterior</button><button class="btn sm primary" data-guide="next">${guideIndex === steps.length - 1 ? 'Concluir' : 'Próximo'}</button></div>`;
   target.scrollIntoView({ behavior: 'smooth', block: 'center' });

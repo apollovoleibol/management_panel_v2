@@ -41,3 +41,4 @@
 @media(max-width:700px){.sk-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.sk-metrics .sk-card:last-child{display:none}.sk-panels,.sk-athlete-grid{grid-template-columns:1fr}.sk-panels .sk-card:last-child{display:none}.sk-athlete-grid .sk-athlete-stack:last-child{display:none}}
 @media(max-width:520px){.sk-metrics{gap:10px}.sk-card{padding:16px}.sk-panel-content{padding-top:24px}#tabs .sk-tab{width:20%;height:12px;margin:12px 2.5%}}
 @media(prefers-reduced-motion:reduce){.sk-line,.sk-circle,.sk-block,.sk-tab{animation:none;background-position:0 0}}
+.sk-heading.sk-toolbar{display:flex;justify-content:flex-end;align-items:center;margin-bottom:22px}

@@ -133,7 +133,7 @@ function mensGroupLabel(g, key, list) {
   return '';
 }
 function mensOptions(list, value, all) { return `<option value="">${all}</option>${list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}`; }
-function mensFilterBar(rows, { group = true } = {}) {
+function mensFilterBar(rows, { group = true, collapsible = true } = {}) {
   const f = MV.f, y = MV.year || SEASON.year;
   const teams = [...new Map(rows.map(r => [r.a.teamId, teamOf(r.a.teamId)?.name || '—'])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const nuclei = [...new Set(rows.map(r => r.nucleus).filter(Boolean))].map(id => [id, nucleusLabel(nucleusOf(id)?.name)]);
@@ -144,16 +144,22 @@ function mensFilterBar(rows, { group = true } = {}) {
   const active = Object.values(f).filter(Boolean).length + (MV.q ? 1 : 0) + (MV.group ? 1 : 0);
   // Uma linha só: cada filtro é um seletor compacto cujo primeiro item diz o que ele filtra; o que está em uso fica destacado
   const sel = (id, all, list, value) => `<select class="select ms-sel ${value ? 'is-on' : ''}" data-ms-filter="${id}" aria-label="${esc(all)}">${mensOptions(list, value, all)}</select>`;
+  // Sempre à vista só o que mais se usa (busca, mês e situação); o resto abre em "Mais filtros", que mostra quantos estão em uso
+  const extraOn = ['team', 'plan', 'coach', 'nucleus', 'method'].filter(k => f[k]).length + (group && MV.group ? 1 : 0);
+  const showExtra = !collapsible || MV.moreFilters;
+  const more = collapsible ? `<button class="ms-more-f ${MV.moreFilters ? 'on' : ''}" data-act="ms-more-filters" aria-expanded="${MV.moreFilters ? 'true' : 'false'}">${icon('filter')} ${MV.moreFilters ? 'Menos filtros' : 'Mais filtros'}${extraOn ? ` <span class="mr-badge">${extraOn}</span>` : ''}</button>` : '';
   return `<div class="ms-filters" role="group" aria-label="Filtros">
     <div class="search ms-search">${icon('search')}<input class="input" id="msQ" type="search" placeholder="Buscar atleta ou responsável" value="${esc(MV.q)}" aria-label="Buscar atleta ou responsável"></div>
     ${sel('month', 'Ano inteiro', months, f.month)}
     ${sel('status', f.month ? 'Qualquer situação no mês' : 'Qualquer situação', f.month ? MENS_STATUS_MONTH : MENS_STATUS_ALL, f.status)}
+    ${more}${showExtra ? `
     ${sel('team', 'Todas as equipes', teams, f.team)}
     ${sel('plan', 'Todos os planos', plans, f.plan)}
     ${sel('coach', 'Todos os técnicos', coaches, f.coach)}
     ${sel('nucleus', 'Todos os núcleos', nuclei, f.nucleus)}
     ${sel('method', 'Todas as formas', methods, f.method)}
     ${group ? `<select class="select ms-sel ${MV.group ? 'is-on' : ''}" data-ms-group aria-label="Agrupar por">${MENS_GROUPS.map(([v, l]) => `<option value="${v}" ${MV.group === v ? 'selected' : ''}>${v ? `Agrupar por ${l.toLowerCase()}` : 'Sem agrupamento'}</option>`).join('')}</select>` : ''}
+    ` : ''}
     ${active ? `<button class="ms-clear" data-act="ms-clear">${icon('x')} Limpar</button>` : ''}
   </div>`;
 }
@@ -218,8 +224,9 @@ function mensOverview(m) {
   return `<section class="panel ms-panel">
     <div class="ms-phead"><div class="ms-ptitle"><h2>Mês a mês</h2><span class="ms-count">${rows.length === m.rows.length ? `${rows.length} atletas` : `${rows.length} de ${m.rows.length} atletas`}</span></div>
       <div class="ms-head-actions"><div class="seg ms-years" role="group" aria-label="Ano">${years.map(y => `<button class="${y === m.year ? 'on' : ''}" data-act="ms-year" data-y="${y}">${y}</button>`).join('')}</div>
+      <button class="btn sm ghost ${MV.legend ? 'on' : ''}" data-act="ms-legend" aria-expanded="${MV.legend ? 'true' : 'false'}">${icon('info')} Legenda</button>
       <button class="btn sm ghost" data-act="ms-export-grid" title="Exportar a grade (CSV)">${icon('download')} Exportar</button></div></div>
-    <ul class="ms-legend" aria-label="Legenda">${legend}</ul>
+    ${MV.legend ? `<ul class="ms-legend" aria-label="Legenda">${legend}</ul>` : ''}
     <div class="ms-stick">${mensFilterBar(m.rows)}</div>
     <div class="ms-flow"><table class="ms-grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>
     ${!MV.group && rows.length > shown.length ? `<div class="panel-foot"><button class="btn sm" data-act="ms-more">Mostrar mais ${Math.min(120, rows.length - shown.length)} de ${rows.length - shown.length}</button></div>` : ''}</section>`;
@@ -502,9 +509,10 @@ async function mensNewCharge(athleteId = '', preset = null) {
 function renderBilling() {
   if (!MENS.loaded && !MENS.loading) mensLoad();
   if (!MV.year) MV.year = SEASON.year;
-  const head = `${viewBanner('billing')}<div class="page-head"><div><div class="eyebrow">Finanças · atletas</div><h1>Mensalidades</h1></div>
-    <div class="head-actions"><button class="btn" data-act="ms-reload" title="Atualizar">${icon('refresh')}</button><button class="btn" data-act="ms-new-sub" data-edit>${icon('calendar')} Nova mensalidade</button><button class="btn primary" data-act="ms-new-charge" data-edit>${icon('plus')} Nova cobrança</button></div></div>`;
-  if (!MENS.loaded) return `${head}${MENS.error ? `<div class="banner warn">${icon('alert')}<span>${esc(MENS.error)}</span></div>` : '<div class="panel panel-pad muted">Carregando mensalidades…</div>'}`;
+  // Sem faixa própria para os botões: as ações dividem a linha com as abas (abas à esquerda, ações à direita)
+  const actions = `<div class="ms-topbar-actions"><button class="btn" data-act="ms-reload" title="Atualizar" aria-label="Atualizar">${icon('refresh')}</button><button class="btn" data-act="ms-new-sub" data-edit>${icon('calendar')} Nova mensalidade</button><button class="btn primary" data-act="ms-new-charge" data-edit>${icon('plus')} Nova cobrança</button></div>`;
+  const head = `${viewBanner('billing')}<h1 class="sr">Mensalidades</h1>`;
+  if (!MENS.loaded) return `${head}<div class="ms-topbar"><span></span>${actions}</div>${MENS.error ? `<div class="banner warn">${icon('alert')}<span>${esc(MENS.error)}</span></div>` : '<div class="panel panel-pad muted">Carregando mensalidades…</div>'}`;
   const m = mensModel();
   const lateN = new Set(m.charges.filter(ch => MC.isOverdue(ch, m.today)).map(ch => ch.athlete_id)).size;
   const pkN = typeof billPkPending === 'function' ? billPkPending().length : 0;
@@ -512,7 +520,8 @@ function renderBilling() {
   const warn = MENS.warnings.length ? `<div class="banner note">${icon('info')}<span>Parte dos dados ainda não está disponível (${esc(MENS.warnings.join(', '))}). O restante da página funciona normalmente.</span></div>` : '';
   const body = MV.tab === 'charges' ? mensCharges(m) : MV.tab === 'packages' ? `<section class="panel ms-panel">${billPackagesBody()}</section>` : MV.tab === 'settings' ? mensSettingsTab() : MV.tab === 'plans' ? mensPlansTab() : MV.tab === 'reports' ? mensReportsTab(m) : mensOverview(m);
   requestAnimationFrame(mensStickySync);
-  return `${head}${MENS.error ? `<div class="banner warn">${icon('alert')}<span>${esc(MENS.error)}</span></div>` : ''}${warn}${mensKpis(m)}${tabs}${body}`;
+  // Abas no alto; o resumo (cartões de números) só na Visão geral, onde ele é o assunto
+  return `${head}<div class="ms-topbar">${tabs}${actions}</div>${MENS.error ? `<div class="banner warn">${icon('alert')}<span>${esc(MENS.error)}</span></div>` : ''}${warn}${MV.tab === 'overview' ? mensKpis(m) : ''}${body}`;
 }
 // O cabeçalho da tabela fica preso logo abaixo da barra de filtros: a altura dela muda com a largura da tela
 function mensStickySync() {
@@ -531,6 +540,8 @@ document.addEventListener('click', e => {
   e.preventDefault();
   switch (a) {
     case 'ms-tab': MV.tab = el.dataset.tab; return render();
+    case 'ms-more-filters': MV.moreFilters = !MV.moreFilters; return render();
+    case 'ms-legend': MV.legend = !MV.legend; return render();
     case 'ms-reload': MENS_MODEL = null; MENS.offers = null; return mensLoad(true).then(() => toast('Mensalidades atualizadas.'));
     case 'ms-year': MV.year = Number(el.dataset.y); MV.f.month = ''; MV.c.month = ''; return render();
     case 'ms-month': MV.f.month = MV.f.month === el.dataset.m ? '' : el.dataset.m; MV.f.status = ''; return render();

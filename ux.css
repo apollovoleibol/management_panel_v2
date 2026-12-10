@@ -184,7 +184,11 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
 .content .page-head{align-items:center;min-height:0}
 /* Textos de apoio também saem; fica só a saudação da Visão geral, que traz pendências e o estado do sistema */
 .content .page-head > div:first-child > p:not(.ph-keep){display:none}
-.content .page-head > div:first-child:not(:has(> .ph-keep)){flex:1 1 0}
+/* Barra padrão do topo: o que muda o que se vê (mês, período) à esquerda, as ações à direita, mesma altura em todas as páginas */
+.content .page-head > div:first-child:not(.head-actions):not(:has(> .ph-keep)){display:none}
+.content .page-head{min-height:40px;margin-bottom:18px}
+.content .page-head > .head-actions{flex:1 1 auto;justify-content:flex-end;align-items:center}
+.content .page-head .ph-context{margin-right:auto}
 .content .page-head:not(:has(.ph-keep)):has(> div:only-child){display:none}
 @media (max-width:860px){
   .topbar .crumbs{display:flex;min-width:0;font-size:14px}
@@ -240,3 +244,6 @@ dialog.cmdk::backdrop{background:rgba(6,10,30,.55);backdrop-filter:blur(3px)}
 :root[data-theme="dark"] .ar-flag{color:#fcd34d}
 :root[data-theme="dark"] .ar-sum .bad,:root[data-theme="dark"] .ar-table .neg,:root[data-theme="dark"] .ar-val.neg,:root[data-theme="dark"] .ar-facts dd.bad{color:#f87171}
 :root[data-theme="dark"] .ar-sum .ok,:root[data-theme="dark"] .ar-table .pos,:root[data-theme="dark"] .ar-facts dd.ok{color:#4ade80}
+/* O nome da página no topo faz o papel do título: mais peso que o grupo */
+.topbar .crumbs{font-size:13px;gap:7px}
+.topbar .crumbs b{font-size:15.5px;font-weight:700;color:var(--ink);letter-spacing:-.1px}
