@@ -75,7 +75,7 @@ async function fillSaturday() {
   for (let i = 0; i < 9; i++) await q(`insert into public.reenrollments(season, status, offer_key, train_days, steps) values (2027, 'concluida', 'armstrong-1x-2027', '{sab}', '{"equipe":1}')`);
   for (let i = 0; i < 5; i++) await q(`insert into public.reenrollments(season, status, offer_key, train_days, steps) values (2027, 'em_andamento', 'armstrong-2x-2027', '{qua,sab}', '{"equipe":1}')`);
   const a = await one(`insert into public.athletes(team_id, full_name, joined_at) values ($1, 'Dandara', '2027-01-18') returning id`, [ARM]);
-  await q(`insert into public.enrollments(athlete_id, team_id, status, start_date, form) values ($1, $2, 'paid', '2026-12-12', '{"weekdays":[6]}')`, [a, ARM]);
+  await q(`insert into public.enrollments(athlete_id, team_id, status, start_date, form) values ($1, $2, 'paid', '2026-12-12', '{"planDays":1,"weekdays":[6]}')`, [a, ARM]);
 }
 
 test('110: contagem por dia, reservas e matrícula do chat; o que não conta', async () => {
@@ -132,4 +132,28 @@ test('ROLLBACK 109 e 110 restauram as definições anteriores', async () => {
   assert.doesNotMatch(r110, /perform private\.(team|reenroll)_days_guard/, 'sem a trava');
   assert.match(r110, /r\.status = 'concluida' and ro\.slot_group = o\.slot_group/, 'vagas antigas, só informativas');
   assert.match(r109, /precisa de exatamente % dia\(s\) da semana/);
+});
+
+// ─── 111: vagas por treino editáveis e atletas previstos (por equipe e por plano) ───
+test('111: previstos por equipe e por plano vêm da mesma lista da trava; vagas editáveis valem para planos novos', async () => {
+  const m111 = readFileSync('supabase/migrations/111_vagas_e_previstos.sql', 'utf8');
+  const before = await one(`select private.team_day_free($1, 2027)`, [ARM]);
+  await db.exec(m111);
+  assert.deepEqual(await one(`select private.team_day_free($1, 2027)`, [ARM]), before, 'contagem por dia igual à da 110');
+  const v = (await one(`select public.billing_team_day_load(2027)`))[ARM];
+  const seats = await q(`select offer_key, confirmed from private.team_seats($1, 2027)`, [ARM]);
+  assert.equal(v.confirmed + v.reserved, seats.length);
+  assert.equal(v.plans['armstrong-3x-2027'].confirmed, 10);
+  assert.equal(v.plans['armstrong-1x-2027'].confirmed, 10, '9 da rematrícula + a matrícula paga pelo chat (1x)');
+  assert.equal(v.plans['armstrong-1x-2027'].reserved, 1, 'matrícula do zero em andamento');
+  // Vagas por treino: 30 libera o sábado; plano novo herda 30
+  const r = await one(`select public.billing_team_capacity_save(2027, $1, 30)`, [ARM]);
+  assert.equal(r.capacity, 30); assert.equal(r.free['6'], 30 - 24);
+  await q(`insert into public.reenroll_offers(key, season, team_id, freq, weekdays, day_options) values ('armstrong-4x-2027', 2027, $1, '4x por semana', '{1,3,6}', '{seg,qua,sab}')`, [ARM]);
+  assert.equal(await one(`select capacity from public.reenroll_offers where key = 'armstrong-4x-2027'`), 30);
+  await assert.rejects(q(`select public.billing_team_capacity_save(2027, $1, 0)`, [ARM]), /de 1 a 200/);
+  await assert.rejects(q(`select public.billing_team_capacity_save(2027, gen_random_uuid(), 20)`), /Cadastre os planos/);
+  assert.match(m111, /'plans',\s+jsonb_build_object\('what', 'capacity'/, 'ação aceita pelo registro de auditoria');
+  await db.exec(readFileSync('supabase/migrations/ROLLBACK_111.sql', 'utf8'));
+  await db.exec(m111);
 });

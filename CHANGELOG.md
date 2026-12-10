@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.35.0 · Vagas por treino e atletas previstos nos Planos (10/12/2026)
+
+- **Por equipe:** em Mensalidades → Planos, cada equipe mostra quantos atletas estão previstos no ciclo (confirmados e reservados) e as vagas por treino. Aberta, mostra a ocupação de cada dia ("Sáb 19 de 25") e deixa mudar as vagas por treino (25 de partida). Baixar as vagas não tira ninguém: só deixa de entrar gente nova no treino lotado.
+- **Por plano:** cada plano mostra quantos atletas estão previstos nele. Antes só contava rematrículas concluídas; agora conta também as reservas e a matrícula pelo chat, a mesma conta que decide se ainda há vaga.
+- Plano novo nasce com as vagas que a equipe já tem.
+
 ## v2.34.0 · Planos com dias à escolha e 25 vagas por treino (10/12/2026)
 
 - **Tela de Planos sem alerta falso:** os dias marcados são os dias em que o plano pode treinar. Com tantos dias quanto a frequência, os dias são fixos; com mais dias, o atleta escolhe quais (ex.: Armstrong 1x escolhe 1 entre segunda, quarta e sábado). A linha de ajuda de cada plano diz qual é o caso.
