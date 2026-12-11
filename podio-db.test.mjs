@@ -73,6 +73,10 @@ const T2 = await team('Aldrin', [C3]);
   // Uma vez por competição (mesmo nome, outra caixa e espaços)
   await q(`update public.competitions set name = ' copa funcel ' where id = $1`, g3);
   await fails(() => reg(C2, g3, 2), /já foi registrada/);
+  // Renomear o último jogo depois do registro não abre um segundo prêmio
+  await q(`update public.competitions set name = 'Copa Funcel Final' where id = $1`, g3);
+  await fails(() => reg(C1, g3, 1), /já foi registrada/);
+  await q(`update public.competitions set name = 'Copa Funcel' where id = $1`, g3);
   // A competição não pode ser excluída com colocação registrada
   await fails(() => q(`delete from public.competitions where id = $1`, g3), /foreign key|viol/i);
 }

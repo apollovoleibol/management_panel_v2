@@ -97,8 +97,10 @@ begin
   if v_last > v_today then
     raise exception 'O último jogo desta competição é em %. Registre a colocação final depois dele.', to_char(v_last, 'DD/MM') using errcode = 'P0001';
   end if;
-  if exists (select 1 from public.v2_competition_podiums p where p.team_id = v_c.team_id and p.name_key = v_key
-             and p.season_year = v_year and private.podium_status(p.id) <> 'rejected') then
+  -- Mesma competição pelo nome, ou por um dos jogos dela (o jogo pode ter sido renomeado depois do registro)
+  if exists (select 1 from public.v2_competition_podiums p where private.podium_status(p.id) <> 'rejected'
+             and ((p.team_id = v_c.team_id and p.name_key = v_key and p.season_year = v_year)
+               or p.competition_id = p_competition or p.competition_id = v_last_id)) then
     raise exception 'A colocação final desta competição já foi registrada.' using errcode = 'P0001';
   end if;
 
