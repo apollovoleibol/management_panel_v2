@@ -145,6 +145,7 @@ document.addEventListener('click', async e => {
     case 'cmdk': return cmdkOpen();
     case 'ov-finance': S.fin.tab = el.dataset.tab; S.fin.alertFilter = ''; return go('finance');
     case 'booking-status': return bookingQuickStatus(id, el.dataset.status);
+    case 'jt-node': return journeyNodeClick(el);
     case 'bk-bulk-status': return bookingsBulk('status');
     case 'bk-bulk-archive': return bookingsBulk('archive');
     case 'bk-bulk-clear': S.bk.sel.clear(); return bookingsTableRefresh();

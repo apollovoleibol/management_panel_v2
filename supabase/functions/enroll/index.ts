@@ -112,6 +112,9 @@ function makeStore(admin: any, today: string) {
       if (c) return (await admin.from('billing_customers').update({ asaas_id: created.id }).eq('id', c.id).select().single().throwOnError()).data;
       return (await admin.from('billing_customers').insert({ env: ENV, asaas_id: created.id, name: payer.name, cpf_cnpj: payer.doc, email: payer.email || null, phone: payer.phone || null }).select().single().throwOnError()).data;
     },
+    async saveProgress(tryoutId: string, page: string, index: number, total: number) {
+      await admin.rpc('enroll_progress_save', { p_tryout: tryoutId, p_page: page, p_index: index, p_total: total }).throwOnError();
+    },
     async setPosition(athleteId: string, position: string) { await admin.from('athletes').update({ position }).eq('id', athleteId).throwOnError(); },
     async attachPayment(id: string, paymentId: string) { await admin.from('enrollments').update({ asaas_payment_id: paymentId, updated_at: new Date().toISOString() }).eq('id', id).throwOnError(); },
     async rollback(id: string) { await admin.rpc('enroll_rollback', { p_enrollment: id }).throwOnError(); },

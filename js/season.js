@@ -36,18 +36,16 @@ function seasonApply(query, season, column, isDate = false) {
   return isDate ? query.gte(column, season.start).lte(column, season.end) : query.gte(column, season.startTs).lt(column, season.endTs);
 }
 
-// Situação do atleta no ciclo: 'active' | 'pending' (rematrícula pendente, dentro da tolerância) | 'out'.
-// Sem prazo de tolerância no ciclo (2026) vale só is_active. reenroll: { [athlete_id]: 'concluida' | 'declinada' }.
+// Situação do atleta no ciclo: 'active' | 'out'. ('pending' não existe mais: rematrícula não paga fica fora do ciclo.)
+// Ciclo sem rematrícula (2026) vale só is_active. reenroll: { [athlete_id]: 'concluida' | 'declinada' }.
 function seasonAthleteState(season, athlete, reenroll, today) {
   reenroll = reenroll || {};
   today = today || new Date().toLocaleDateString('en-CA', { timeZone: SEASON_TZ });
   if (!athlete || athlete.is_active === false) return 'out';
   if (!season.graceUntil) return 'active';
-  if (athlete.created_at && seasonHas(season, athlete.created_at)) return 'active'; // cadastrado dentro do ciclo
-  const r = reenroll[athlete.id];
-  if (r === 'concluida') return 'active';
-  if (r === 'declinada') return 'out';
-  return today <= season.graceUntil ? 'pending' : 'out';
+  // Ciclo com rematrícula (2027 em diante): só entra quem pagou. 'concluida' vem da rematrícula concluída (paga) ou da
+  // matrícula nova com a 1ª mensalidade proporcional paga (migração 114). Pendente, declinado ou sem pagamento fica fora.
+  return reenroll[athlete.id] === 'concluida' ? 'active' : 'out';
 }
 
 let SEASON = seasonNormalize(null);

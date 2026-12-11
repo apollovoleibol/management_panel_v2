@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## v2.38.3 · Agendamentos: linha do tempo, sem Tecnofit em 2027 (11/12/2026)
+
+- No ciclo 2027, o painel do agendamento troca "Resultado do teste" por uma **linha do tempo**: agendou > teste (compareceu, faltou ou cancelou) > aprovação (aprovado ou reprovado) > matrícula (em cadastro, abandonou ou matriculado) > pagamento (aguardando, vencido ou pago). Verde = como esperado, amarelo = em andamento, vermelho = deu errado. Anel girando onde a espera é de quem está se matriculando ou pagando.
+- Passar o mouse mostra o detalhe; na matrícula, a página do cadastro do chat em que a pessoa está e a data e hora da última edição. Clicar em "Agendou" abre a conversa com o assistente; em "Teste" e "Aprovação", o registro do resultado. Novo status **Reprovado**.
+- Cadastro parado há mais de 7 dias, ou aprovado que nunca abriu o cadastro, aparece como abandono.
+- Pagamento e matrícula vêm do Asaas (cobrança da 1ª mensalidade). Sem Tecnofit em 2027: some o status "inserir no Tecnofit", o cartão de pendência, o código do cliente no atleta e a conta da conversão passa a contar matrículas pagas.
+- Migração 115 (`enroll_progress`, `manager_booking_journey`) e ação `progress` da função `enroll`; o chatbot avisa a página aberta (`matricula.js`). Sem a migração, a linha do tempo usa só o status.
+
+## v2.38.2 · Ciclo 2027 só com quem pagou (11/12/2026)
+
+- A lista de atletas (e tudo que usa "ativos") no ciclo 2027 mostra só quem concluiu a rematrícula com pagamento e quem agendou, foi aprovado e pagou a 1ª mensalidade proporcional. Antes, atletas de 2026 sem rematrícula apareciam como ativos até 31/01, e cadastros novos contavam sem pagamento.
+- Migração 114: `manager_reenrollment_status` passa a devolver também as matrículas pagas pelo chat. O ciclo 2026 não muda.
+
 ## v2.38.1 · Financeiro: matrículas de dezembro contam em 2027 (10/12/2026)
 
 - Quem se matricula a partir de 1º/12 não treina mais em 2026 e entra direto em 2027: a matrícula paga entra na receita prevista do ciclo, e o valor pago é o primeiro mês de treino (janeiro), no previsto e no recebido (migração 113).

@@ -157,7 +157,7 @@ function leadCardsHTML() {
     ['approved', 'Aprovados sem cadastro', 'Envie o link do cadastro e acompanhe', 'users', 'bad', b => b.approvedAt || b.date],
     ['guardian', 'Completar responsável', 'Menores agendados sem o WhatsApp do responsável legal', 'shield', 'warn', b => b.createdAt || b.date],
     ['registered', 'Inserir no Tecnofit', 'Cadastro concluído · atendimento faz a inserção manual', 'check', 'info', b => b.approvedAt || b.date],
-  ].map(([k, title, hint, ic, tone, since]) => {
+  ].filter(c => !(c[0] === 'registered' && journeyOn())).map(([k, title, hint, ic, tone, since]) => {
     const list = BOOKINGS.filter(b => mine.includes(b.teamId) && BOOKING_FILTERS[k][1](b));
     const oldest = list.reduce((m, b) => Math.max(m, days(since(b)) ?? 0), 0);
     return `<button class="lead-card ${tone} ${list.length ? '' : 'done'}" data-act="pending-go" data-k="${k}">

@@ -277,6 +277,13 @@ async function resume({ store, asaas, tryout, existing }) {
 export async function handleEnrollment(ctx) {
   const { store, asaas, input, today, ip = null } = ctx;
   const tryout = await identify({ store, input, ip });
+  // Andamento do cadastro no chat (migração 115): só o código da página e a hora, para o painel mostrar onde a pessoa parou.
+  if (input.action === 'progress') {
+    const page = String(input.page || ''), index = Number(input.pageIndex), total = Number(input.pageTotal);
+    if (!/^[a-z0-9-]{1,40}$/.test(page) || !Number.isInteger(index) || !Number.isInteger(total) || index < 0 || total < 1 || index >= total || total > 40) throw new UserError('Solicitação inválida.');
+    await store.saveProgress(tryout.id, page, index, total);
+    return { ok: true };
+  }
   // Já existe matrícula com cobrança (pagou ou fechou o chat antes de pagar): devolve a mesma cobrança e as boas-vindas.
   const existing = await store.openEnrollment(tryout.id);
   if (existing?.asaas_payment_id) return resume({ store, asaas, tryout, existing });

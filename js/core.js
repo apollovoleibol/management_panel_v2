@@ -179,7 +179,9 @@ let ATHLETES = [];
 const athletesOnPlan = pid => ATHLETES.filter(a => a.active && a.planId === pid);
 
 /* Agendamentos (peneiras / aulas experimentais) */
-const STATUS = ['Pendente', 'Agendado', 'Em avaliação', 'Em cadastro', 'Tecnofit', 'Ausente', 'Cancelado'];
+const STATUS = ['Pendente', 'Agendado', 'Em avaliação', 'Em cadastro', 'Reprovado', 'Tecnofit', 'Ausente', 'Cancelado'];
+// Ciclo 2027 em diante não usa o Tecnofit: o status some das escolhas (o histórico de 2026 continua legível)
+const bookingStatuses = keep => STATUS.filter(s => s !== 'Tecnofit' || keep === 'Tecnofit' || !(typeof journeyOn === 'function' && journeyOn()));
 const stClass = s => 'st-' + String(s || 'pendente').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-');
 const nextOccurrence = (team, fromOffset, nth = 0) => {
   let d = addDays(TODAY, fromOffset), found = 0;
@@ -462,7 +464,9 @@ const METRIC_HELP = {
   'Ausentes': 'Testes do mês atual marcados como Ausente. O gráfico mostra os últimos 6 meses.',
   'Cancelados': 'Testes do mês atual marcados como Cancelado. O gráfico mostra os últimos 6 meses.'
 };
-const metricInfo = (label, help = METRIC_HELP[label]) => help ? `<button class="metric-info" type="button" data-act="metric-info" data-label="${esc(label)}" data-info="${esc(help)}" aria-label="Como é calculado: ${esc(label)}">${icon('info')}</button>` : '';
+// Ciclo 2027: sem Tecnofit. A conversão conta matrículas pagas (Asaas) em vez do status manual.
+const metricHelp27 = h => String(h || '').replace('(status Tecnofit)', '(matrícula paga no Asaas)').replace(/ ?A inserção no Tecnofit é uma etapa manual do atendimento\./, '').replace(/ ?Não confirma inserção no sistema Tecnofit\./, '');
+const metricInfo = (label, help = (typeof journeyOn === 'function' && journeyOn() ? metricHelp27 : String)(METRIC_HELP[label])) => help && help !== 'undefined' ? `<button class="metric-info" type="button" data-act="metric-info" data-label="${esc(label)}" data-info="${esc(help)}" aria-label="Como é calculado: ${esc(label)}">${icon('info')}</button>` : '';
 
 /* ─── Componentes visuais ─── */
 function toast(msg, err = false) {
@@ -498,7 +502,7 @@ function confirmBox({ title, text, ok = 'Confirmar', cancel = 'Cancelar', danger
 const dHead = (eyebrow, title, sub = '') => `<div class="d-head"><div><div class="eyebrow">${eyebrow}</div><h2 id="dlgTitle">${title}</h2>${sub ? `<p>${sub}</p>` : ''}</div><button class="x" data-act="close-dialog" aria-label="Fechar">${icon('x')}</button></div>`;
 const nucleusLabel = (name, prefix = 'Núcleo ') => prefix && String(name || '').toLocaleLowerCase('pt-BR').startsWith(prefix.trim().toLocaleLowerCase('pt-BR')) ? String(name) : prefix + String(name || '—');
 const nTag = (id, prefix = 'Núcleo ') => { const n = nucleusOf(id); return `<span class="tag ${NCLASS(id)}">${esc(nucleusLabel(n?.name, prefix))}</span>`; };
-const stTag = s => `<span class="tag ${stClass(s)}">${esc(s || 'Pendente')}</span>`;
+const stTag = s => `<span class="tag ${stClass(s)}">${esc(s === 'Tecnofit' && typeof journeyOn === 'function' && journeyOn() ? 'Matriculado' : (s || 'Pendente'))}</span>`;
 // As fontes técnicas (Supabase, Tecnofit, Manager App) ficam na explicação do ícone (i), não na tela.
 const srcTag = () => '';
 // Nomes vindos de cadastros e do Tecnofit chegam em CAIXA ALTA ou minúsculas: padroniza só a exibição.

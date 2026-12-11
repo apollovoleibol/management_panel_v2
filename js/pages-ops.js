@@ -36,10 +36,10 @@ function renderOverview() {
   const past = pastAll.filter(b => inRange(parseLocal(b.date), R));
   const showed = past.filter(b => !['Ausente', 'Pendente', 'Agendado'].includes(b.status)).length;
   const recentBookings = BOOKINGS.filter(b => b.createdAt && inRange(parseYmd(b.createdAt), R));
-  const attended = recentBookings.filter(b => ['Em avaliação','Em cadastro','Tecnofit'].includes(b.status));
-  const registering = recentBookings.filter(b => ['Em cadastro','Tecnofit'].includes(b.status));
-  const enrolled = recentBookings.filter(b => b.status === 'Tecnofit');
-  const funnel = [['Agendamentos', recentBookings.length, 'Supabase'], ['Compareceram ao teste', attended.length, 'Supabase'], ['Em cadastro', registering.length, 'Supabase'], ['Cadastros concluídos', enrolled.length, 'Supabase']];
+  const attended = recentBookings.filter(b => ['Em avaliação','Em cadastro','Reprovado','Tecnofit'].includes(b.status) || bookingPaid(b));
+  const registering = recentBookings.filter(b => ['Em cadastro','Tecnofit'].includes(b.status) || bookingPaid(b));
+  const enrolled = recentBookings.filter(bookingEnrolled);
+  const funnel = [['Agendamentos', recentBookings.length, 'Supabase'], ['Compareceram ao teste', attended.length, 'Supabase'], ['Em cadastro', registering.length, 'Supabase'], [journeyOn() ? 'Matrícula paga' : 'Cadastros concluídos', enrolled.length, 'Supabase']];
 
   const months = lastMonths(6), labels = months.map(m => MON[m.getMonth()]);
   const realized = months.map(m => monthKey(m) === CUR_MONTH ? null : monthTotals(monthKey(m)).inn);
@@ -64,7 +64,7 @@ function renderOverview() {
     <section class="panel"><div class="panel-head"><div><h2>Funil de conversão</h2><div class="sub">Agendamentos criados em ${R.label}${S.ov.month === 0 ? ' (até hoje)' : ''}</div></div><span class="tag nodot st-ok">Conversão total ${pct(enrolled.length, recentBookings.length, 1)}</span></div>
       <div class="panel-pad"><div class="funnel">${funnel.map(([l, v, s], i) => `<div class="funnel-row"><span>${l}</span><div class="funnel-bar"><span style="width:${recentBookings.length ? v / recentBookings.length * 100 : 0}%;opacity:${1 - i * .13}">${v}</span></div><span class="rate">${i ? pct(v, funnel[i - 1][1]) + ' da etapa' : 'base'}</span></div>`).join('')}</div>
       ${(() => { const stale = BOOKINGS.filter(b => myTeamIds().includes(b.teamId) && BOOKING_FILTERS.stale[1](b)).length; return stale ? `<div class="banner warn mt" style="margin-bottom:0">${icon('alert')}<span class="small"><b>${stale} teste(s) já realizados ainda sem resultado.</b> As etapas depois do teste só ficam corretas quando o status é atualizado. <button class="btn sm" data-act="pending-go" data-k="stale" style="margin-left:6px">Registrar resultados</button></span></div>` : ''; })()}
-      <div class="grid g3 mt">${NUCLEI.map(n => { const local = recentBookings.filter(b => teamOf(b.teamId)?.n === n.id); const converted = local.filter(b => b.status === 'Tecnofit').length; const value = local.length ? Math.round(converted / local.length * 100) : 0; return `<div><div class="stat-line" style="border:0;padding:0 0 6px">${nTag(n.id)}<b>${local.length ? value + '%' : '—'}</b></div><div class="bar"><span style="width:${value}%;background:var(--brand)"></span></div><div class="hint" style="margin-top:4px">agendamento → cadastro concluído</div></div>`; }).join('')}</div></div>
+      <div class="grid g3 mt">${NUCLEI.map(n => { const local = recentBookings.filter(b => teamOf(b.teamId)?.n === n.id); const converted = local.filter(bookingEnrolled).length; const value = local.length ? Math.round(converted / local.length * 100) : 0; return `<div><div class="stat-line" style="border:0;padding:0 0 6px">${nTag(n.id)}<b>${local.length ? value + '%' : '—'}</b></div><div class="bar"><span style="width:${value}%;background:var(--brand)"></span></div><div class="hint" style="margin-top:4px">agendamento → cadastro concluído</div></div>`; }).join('')}</div></div>
     </section>
     <div><div class="service-metrics">${svc.map(([l, v, f, i]) => `<div class="service-metric">${kpiIcon(i)}${metricInfo(l)}<span>${l}</span><strong>${v}</strong><small>${f}</small></div>`).join('')}</div>
       ${serviceMetricsHTML()}</div>
@@ -239,7 +239,7 @@ function renderBookings() {
   <section class="panel">
     <div class="toolbar">
       <div class="search">${icon('search')}<input class="input" id="bkQ" type="search" placeholder="Buscar por nome ou WhatsApp..." value="${esc(S.bk.q)}" aria-label="Buscar agendamento"></div>
-      <select class="select" id="bkStatus" aria-label="Filtrar status"><option value="">Todos os status</option>${STATUS.map(s => `<option ${S.bk.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select class="select" id="bkStatus" aria-label="Filtrar status"><option value="">Todos os status</option>${bookingStatuses(S.bk.status).map(s => `<option ${S.bk.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       ${BOOKINGS.some(b => b.position) ? `<select class="select" id="bkPos" aria-label="Filtrar posição avaliada"><option value="">Todas as posições</option>${POSITIONS.map(p => `<option ${S.bk.position === p ? 'selected' : ''}>${p}</option>`).join('')}</select>` : ''}
       <select class="select" id="bkTeam" aria-label="Filtrar equipe"><option value="">Todas as equipes</option>${teams.map(t => `<option value="${t.id}" ${S.bk.team === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select>
       <div class="seg" role="group" aria-label="Visão"><button class="${S.bk.archived === false ? 'on' : ''}" data-act="bk-arch" data-v="0">Ativos <span class="muted">${BOOKINGS.filter(b => !b.archived).length}</span></button><button class="${S.bk.archived === true ? 'on' : ''}" data-act="bk-arch" data-v="1">${icon('archive')} Arquivados <span class="muted">${BOOKINGS.filter(b => b.archived).length}</span></button><button class="${S.bk.archived === 'all' ? 'on' : ''}" data-act="bk-arch" data-v="all">Todos <span class="muted">${BOOKINGS.length}</span></button></div>
@@ -248,15 +248,20 @@ function renderBookings() {
   </section>`;
 }
 const BOOKING_DB_STATUS = { 'Pendente': 'PENDING', 'Agendado': 'CONFIRMED', 'Em avaliação': 'IN_EVALUATION',
-  'Em cadastro': 'IN_REGISTRATION', 'Tecnofit': 'TECNOFIT', 'Ausente': 'MISSED', 'Cancelado': 'CANCELLED' };
+  'Em cadastro': 'IN_REGISTRATION', 'Reprovado': 'REJECTED', 'Tecnofit': 'TECNOFIT', 'Ausente': 'MISSED', 'Cancelado': 'CANCELLED' };
 // Resultado do teste em um clique (rótulo amigável → status do sistema)
-const BOOKING_QUICK = [['Em avaliação', 'Compareceu'], ['Ausente', 'Faltou'], ['Em cadastro', 'Aprovado · em cadastro'], ['Tecnofit', 'Cadastro concluído · inserir no Tecnofit'], ['Cancelado', 'Cancelado']];
+const BOOKING_QUICK_2026 = [['Em avaliação', 'Compareceu'], ['Ausente', 'Faltou'], ['Em cadastro', 'Aprovado · em cadastro'], ['Tecnofit', 'Cadastro concluído · inserir no Tecnofit'], ['Cancelado', 'Cancelado']];
+const BOOKING_QUICK_2027 = [['Em avaliação', 'Compareceu'], ['Ausente', 'Faltou'], ['Em cadastro', 'Aprovado'], ['Reprovado', 'Reprovado'], ['Cancelado', 'Cancelou']];
+const bookingQuick = () => journeyOn() ? BOOKING_QUICK_2027 : BOOKING_QUICK_2026;
+// Matrícula paga no Asaas (jornada da migração 115) ou, no histórico, cadastro concluído marcado à mão
+const bookingPaid = b => { const j = JOURNEYS.get(b.id); return !!(j && j.enrollment && j.enrollment.status === 'paid'); };
+const bookingEnrolled = b => bookingPaid(b) || (!journeyOn() && b.status === 'Tecnofit');
 // Filtros abertos pelo bloco "Pendências" da Visão geral
 const BOOKING_FILTERS = {
   stale: ['Testes que já aconteceram e estão sem resultado', b => !b.archived && parseLocal(b.date) < NOW && ['Agendado', 'Pendente', 'Em avaliação'].includes(b.status)],
   approved: ['Aprovados ainda sem cadastro', b => !b.archived && b.status === 'Em cadastro'],
   guardian: ['Sem dados do responsável', b => !b.archived && b.status === 'Pendente' && bookingGuardianMissing(b)],
-  registered: ['Cadastros concluídos · inserir no Tecnofit', b => !b.archived && b.status === 'Tecnofit'],
+  registered: ['Cadastros concluídos · inserir no Tecnofit', b => !b.archived && b.status === 'Tecnofit' && !journeyOn()],
 };
 // Ficha de atleta correspondente ao agendamento: mesmo nome (sem acentos) ou mesmo telefone com o mesmo primeiro nome
 const normName = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -308,7 +313,7 @@ function bookingsTable() {
   const cols = sel ? 6 : 5;
   return `${banner}<div class="table-wrap"><table class="cards"><thead><tr>${sel ? `<th class="sel"><input type="checkbox" data-bk-all ${allOn ? 'checked' : ''} aria-label="Selecionar todos os ${list.length} agendamentos"></th>` : ''}${th('nome', 'Atleta / Resp.')}<th><span class="sr">Contato</span></th>${th('data', 'Data do teste')}${th('equipe', 'Equipe / Local')}<th>Status</th></tr></thead><tbody>
     ${fut.map(row).join('')}${fut.length && past.length ? `<tr class="sep"><td colspan="${cols}">Agendamentos passados</td></tr>` : ''}${past.map(row).join('')}</tbody></table></div>${listMore('bk-more', shown.size, list.length)}
-    ${S.bk.sel.size ? `<div class="bulk-bar" role="region" aria-label="Ações em lote"><b>${S.bk.sel.size} selecionado(s)</b><select class="select" id="bkBulkStatus" aria-label="Novo status"><option value="">Mudar status para…</option>${BOOKING_QUICK.concat([['Agendado', 'Agendado']]).map(([st, l]) => `<option value="${st}">${l}</option>`).join('')}</select><button class="btn primary sm" data-act="bk-bulk-status" data-edit>Aplicar</button><button class="btn sm" data-act="bk-bulk-archive" data-edit>${icon('archive')} Arquivar</button><span class="spacer"></span><button class="btn sm" data-act="bk-bulk-clear">Limpar seleção</button></div>` : ''}
+    ${S.bk.sel.size ? `<div class="bulk-bar" role="region" aria-label="Ações em lote"><b>${S.bk.sel.size} selecionado(s)</b><select class="select" id="bkBulkStatus" aria-label="Novo status"><option value="">Mudar status para…</option>${bookingQuick().concat([['Agendado', 'Agendado']]).map(([st, l]) => `<option value="${st}">${l}</option>`).join('')}</select><button class="btn primary sm" data-act="bk-bulk-status" data-edit>Aplicar</button><button class="btn sm" data-act="bk-bulk-archive" data-edit>${icon('archive')} Arquivar</button><span class="spacer"></span><button class="btn sm" data-act="bk-bulk-clear">Limpar seleção</button></div>` : ''}
     <div class="panel-foot"><span>${list.length} agendamento${list.length > 1 ? 's' : ''}${S.bk.archived === true ? ' arquivados' : S.bk.archived === false ? ' ativos' : ''}</span><span>${sel ? 'Marque várias linhas para mudar o status ou arquivar de uma vez.' : 'Clique em uma linha para ver detalhes, conversa e ações.'}</span></div>`;
 }
 function bookingsTableRefresh() {
@@ -323,7 +328,7 @@ async function bookingsBulk(kind) {
   if (kind === 'status') {
     const st = $('#bkBulkStatus')?.value;
     if (!st) return toast('Escolha o novo status.', true);
-    payload = { status: BOOKING_DB_STATUS[st] }; label = `Status “${(BOOKING_QUICK.find(q => q[0] === st) || [st, st])[1]}”`;
+    payload = { status: BOOKING_DB_STATUS[st] }; label = `Status “${(bookingQuick().find(q => q[0] === st) || [st, st])[1]}”`;
   } else {
     if (!(await confirmBox({ title: `Arquivar ${ids.length} agendamento(s)?`, text: 'Eles deixam a lista principal, mas continuam na visão de arquivados.', ok: 'Arquivar', danger: true }))) return;
     payload = { archived_at: new Date().toISOString() }; label = 'Arquivamento';
@@ -340,7 +345,7 @@ async function bookingQuickStatus(id, st, button) {
   try {
     await liveWrite('tryouts', { status: BOOKING_DB_STATUS[st] }, id);
     await liveReload(); openBooking(id);
-    toast(`Status atualizado: ${(BOOKING_QUICK.find(q => q[0] === st) || [st, st])[1]}.`);
+    toast(`Status atualizado: ${(bookingQuick().find(q => q[0] === st) || [st, st])[1]}.`);
   } catch (error) { $$('#dlg .quick-status button').forEach(b => { b.disabled = false; }); toast(`Não foi possível atualizar: ${error.message}`, true); }
 }
 
@@ -354,7 +359,7 @@ function openBooking(id) {
     ${bookingGuardianDuplicated(b) && !bookingGuardianMissing(b) ? `<div class="banner note">${icon('alert')}<span>O nome do responsável foi gravado igual ao do atleta. Confirme o responsável pelo WhatsApp antes de corrigir o cadastro.</span></div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${stTag(b.status)}${b.reag ? `<span class="tag st-em-cadastro nodot">${b.reag} reagendamento(s)</span>` : ''}${b.archived ? '<span class="tag nodot">Arquivado</span>' : ''}</div>
     ${bookingGuardianMissing(b) ? `<div class="banner warn">${icon('alert')}<span>Agendamento antigo sem o WhatsApp do responsável legal. Fale com o pai, mãe ou responsável e use <b>Completar dados do responsável</b>.</span></div>` : b.nomeMenor && bookingGuardianPhone(b) ? `<p class="hint">Responsável legal: ${esc(displayName(b.nome))} · ${b.bookingConsent?.guardianRelationship === 'LEGAL_GUARDIAN' ? 'responsável legal' : 'pai ou mãe'} · WhatsApp ${fmtPhone(bookingGuardianPhone(b))}${b.bookingConsent?.declaredBy === 'MINOR' ? ' · agendado pelo próprio atleta' : ''}</p>` : ''}
-    ${ed && !b.archived ? `<h3 class="mt">Resultado do teste</h3><div class="quick-status" role="group" aria-label="Atualizar o status do agendamento">${BOOKING_QUICK.map(([st, label]) => `<button type="button" class="${b.status === st ? 'on' : ''}" aria-pressed="${b.status === st}" data-act="booking-status" data-id="${id}" data-status="${st}">${label}</button>`).join('')}</div><p class="hint" style="margin-top:2px">TECNOFIT indica cadastro concluído: o atendimento deve inserir o atleta manualmente no Tecnofit. O status também aparece para o técnico no Manager App.</p>` : ''}
+    ${journeyOn() ? `<h3 class="mt">Linha do tempo</h3><div id="jtMount" data-id="${id}">${journeyHtml(b)}</div>` : ed && !b.archived ? `<h3 class="mt">Resultado do teste</h3><div class="quick-status" role="group" aria-label="Atualizar o status do agendamento">${BOOKING_QUICK_2026.map(([st, label]) => `<button type="button" class="${b.status === st ? 'on' : ''}" aria-pressed="${b.status === st}" data-act="booking-status" data-id="${id}" data-status="${st}">${label}</button>`).join('')}</div><p class="hint" style="margin-top:2px">TECNOFIT indica cadastro concluído: o atendimento deve inserir o atleta manualmente no Tecnofit. O status também aparece para o técnico no Manager App.</p>` : ''}
     <div class="kv"><div><small>Data e hora</small><strong>${fmtDT(b.date)}</strong></div><div><small>WhatsApp</small><strong>${fmtPhone(b.whatsapp)}</strong></div><div><small>Equipe</small><strong>${esc(t.name)}</strong></div><div><small>Local</small><strong>${esc(n.venue)}</strong><div class="hint">${esc(n.address)}</div></div></div>
     <div class="grid g2" style="gap:8px">
       <button class="btn" data-act="booking-edit" data-id="${id}" data-edit>${icon(bookingGuardianMissing(b) ? 'shield' : 'edit')} ${bookingGuardianMissing(b) ? 'Completar dados do responsável' : 'Editar dados e data'}</button>
@@ -363,9 +368,11 @@ function openBooking(id) {
       <button class="btn" data-act="${b.archived ? 'booking-unarchive' : 'booking-archive'}" data-id="${id}" data-edit>${icon(b.archived ? 'unarchive' : 'archive')} ${b.archived ? 'Restaurar' : 'Arquivar'}</button>
     </div>
     <h3 class="mt2">Histórico</h3>
-    <div class="timeline"><div>Agendamento criado<small>${b.createdAt ? b.createdAt.split('-').reverse().join('/') : 'Data indisponível'}</small></div>${b.reag ? `<div>Reagendado ${b.reag}x</div>` : ''}${b.status !== 'Agendado' && b.status !== 'Pendente' ? `<div>Status atual: ${esc(b.status)}</div>` : ''}${b.archived ? '<div>Arquivado</div>' : ''}</div>
+    <div class="timeline"><div>Agendamento criado<small>${b.createdAt ? b.createdAt.split('-').reverse().join('/') : 'Data indisponível'}</small></div>${b.reag ? `<div>Reagendado ${b.reag}x</div>` : ''}${b.status !== 'Agendado' && b.status !== 'Pendente' ? `<div>Status atual: ${esc(b.status === 'Tecnofit' && journeyOn() ? 'Matriculado' : b.status)}</div>` : ''}${b.archived ? '<div>Arquivado</div>' : ''}</div>
     ${ed ? '' : `<div class="banner view mt">${icon('eye')}<span>Seu perfil pode consultar este agendamento, mas não editar.</span></div>`}
   </div>`, 'drawer');
+
+  if (journeyOn()) journeyMount(id);
 }
 
 function bookingForm(id, preset = {}) {
@@ -400,7 +407,7 @@ function bookingForm(id, preset = {}) {
     <div class="field" id="fbRelBox"><label for="fbGuardianRelationship">Relação com o atleta *</label><select class="select" id="fbGuardianRelationship"><option value="">Selecione</option><option value="PARENT" ${b?.bookingConsent?.guardianRelationship === 'PARENT' ? 'selected' : ''}>Pai ou mãe</option><option value="LEGAL_GUARDIAN" ${b?.bookingConsent?.guardianRelationship === 'LEGAL_GUARDIAN' ? 'selected' : ''}>Responsável legal</option></select></div></div>
     <div class="field hide" id="fbPosBox"><label for="fbPos">Posição avaliada *</label><select class="select" id="fbPos"></select><span class="hint">Equipe competitiva: o teste avalia somente esta posição. Para agendar pelo assistente, o técnico precisa ter aberto a posição.</span></div>
     <div class="field"><label for="fbDate">Data e hora *</label><input class="input" id="fbDate" readonly placeholder="Escolha no calendário abaixo"><div id="fbCal"></div></div>
-    ${id ? `<div class="field"><label for="fbStatus">Status</label><select class="select" id="fbStatus">${[...STATUS, ...(STATUS.includes(b.status) ? [] : [b.status])].map(s => `<option ${b.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>` : ''}
+    ${id ? `<div class="field"><label for="fbStatus">Status</label><select class="select" id="fbStatus">${[...bookingStatuses(b.status), ...(STATUS.includes(b.status) ? [] : [b.status])].map(s => `<option ${b.status === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>` : ''}
     <div class="err" id="fbErr" role="alert"></div>
   </div></form>
   <div class="d-foot">${id ? `<button class="btn danger left" data-act="booking-delete" data-id="${id}" data-edit>${icon('trash')} Excluir</button>` : ''}<button class="btn" data-act="try-close">Cancelar</button><button class="btn ok" data-act="booking-save" data-id="${id || ''}">${icon('check')} Salvar</button></div>`, 'drawer');
@@ -583,7 +590,7 @@ function athleteForm(id) {
     </fieldset>
     <div class="err" id="faErr" role="alert"></div>
   </fieldset></form>
-  ${a && seesFinance() ? `<div class="d-body fit"><div class="field"><label for="faClientId">Código do cliente no Tecnofit</label><div class="cell-actions"><input class="input" id="faClientId" inputmode="numeric" pattern="[0-9]+" value="${esc(a.tecnofitClientId || '')}" placeholder="Código numérico do relatório"><button type="button" class="btn sm" id="faLinkBtn" ${canEdit('finance') ? '' : 'disabled'}>Vincular</button></div><span class="hint">Vincule pelo código do relatório antes de mostrar mensalidades na Área do atleta. Confira a identidade do atleta no Tecnofit.</span><div class="err" id="faLinkErr" role="alert"></div></div></div>` : ''}
+  ${a && seesFinance() && !journeyOn() ? `<div class="d-body fit"><div class="field"><label for="faClientId">Código do cliente no Tecnofit</label><div class="cell-actions"><input class="input" id="faClientId" inputmode="numeric" pattern="[0-9]+" value="${esc(a.tecnofitClientId || '')}" placeholder="Código numérico do relatório"><button type="button" class="btn sm" id="faLinkBtn" ${canEdit('finance') ? '' : 'disabled'}>Vincular</button></div><span class="hint">Vincule pelo código do relatório antes de mostrar mensalidades na Área do atleta. Confira a identidade do atleta no Tecnofit.</span><div class="err" id="faLinkErr" role="alert"></div></div></div>` : ''}
   <div class="d-foot">${id && !ro ? `<button class="btn danger left" data-act="athlete-delete" data-id="${id}">${icon('trash')} Excluir</button>` : ''}<button class="btn" data-act="try-close">${ro ? 'Fechar' : 'Cancelar'}</button>${ro ? '' : `<button class="btn ok" data-act="athlete-save" data-id="${id || ''}">${icon('check')} Salvar</button>`}</div>`, 'drawer');
   const dlg = $('#dlg'); dlg.dataset.dirty = '0';
   const sync = () => {

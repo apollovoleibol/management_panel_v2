@@ -269,7 +269,7 @@ async function liveLoadPanel(forceHeavy = true) {
       athleteName: athletes.find(a => a.id === link.athlete_id)?.full_name || 'Atleta não encontrado'
     }));
     const statuses = { PENDING: 'Pendente', CONFIRMED: 'Agendado', CANCELED: 'Cancelado', CANCELLED: 'Cancelado',
-      IN_EVALUATION: 'Em avaliação', IN_REGISTRATION: 'Em cadastro', TECNOFIT: 'Tecnofit', MISSED: 'Ausente' };
+      IN_EVALUATION: 'Em avaliação', IN_REGISTRATION: 'Em cadastro', REJECTED: 'Reprovado', TECNOFIT: 'Tecnofit', MISSED: 'Ausente' };
     BOOKINGS = tryouts.map(b => ({
       id: b.id, nome: cleanName(b.name), nomeMenor: cleanName(b.minor_name), whatsapp: b.whatsapp_phone || '',
       teamId: b.team_id || TEAMS.find(t => b.target_team === t.name)?.id
@@ -278,6 +278,8 @@ async function liveLoadPanel(forceHeavy = true) {
       reag: b.reschedule_count || 0, archived: !!b.archived_at, createdAt: (b.created_at || '').slice(0, 10),
       approvedAt: b.approved_at || '', athleteId: b.athlete_id || null, bookingConsent: b.booking_consent || null, position: positionOfTryout.get(b.id) || ''
     })).filter(b => b.teamId && b.date);
+    // Ciclo 2027: jornada de cada agendamento (matrícula, página do cadastro e cobrança no Asaas). Sem a migração 115, só o status vale.
+    if (journeyOn()) { JOURNEYS.clear(); await journeyLoad(BOOKINGS.map(b => b.id)); }
     const attendanceByLog = new Map();
     attendance.forEach(a => { if (!attendanceByLog.has(a.log_id)) attendanceByLog.set(a.log_id, {});
       attendanceByLog.get(a.log_id)[a.athlete_id] = a.status; });
