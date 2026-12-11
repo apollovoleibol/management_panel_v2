@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.38.4 · Agendamentos 2027: cabeçalho enxuto (11/12/2026)
+
+- Ciclo 2027: o drawer não repete mais o status, os reagendamentos e o responsável legal acima da linha do tempo. Os reagendamentos viram uma tag vermelha ao lado do nome ("2x reagendamento"). Avisos de dados do responsável continuam.
+
 ## v2.38.3 · Agendamentos: linha do tempo, sem Tecnofit em 2027 (11/12/2026)
 
 - No ciclo 2027, o painel do agendamento troca "Resultado do teste" por uma **linha do tempo**: agendou > teste (compareceu, faltou ou cancelou) > aprovação (aprovado ou reprovado) > matrícula (em cadastro, abandonou ou matriculado) > pagamento (aguardando, vencido ou pago). Verde = como esperado, amarelo = em andamento, vermelho = deu errado. Anel girando onde a espera é de quem está se matriculando ou pagando.
