@@ -1,14 +1,14 @@
 /* Linha do tempo do agendamento (js/booking-journey.js) */
-.jt-wrap{container-type:inline-size}
+.jt-wrap{min-width:0}
 .jt{list-style:none;display:flex;margin:14px 0 6px;padding:0}
 .jt>li{flex:1 1 0;min-width:0;position:relative}
-.jt-node{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;width:100%;position:relative;text-align:center;padding:0 4px 4px;border-radius:12px}
+.jt-node{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;width:100%;position:relative;text-align:center;padding:0 2px 4px;border-radius:12px}
 .jt-node:focus-visible{outline:2px solid var(--info);outline-offset:2px}
 .jt-node.is-click{cursor:pointer}
 /* trilho até o ponto anterior: cinza, e preenche quando o ponto foi alcançado */
-.jt>li:not(:first-child) .jt-node::before{content:"";position:absolute;top:19px;right:50%;width:100%;height:3px;border-radius:3px;background:var(--line);z-index:0}
+.jt>li:not(:first-child) .jt-node::before{content:"";position:absolute;top:16.5px;right:50%;width:100%;height:3px;border-radius:3px;background:var(--line);z-index:0}
 .jt>li:not(:first-child) .jt-node:not(.is-idle)::before{background:var(--ok);transform-origin:left center;animation:jt-fill .45s cubic-bezier(.4,0,.2,1) both;animation-delay:calc(var(--i) * .12s)}
-.jt-dot{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);color:var(--muted);transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
+.jt-dot{position:relative;z-index:1;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--surface);color:var(--muted);transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s}
 .jt-ico{display:grid;place-items:center}
 .jt-node.is-ok .jt-dot{border-color:var(--ok);background:var(--ok-soft);color:var(--ok);animation:jt-pop .45s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(var(--i) * .12s + .15s)}
 .jt-node.is-wait .jt-dot{border-color:var(--warn);background:var(--warn-soft);color:var(--warn)}
@@ -21,22 +21,22 @@
 .jt-node.is-wait .jt-dot{animation:jt-breathe 2.4s ease-in-out infinite}
 .jt-ring{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);pointer-events:none;animation:jt-spin 1.15s linear infinite}
 .jt-ring circle{fill:none;stroke:var(--warn);stroke-width:3;stroke-linecap:round;stroke-dasharray:34 90}
-.jt-label{margin-top:8px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.jt-text{margin-top:1px;font-size:13px;font-weight:700;line-height:1.25;color:var(--ink);text-wrap:balance}
+.jt-label{margin-top:7px;font-size:9.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.jt-text{margin-top:1px;font-size:12px;font-weight:700;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;color:var(--ink);text-wrap:balance}
 .jt-node.is-ok .jt-text{color:var(--ok)}
 .jt-node.is-wait .jt-text{color:var(--warn)}
 .jt-node.is-bad .jt-text{color:var(--brand-ink)}
 .jt-node.is-idle .jt-text{color:var(--muted);font-weight:600}
-.jt-date{margin-top:2px;font-size:11.5px;color:var(--muted);min-height:1.2em;text-wrap:balance}
+.jt-date{margin-top:2px;font-size:11px;color:var(--muted);min-height:1.2em;text-wrap:balance}
 /* detalhe ao passar o mouse ou focar */
 .jt-pop{position:absolute;top:calc(100% + 4px);left:50%;transform:translate(-50%,-4px);z-index:20;width:236px;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);text-align:left;font-size:12.5px;line-height:1.45;color:var(--ink-2);display:flex;flex-direction:column;gap:3px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .16s,visibility .16s}
 .jt-pop b{color:var(--ink)}
 .jt-pop em{font-style:normal;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .jt-tip{margin-top:3px;font-weight:700;color:var(--info)}
-.jt>li:first-child .jt-pop{left:0;transform:translate(0,-4px)}
-.jt>li:last-child .jt-pop{left:auto;right:0;transform:translate(0,-4px)}
+.jt>li:nth-child(-n+2) .jt-pop{left:0;transform:translate(0,-4px)}
+.jt>li:nth-last-child(-n+2) .jt-pop{left:auto;right:0;transform:translate(0,-4px)}
 .jt-node:hover .jt-pop,.jt-node:focus-visible .jt-pop{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.jt>li:first-child .jt-node:hover .jt-pop,.jt>li:first-child .jt-node:focus-visible .jt-pop,.jt>li:last-child .jt-node:hover .jt-pop,.jt>li:last-child .jt-node:focus-visible .jt-pop{transform:translate(0,0)}
+.jt>li:nth-child(-n+2) .jt-node:hover .jt-pop,.jt>li:nth-child(-n+2) .jt-node:focus-visible .jt-pop,.jt>li:nth-last-child(-n+2) .jt-node:hover .jt-pop,.jt>li:nth-last-child(-n+2) .jt-node:focus-visible .jt-pop{transform:translate(0,0)}
 .jt-choose{margin:10px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:12px;animation:jt-in .2s ease both}
 .jt-choose[hidden]{display:none}
 .jt-choose>span:not([hidden]){display:flex;flex-wrap:wrap;gap:6px}
@@ -46,13 +46,14 @@
 @keyframes jt-spin{to{transform:rotate(360deg)}}
 @keyframes jt-breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 35%,transparent)}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--warn) 0%,transparent)}}
 @keyframes jt-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-@container (max-width:500px){
-  .jt{flex-direction:column;gap:4px}
-  .jt-node{display:grid;grid-template-columns:40px 1fr;column-gap:12px;align-items:center;text-align:left;padding:4px 0}
-  .jt-dot{grid-row:1 / span 3}
-  .jt-label,.jt-text,.jt-date{margin:0}
-  .jt>li:not(:first-child) .jt-node::before{display:none}
-  .jt-pop,.jt>li:first-child .jt-pop,.jt>li:last-child .jt-pop{left:0;right:auto;width:min(236px,100%);transform:translate(0,-4px)}
+/* só no celular a linha do tempo vira vertical, centralizada na coluna */
+@media (max-width:600px){
+  .jt{flex-direction:column;align-items:center;gap:18px}
+  .jt>li{flex:none;width:100%;max-width:280px}
+  .jt>li:not(:first-child) .jt-node::before{top:-20px;right:auto;left:calc(50% - 1.5px);width:3px;height:20px;transform-origin:top center}
+  .jt-text{font-size:13px}.jt-label{font-size:10.5px}.jt-date{font-size:11.5px}
+  .jt-pop,.jt>li:nth-child(-n+2) .jt-pop,.jt>li:nth-last-child(-n+2) .jt-pop{left:50%;right:auto;width:min(236px,92vw);transform:translate(-50%,-4px)}
+  .jt-node:hover .jt-pop,.jt-node:focus-visible .jt-pop,.jt>li:nth-child(-n+2) .jt-node:hover .jt-pop,.jt>li:nth-last-child(-n+2) .jt-node:hover .jt-pop{transform:translate(-50%,0)}
 }
 @media (prefers-reduced-motion:reduce){
   .jt *,.jt *::before{animation:none!important;transition:none!important}
