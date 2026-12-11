@@ -3,6 +3,7 @@
 ## v2.38.1 · Financeiro: matrículas de dezembro contam em 2027 (10/12/2026)
 
 - Quem se matricula a partir de 1º/12 não treina mais em 2026 e entra direto em 2027: a matrícula paga entra na receita prevista do ciclo, e o valor pago é o primeiro mês de treino (janeiro), no previsto e no recebido (migração 113).
+- Rematrícula: quando a leitura falha (sessão caída ou sem permissão), o painel espera 1 minuto antes de tentar de novo. Antes, a caixa de avisos repetia o pedido sem pausa, várias vezes por segundo.
 
 ## v2.38.0 · Financeiro anual e página Custos (10/12/2026)
 

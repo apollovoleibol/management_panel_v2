@@ -46,3 +46,10 @@ test('Custos grava no banco e entra no menu de Finanças com permissão do Finan
   assert.match(mig, /create policy finance_costs_write on public\.finance_costs for all to authenticated\s+using \(private\.v2_can\('finance', 'edit'\)\)/);
   assert.match(html, /js\/finance-year\.js\?v=2"><\/script>\r?\n<script src="js\/finance-asaas\.js\?v=3"><\/script>\r?\n<script src="js\/costs-page\.js\?v=1"/);
 });
+
+test('rematrícula: depois de uma falha, espera 1 minuto antes de pedir de novo (sem laço no banco)', () => {
+  const re = readFileSync('js/reenroll-page.js', 'utf8'), inbox = readFileSync('js/inbox.js', 'utf8');
+  assert.match(re, /if \(!force && RE\.error && Date\.now\(\) - RE\.failedAt < 60000\) return;/);
+  assert.match(re, /RE\.failedAt = Date\.now\(\);/);
+  assert.ok(inbox.indexOf('if (RE.error) return [];') < inbox.indexOf('if (!RE.rows) { reenrollLoad(); return []; }'));
+});

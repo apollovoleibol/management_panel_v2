@@ -327,8 +327,8 @@ inboxRegister('makeups', () => {
 const inboxReenrollRoles = () => typeof reRole === 'function' && ['admin', 'finance', 'coordination', 'attendance'].includes(reRole());
 inboxRegister('reenroll', () => {
   if (typeof reenrollLoad !== 'function' || !inboxReenrollRoles()) return [];
-  if (!RE.rows) { reenrollLoad(); return []; }
   if (RE.error) return [];
+  if (!RE.rows) { reenrollLoad(); return []; }
   const rows = RE.rows, nav = 'data-page="rematricula"', open = r => ({ label: 'Abrir', attrs: `data-act="re-open" data-id="${esc(r.id)}"` }), out = [];
   const who = r => displayName(r.name);
   if (reCanFee()) {
