@@ -85,6 +85,7 @@ const ICONS = {
   megaphone: 'M3 9.5v5h4l9 5v-15l-9 5z M19.5 9a4 4 0 0 1 0 6 M7 14.5 8.6 20h2.8l-1.2-4.6',
   plan: 'M4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5z M8 8.8l.9 2.1 2.2.2-1.7 1.4.6 2.2L8 13.5l-2 1.2.6-2.2-1.7-1.4 2.2-.2z M18.5 9.3h-2.4a1.2 1.2 0 0 0 0 2.4h1.3a1.2 1.2 0 0 1 0 2.4h-2.6 M16.6 8.2v7.6',
   shirt: 'M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3c-.5 1.7-2 3-4 3s-3.5-1.3-4-3z',
+  receipt: 'M5 3h14v18l-2.5-1.5L14 21l-2-1.5-2 1.5-2.5-1.5L5 21z M9 8h6 M9 12h6 M9 16h4',
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
 };
 // O WhatsApp usa o símbolo oficial preenchido; os demais ícones são em contorno.
@@ -332,12 +333,13 @@ const PAGES = [
   // Comunicados (080): vê quem vê Atletas; quem envia é decidido no servidor pelo papel
   { id: 'comunicados', label: 'Comunicados', icon: 'megaphone', group: 'OPERAÇÃO', derived: 'athletes' },
   { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'CADASTROS' },
-  { id: 'packages', label: 'Planos', icon: 'plan', group: 'CADASTROS' },
   // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
   { id: 'uniformes', label: 'Uniformes', icon: 'shirt', group: 'CADASTROS', derived: 'billing' },
   { id: 'feeder', label: 'Assistente (chatbot)', icon: 'bot', group: 'CADASTROS' },
   { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
+  // Custos: mesma permissão do Financeiro (derived); a folha dos técnicos aparece espelhada, sem edição
+  { id: 'costs', label: 'Custos', icon: 'receipt', group: 'FINANÇAS', derived: 'finance' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },
   { id: 'marketing', label: 'Planejamento', icon: 'target', group: 'MARKETING' },
   { id: 'studio', label: 'Estúdio de peças', icon: 'sparkle', group: 'MARKETING' },
@@ -350,7 +352,7 @@ const P = given => Object.fromEntries(PERM_PAGES.map(p => [p.id, given[p.id] || 
 const ROLE_PRESETS = {
   'Administrador': P(Object.fromEntries(PERM_PAGES.map(p => [p.id, 'edit']))),
   'Coordenação técnica': P({ overview: 'view', bookings: 'edit', athletes: 'edit', teams: 'edit', feeder: 'edit' }),
-  'Financeiro': P({ overview: 'view', athletes: 'view', packages: 'edit', billing: 'edit', payments: 'edit', finance: 'edit' }),
+  'Financeiro': P({ overview: 'view', athletes: 'view', billing: 'edit', payments: 'edit', finance: 'edit' }),
   'Atendimento': P({ overview: 'view', bookings: 'edit', athletes: 'view', teams: 'view', feeder: 'view' }),
   'Técnico': P({ overview: 'view', bookings: 'view', athletes: 'view', teams: 'view' }),
   'Marketing': P({ marketing: 'edit', studio: 'edit' }),
@@ -398,7 +400,7 @@ const S = {
   pk: { n: 'all', q: '', freq: 'all' },
   fd: { tab: 'teams', simAge: '', simGender: '', open: new Set(['t1']) },
   pay: { month: `${TODAY.getFullYear()}-${pad(TODAY.getMonth() + 1)}` },
-  fin: { tab: 'summary', type: 'all', q: '', alertFilter: '', series: 'receivables', month: `${TODAY.getFullYear()}-${pad(TODAY.getMonth() + 1)}` },
+  fin: { scope: 'year', tab: 'summary', type: 'all', q: '', alertFilter: '', series: 'receivables', month: `${TODAY.getFullYear()}-${pad(TODAY.getMonth() + 1)}` },
   st: { tab: 'users' },
 };
 const me = () => {
@@ -409,7 +411,7 @@ const me = () => {
 };
 /* Dados financeiros: somente perfis Administrador e Financeiro, mesmo para visualização */
 const FIN_ROLES = ['Administrador', 'Financeiro'];
-const FIN_PAGES = ['packages', 'billing', 'payments', 'finance'];
+const FIN_PAGES = ['billing', 'payments', 'finance', 'costs'];
 const seesFinance = (u = me()) => !!u && FIN_ROLES.includes(u.role);
 const isCoach = (u = me()) => !!u && u.role === 'Técnico';
 const myTeamIds = (u = me()) => isCoach(u)

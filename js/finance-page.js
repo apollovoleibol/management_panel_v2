@@ -247,8 +247,8 @@ async function openPaymentContacts() {
   } catch (error) { if ($('#paymentContacts')) $('#paymentContacts').textContent = `Não foi possível carregar os contatos: ${error.message}`; }
 }
 function finManualHtml(key) {
-  const rows = FIN_MANUAL.filter(r => r.date.slice(0, 7) === key).sort((a, b) => b.date.localeCompare(a.date));
-  return `<div class="panel-pad"><p class="muted small">Despesas e outras receitas lançadas manualmente nesta sessão. Não são confundidas com o extrato nem com os recebimentos ${typeof finAsaasLens === 'function' && finAsaasLens() ? 'do Asaas' : 'importados'}.</p></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th class="num">Valor</th></tr></thead><tbody>${rows.map(r => `<tr><td>${finDateLabel(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.cat)}</td><td>${r.type === 'out' ? 'Saída' : 'Entrada'}</td><td class="num">${money(r.amount)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum lançamento manual neste mês.</td></tr>'}</tbody></table></div>`;
+  const rows = FIN_MANUAL.filter(r => (typeof faIn === 'function' ? faIn(r.date, key) : r.date.slice(0, 7) === key)).sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="panel-pad"><p class="muted small">Despesas e outras receitas lançadas manualmente nesta sessão. Não são confundidas com o extrato nem com os recebimentos ${typeof finAsaasLens === 'function' && finAsaasLens() ? 'do Asaas' : 'importados'}.</p></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th class="num">Valor</th></tr></thead><tbody>${rows.map(r => `<tr><td>${finDateLabel(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.cat)}</td><td>${r.type === 'out' ? 'Saída' : 'Entrada'}</td><td class="num">${money(r.amount)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhum lançamento manual no período.</td></tr>'}</tbody></table></div>`;
 }
 function finCoverageCard(type, name) {
   const history = FIN_HISTORY.filter(h => h.type === type);

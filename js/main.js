@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, packages: renderPackages, feeder: renderFeeder, billing: renderBilling, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 let navLastPage = '';
 function renderNav() {
@@ -155,6 +155,10 @@ document.addEventListener('click', async e => {
     case 'bk-more': S.bk.limit += LIST_STEP; return bookingsTableRefresh();
     case 'fin-alert-filter': S.fin.alertFilter = el.dataset.v; return render();
     case 'fin-series': S.fin.series = el.dataset.v; return render();
+    case 'fin-month-step': return fyMonthStep(Number(el.dataset.d));
+    case 'fin-scope': if (S.fin.scope !== el.dataset.v) { S.fin.scope = el.dataset.v; S.fin.scopeAnim = true; } return render();
+    case 'fy-month': S.fin.scope = 'month'; S.fin.month = el.dataset.k; S.fin.scopeAnim = true; S.fin.tab = 'summary'; render(); return window.scrollTo({ top: 0, behavior: 'smooth' });
+    case 'cost-tab': case 'cost-new': case 'cost-edit': case 'cost-kind': case 'cost-save': case 'cost-delete': case 'go-payroll': case 'go-costs': return costsAction(a, el);
     case 'fin-link-quick': return finLinkQuick(el.dataset.client, el.dataset.athlete);
     case 'fin-link-exact': return finLinkExactMatches();
     // Exceções de treino: cancelar com motivo, restaurar e reposições (training-exceptions.js)
@@ -205,7 +209,7 @@ document.addEventListener('click', async e => {
       catch (error) { toast(error.message, true); } return;
     }
     case 'goto-billing-plans': $('#dlg').dataset.dirty = '0'; closeDialog(); MV.tab = 'plans'; return go('billing');
-    case 'goto-packages': $('#dlg').dataset.dirty = '0'; closeDialog(); S.pk.n = TE.n; return go('packages');
+    case 'goto-packages': $('#dlg').dataset.dirty = '0'; closeDialog(); MV.tab = 'plans'; return go('billing');
     case 'nucleus-new': return nucleusForm(null);
     case 'nucleus-edit': return nucleusForm(id);
     case 'nucleus-save': return saveNucleus(id || null);
@@ -311,7 +315,7 @@ document.addEventListener('change', e => {
 });
 
 /* ─── Topo ─── */
-const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-cap-save','ms-plan-add','ms-plan-new','ms-plan-sync','ms-shortfall-charge','ms-shortfall-waive','ms-rb-retry','ms-rb-resolve','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
+const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-cap-save','ms-plan-add','ms-plan-new','ms-plan-sync','ms-shortfall-charge','ms-shortfall-waive','ms-rb-retry','ms-rb-resolve','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','cost-new','cost-save','cost-delete','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
 $('#viewAs').addEventListener('change', event => {
   if (APOLLO_AUTH.access?.role !== 'admin') return;
   S.previewRole = event.target.value in ROLE_PRESETS && event.target.value !== 'Administrador' ? event.target.value : '';
