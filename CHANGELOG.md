@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.39.0 · Bonificação: prêmio de pódio nas competições (11/12/2026)
+
+- Nova regra da bonificação dos técnicos: equipe que termina um torneio ou campeonato em **1º, 2º ou 3º lugar** na classificação geral dá a **cada técnico da equipe** R$ 150, R$ 100 ou R$ 50. Vale para cada competição separadamente, a partir das competições encerradas em 02/2027.
+- A competição precisa estar registrada no Manager App (Competições). O técnico registra a colocação final depois do último jogo; o prêmio entra na Folha como lançamento **Pódio**, aguardando revisão, no mês em que a competição se encerrou. Pendente bloqueia o pagamento do mês, como os outros lançamentos.
+- O pódio não depende dos critérios em % nem das substituições. Se a folha do mês de encerramento já tiver sido paga, o prêmio entra na folha do mês corrente, com o mês original na descrição.
+- Folha: seção "Pódio em competições" na revisão, linha própria no resumo, no pagamento e no CSV, e critério 4 no quadro da bonificação.
+- Migração 118 (`v2_competition_podiums`, `v2_coach_items.podium_id`, `manager_register_podium`, `manager_undo_podium`, `manager_podiums`, `manager_my_podiums`). Aplicar **antes** de publicar esta versão: a Folha passa a ler `podium_id`.
+
 ## v2.38.4 · Agendamentos 2027: cabeçalho enxuto (11/12/2026)
 
 - Ciclo 2027: o drawer não repete mais o status, os reagendamentos e o responsável legal acima da linha do tempo. Os reagendamentos viram uma tag vermelha ao lado do nome ("2x reagendamento"). Avisos de dados do responsável continuam.

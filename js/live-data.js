@@ -295,7 +295,7 @@ async function liveLoadPanel(forceHeavy = true) {
     if (finance) {
       const [rates, items, payouts, tecnofitLinks] = await Promise.all([
         liveAll('v2_coach_rates', 'coach_id,hourly_cents,daily_cents,pix_key', 'coach_id'),
-        liveAll('v2_coach_items', 'id,coach_id,team_id,item_date,kind,description,hours,amount_cents,status,created_by'),
+        liveAll('v2_coach_items', 'id,coach_id,team_id,item_date,kind,description,hours,amount_cents,status,created_by,podium_id'),
         liveAll('v2_coach_payouts', 'coach_id,month,amount_cents,paid_at', 'coach_id,month'),
         liveAll('v2_tecnofit_athlete_links', 'athlete_id,client_id', 'athlete_id')
       ]);
@@ -309,7 +309,7 @@ async function liveLoadPanel(forceHeavy = true) {
         date: i.item_date, type: ({ training: 'treino', competition: 'competicao', extra: 'extra' })[i.kind],
         desc: i.description, hours: Number(i.hours), amount: i.amount_cents,
         status: ({ approved: 'aprovado', rejected: 'reprovado' })[i.status] || 'pendente',
-        origin: i.created_by === i.coach_id ? 'Técnico' : 'Manual' }));
+        origin: i.created_by === i.coach_id ? 'Técnico' : 'Manual', podium: !!i.podium_id }));
       PAYOUTS = Object.fromEntries(payouts.filter(p => inCycle(p.month.slice(0, 10))).map(p => [`${p.coach_id}|${p.month.slice(0, 7)}`,
         { paidAt: p.paid_at.slice(0, 10), amount: p.amount_cents }]));
     }

@@ -55,3 +55,11 @@ test('opens on the month to close: previous while someone is unpaid, then the cu
  assert.equal(c.payDefaultMonth(),'2026-10');
  c.PAYOUTS={'c2|2026-10':{paidAt:'2026-11-08',amount:4500}};
  assert.equal(c.payDefaultMonth(),'2026-11');});
+
+test('podium prize (118): its own line, pending blocks payment, approved adds the fixed value',()=>{const c=scope();
+ c.COACH_ITEMS=[item({coach:'c2',status:'aprovado',amount:4500}),item({coach:'c2',type:'extra',hours:0,amount:15000,podium:true,desc:'Pódio · 1º lugar · Copa Funcel (Equipe Feminino)',date:'2026-10-20'})];
+ let r=c.payCoach('c2','2026-10');
+ assert.equal(r.podiums.length,1);assert.equal(r.extras.length,0,'podium is not an ordinary extra');
+ assert.equal(r.state,'review');assert.equal(r.total,19500);
+ c.COACH_ITEMS[1].status='aprovado';r=c.payCoach('c2','2026-10');
+ assert.equal(r.state,'ready');assert.equal(r.sum(r.podiums),15000);assert.equal(r.total,19500);});

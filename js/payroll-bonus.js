@@ -75,6 +75,7 @@ function payBonusPanel(r) {
       pr.pct, pr.met, (pr.per_team || []).length > 1 ? `<small class="pb-sub">${pr.per_team.map(t => `${esc(t.team)} ${pbPct(t.percent)}`).join(' · ')}</small>` : '')}
     ${row('3 · Avaliação Mensal', `Nota de 0 a 100 (média dos 3 itens, de 0 a 5, sobre 5), de todas as respostas das equipes. De ${ru.eval_low_from} a ${ru.eval_high_above}: +${ru.eval_low_pct}%. Acima de ${ru.eval_high_above}: +${ru.eval_high_pct}%. Mínimo de ${ru.eval_min_responses} respostas.${evOff ? ` A primeira avaliação é a de ${evFrom}.` : ''}`,
       evRes, ev.pct, ev.met)}
+    ${payBonusPodiumRow(r)}
     <div class="pb-row ${su.penalty ? 'is-bad' : ''}"><div class="pb-main"><b>Substituições pedidas</b><small>${su.limit} ou mais substituições pedidas pelo próprio técnico no mês fazem perder toda a bonificação, qualquer que seja o critério. Substituição lançada pela administração não conta.</small>${subItems}</div>
       <div class="pb-res">${su.count} de ${su.limit}${su.penalty ? ' · perdeu' : su.warning ? ' · atenção' : ''}</div><div class="pb-pct ${su.penalty ? 'bad' : ''}">${su.penalty ? '−' + pbPct(b.lost_pct) : '—'}</div></div>
     <div class="pb-total"><div><small>Percentual conquistado</small><strong>${pbPct(b.earned_pct)}</strong></div>${su.penalty ? `<div><small>Perdido pelas substituições</small><strong>−${pbPct(b.lost_pct)}</strong></div>` : ''}
@@ -86,8 +87,16 @@ function payBonusPanel(r) {
       <li>Presença: acima de ${ru.presence_threshold}% · ${ru.presence_pct_1}% / ${ru.presence_pct_2}% / ${ru.presence_pct_3}% (1 / 2 / 3+ equipes)</li>
       <li>Avaliação: de ${ru.eval_low_from} a ${ru.eval_high_above} = +${ru.eval_low_pct}%; acima de ${ru.eval_high_above} = +${ru.eval_high_pct}%; mínimo de ${ru.eval_min_responses} respostas; vale a partir de ${evFrom}; abre no dia ${ru.eval_open_day} e fecha no último dia do mês</li>
       <li>Perda: ${ru.subs_limit} ou mais substituições pedidas no mês</li>
+      <li>Pódio: R$ 150 (1º), R$ 100 (2º) e R$ 50 (3º) por competição, para cada técnico da equipe, no mês em que a competição se encerra. Não depende das substituições.</li>
       <li>Base: horas de treino aprovadas × hora-aula. Diárias e extras não entram.</li></ul></details>
     ${ev.comments?.length ? `<details class="pb-det"><summary>Comentários da Avaliação Mensal (sem identificar quem escreveu)</summary><ul>${ev.comments.map(c => `<li><b>${esc(c.team)}:</b> ${esc(c.text)}</li>`).join('')}</ul></details>` : ''}`;
+}
+
+// Pódio em competições (migração 118): valor fixo, pago como lançamento da folha (revisado na lista abaixo)
+function payBonusPodiumRow(r) {
+  const list = r.podiums || [], val = r.sum(list), wait = list.filter(i => i.status === 'pendente').length;
+  return `<div class="pb-row ${val > 0 ? 'is-met' : ''}"><div class="pb-main"><b>4 · Pódio em competições</b><small>1º, 2º ou 3º lugar na classificação geral de um torneio ou campeonato registrado no Manager App: R$ 150, R$ 100 ou R$ 50 para cada técnico da equipe, por competição. Valor fixo, fora do percentual e das substituições; entra como lançamento “Pódio” na lista abaixo.</small></div>
+    <div class="pb-res">${list.length ? `${payPlural(list.length, 'pódio', 'pódios')}${wait ? ` · ${wait} para revisar` : ''}` : 'Nenhum pódio no mês'}</div><div class="pb-pct ${val > 0 ? 'ok' : ''}">${val > 0 ? '+' + money(val) : '—'}</div></div>`;
 }
 
 /* ─── Parâmetros (Huddle): dia de abertura da Avaliação Mensal e valores das regras ─── */
