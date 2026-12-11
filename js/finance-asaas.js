@@ -23,6 +23,9 @@ const finAsaasLens = () => typeof SEASON !== 'undefined' && Number(SEASON.year) 
 const faMonth = iso => String(iso || '').slice(0, 7);
 const faDate = iso => iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '—';
 const faMonthName = key => { const [y, m] = String(key).split('-').map(Number); return `${MONTHS[m - 1]}/${y}`; };
+// Recorte da tela: '2027' (ano, visão Anual) ou '2027-03' (mês, visão Mensal)
+const faIn = (iso, key) => (String(key).length === 4 ? String(iso || '').startsWith(key) : faMonth(iso) === key);
+const faWhen = key => (String(key).length === 4 ? `no ciclo ${key}` : `em ${monthLabel(key)}`);
 const faDays = iso => Math.max(0, Math.round((TODAY - parseYmd(String(iso).slice(0, 10))) / 864e5));
 
 // Nome do que foi cobrado, igual para todas as telas. "Mensalidade…" entra nos alertas de atraso.
@@ -127,8 +130,8 @@ function faSyncLine() {
 }
 function faStatusTag(s) { const [l, c] = FA_STATUS[s] || [s, '']; return `<span class="tag nodot ${c}">${esc(l)}</span>`; }
 
-function faPaidOf(key) { return (FIN_REPORTS.receivables?.data || []).filter(r => faMonth(r.date) === key); }
-function faRefundsOf(key) { return (FA.feed?.payments || []).filter(p => /^REFUND/.test(p.status) && faMonth(p.refunded_at || p.paid || p.due) === key); }
+function faPaidOf(key) { return (FIN_REPORTS.receivables?.data || []).filter(r => faIn(r.date, key)); }
+function faRefundsOf(key) { return (FA.feed?.payments || []).filter(p => /^REFUND/.test(p.status) && faIn(p.refunded_at || p.paid || p.due, key)); }
 
 function faSummaryHtml(key) {
   const paid = faPaidOf(key), gross = finSum(paid, 'gross'), fees = finSum(paid, 'fees'), net = finSum(paid, 'net');
@@ -165,14 +168,14 @@ function faReceiptsHtml(key) {
       <td>${faStatusTag(r.status)}${r.invoice ? ` <a class="hint" href="${esc(r.invoice)}" target="_blank" rel="noopener noreferrer">fatura</a>` : ''}</td></tr>`).join('');
   const refundRows = refunds.map(p => `<tr><td>${faDate(p.refunded_at || p.paid)}</td><td><strong>${esc(displayName(p.athlete || p.customer || ''))}</strong></td><td>${esc(faItem(p))}</td><td>${esc(FA_METHOD[p.method] || '')}</td>
       <td class="num">${money(p.value_cents)}</td><td class="num">—</td><td class="num">—</td><td>—</td><td>${faStatusTag(p.status)}</td></tr>`).join('');
-  return `<div class="panel-pad"><p class="muted small">${paid.length} pagamento(s) em ${monthLabel(key)}: bruto ${money(finSum(paid, 'gross'))}, taxas ${money(finSum(paid, 'fees'))}, líquido ${money(finSum(paid, 'net'))}.${refunds.length ? ` Estornos aparecem no fim e não entram nos totais.` : ''}</p></div>
+  return `<div class="panel-pad"><p class="muted small">${paid.length} pagamento(s) ${faWhen(key)}: bruto ${money(finSum(paid, 'gross'))}, taxas ${money(finSum(paid, 'fees'))}, líquido ${money(finSum(paid, 'net'))}.${refunds.length ? ` Estornos aparecem no fim e não entram nos totais.` : ''}</p></div>
     <div class="table-wrap"><table class="fa-table"><thead><tr><th>Pago em</th><th>Atleta</th><th>Cobrança</th><th>Forma</th><th class="num">Bruto</th><th class="num">Taxa</th><th class="num">Líquido</th><th>Crédito</th><th>Situação</th></tr></thead>
     <tbody>${rows + refundRows || '<tr><td colspan="9" class="muted">Nenhum pagamento neste mês.</td></tr>'}</tbody></table></div>`;
 }
 function faStatementHtml(key) {
-  const list = (FIN_REPORTS.statement?.data || []).filter(r => faMonth(r.date) === key);
+  const list = (FIN_REPORTS.statement?.data || []).filter(r => faIn(r.date, key));
   const inn = finSum(list.filter(r => r.amount > 0), 'amount'), out = -finSum(list.filter(r => r.amount < 0), 'amount');
-  return `<div class="panel-pad"><p class="muted small">${list.length} movimento(s) na conta Asaas em ${monthLabel(key)}: entradas ${money(inn)}, saídas ${money(out)}.</p></div>
+  return `<div class="panel-pad"><p class="muted small">${list.length} movimento(s) na conta Asaas ${faWhen(key)}: entradas ${money(inn)}, saídas ${money(out)}.</p></div>
     <div class="table-wrap"><table class="fa-table"><thead><tr><th>Data</th><th>Tipo</th><th>Atleta ou descrição</th><th class="num">Valor</th><th class="num">Saldo</th></tr></thead>
     <tbody>${list.map(r => `<tr><td>${faDate(r.date)}</td><td>${esc(r.type)}</td><td>${esc(r.client ? displayName(r.client) : '—')}</td><td class="num" style="color:${r.amount < 0 ? 'var(--brand-ink)' : 'inherit'}">${r.amount < 0 ? '− ' : ''}${money(Math.abs(r.amount))}</td><td class="num">${r.balance == null ? '—' : money(r.balance)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sem movimentos neste mês.</td></tr>'}</tbody></table></div>`;
 }
@@ -185,13 +188,13 @@ function faFlowHtml(key) {
     const out = -finSum(l.filter(r => r.amount < 0), 'amount') + finSum(manual(m).filter(r => r.type === 'out'), 'amount');
     return { month: m, inn, out, net: inn - out };
   });
-  const cur = rows.find(r => r.month === key) || { inn: 0, out: 0, net: 0 };
+  const cur = String(key).length === 4 ? rows.filter(r => faIn(r.month, key)).reduce((a, r) => ({ inn: a.inn + r.inn, out: a.out + r.out, net: a.net + r.net }), { inn: 0, out: 0, net: 0 }) : rows.find(r => r.month === key) || { inn: 0, out: 0, net: 0 };
   const flow = (FIN_REPORTS.flow?.data || []).find(r => r.month === key);
   const cats = flow ? Object.entries(flow.categories).sort((a, b) => b[1] - a[1]) : [];
   const COLORS = ['var(--info)', 'var(--ok)', 'var(--violet)', 'var(--warn)', 'var(--brand)', 'var(--muted)'];
   const max = Math.max(1, ...rows.map(r => r.inn));
   return `<div class="panel-pad flow-view">
-    <div class="grid g3 mb">${finKpi('Entradas', money(cur.inn), `${monthLabel(key)} · extrato do Asaas e lançamentos`, 'money')}${finKpi('Saídas', money(cur.out), 'Taxas, transferências e lançamentos', 'wallet')}${finKpi('Resultado', money(cur.net), 'Entradas menos saídas', 'trend')}</div>
+    <div class="grid g3 mb">${finKpi('Entradas', money(cur.inn), `${fyCap(faWhen(key).replace(/^(em|no) /, ''))} · extrato do Asaas e lançamentos`, 'money')}${finKpi('Saídas', money(cur.out), 'Taxas, transferências e lançamentos', 'wallet')}${finKpi('Resultado', money(cur.net), 'Entradas menos saídas', 'trend')}</div>
     ${cats.length ? `<div class="flow-mix"><div class="gap-stack">${cats.map(([n, v], j) => `<span style="flex:${v};background:${COLORS[j % COLORS.length]}" title="${esc(n)}: ${money(v)}"></span>`).join('')}</div>
       <div class="flow-cats">${cats.map(([n, v], j) => `<div class="flow-cat"><i style="background:${COLORS[j % COLORS.length]}"></i><span>${esc(n)}</span><b>${money(v)}</b><small>${Math.round(v / flow.total * 100)}%</small></div>`).join('')}</div></div>` : ''}
     <h3 class="mt2">Entradas por mês</h3>
@@ -218,13 +221,13 @@ function faAlertsHtml() {
 function renderFinanceAsaas() {
   finAsaasEnsure();
   if (!faMonths().includes(S.fin.month)) S.fin.month = seasonAnchorMonth();
-  const key = S.fin.month, alerts = finAlertRows();
+  const year = fyScope() === 'year', key = year ? String(SEASON.year) : S.fin.month, alerts = finAlertRows();
   const recon = typeof finAsaasHtml === 'function' && typeof seesHealth === 'function' && seesHealth();
   const tabs = [['summary', 'Resumo'], ['receipts', 'Recebimentos'], ['statement', 'Extrato'], ['flow', 'Fluxo de caixa'], ['alerts', `Alertas${alerts.length ? ` (${alerts.length})` : ''}`], ['manual', 'Lançamentos'], ...(recon ? [['asaas', 'Conciliação']] : [])];
-  const content = { summary: () => faSummaryHtml(key), receipts: () => faReceiptsHtml(key), statement: () => faStatementHtml(key), flow: () => faFlowHtml(key), alerts: faAlertsHtml, manual: () => finManualHtml(key), ...(recon ? { asaas: finAsaasHtml } : {}) };
+  const content = { summary: () => (year ? fyYearHtml() : faSummaryHtml(key)), receipts: () => faReceiptsHtml(key), statement: () => faStatementHtml(key), flow: () => faFlowHtml(key), alerts: faAlertsHtml, manual: () => finManualHtml(key), ...(recon ? { asaas: finAsaasHtml } : {}) };
   if (!content[S.fin.tab]) S.fin.tab = 'summary';
   const body = !FA.feed ? (FA.error ? `<div class="panel-pad">${emptyState('Não foi possível ler os dados do Asaas', esc(FA.error))}</div>` : '<div class="panel-pad"><p class="muted">Carregando os dados do Asaas…</p></div>') : content[S.fin.tab]();
-  return `${viewBanner('finance')}<div class="page-head"><div><div class="eyebrow">Finanças · Asaas</div><h1>Financeiro</h1><p>Recebimentos, extrato, fluxo de caixa e alertas, direto do Asaas.</p></div><div class="head-actions"><select class="select ph-context" id="finMonth" aria-label="Mês" style="width:auto">${faMonthOptions(key)}</select><button class="btn primary" data-act="finance-manual-new" data-edit>${icon('plus')} Lançamento manual</button></div></div>
+  return `${viewBanner('finance')}<div class="page-head"><div><div class="eyebrow">Finanças · Asaas</div><h1>Financeiro</h1><p>Recebimentos, extrato, fluxo de caixa e alertas, direto do Asaas.</p></div><div class="head-actions">${fyScopeControls(faMonthOptions(S.fin.month))}<button class="btn primary" data-act="finance-manual-new" data-edit>${icon('plus')} Lançamento manual</button></div></div>
   ${faSyncLine()}
   <section class="panel"><div class="tabs fin-tabs">${tabs.map(([id, name]) => `<button class="${S.fin.tab === id ? 'on' : ''}" data-act="fin-tab" data-tab="${id}">${name}</button>`).join('')}</div>${body}</section>`;
 }

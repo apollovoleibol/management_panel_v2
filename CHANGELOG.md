@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.38.0 · Financeiro anual e página Custos (10/12/2026)
+
+- Financeiro abre na visão **Anual**: 12 cards, um por mês (fechado, em andamento ou previsto), com resultado, receita, custos e atraso; clicar abre o mês. Abaixo, o ciclo: receita recebida e prevista, custos, resultado, inadimplência, caixa e ponto de equilíbrio, gráfico de receita e custos com o resultado acumulado, avisos do que decidir agora, para onde vai a receita e a tabela mês a mês.
+- **Mensal**: o seletor de mês sai de trás do seletor Anual/Mensal, com setas para passar o mês. As abas Recebimentos, Extrato, Fluxo e Lançamentos seguem o período escolhido (ano ou mês).
+- Receita prevista conta só rematrículas concluídas e atletas novos que já pagaram a 1ª mensalidade proporcional, com o primeiro treino no ciclo (migração 112, `finance_year_plan`). Meses de início e fim do ciclo de cada equipe são proporcionais aos treinos.
+- Nova página **Finanças → Custos**: custos fixos mensais e compras do ciclo (tabela `finance_costs`), mais a folha dos técnicos espelhada, só para leitura (paga, ou prevista pela grade e pelo valor da hora).
+- **Planos** saiu de Cadastros; o ícone foi para a aba Planos de Mensalidades.
+
 ## v2.37.2 · Planos: o horário do dia abre com animação (10/12/2026)
 
 - Ao marcar um dia de treino, o botão dá um leve toque, o contorno pulsa, o retângulo do horário desce e início e término entram em sequência. Ao desmarcar, o retângulo se recolhe antes de sumir.

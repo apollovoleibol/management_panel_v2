@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 const css = readFileSync('styles.css', 'utf8');
 const main = readFileSync('js/main.js', 'utf8').replace(/\r\n/g, '\n');
 const html = readFileSync('index.html', 'utf8');
+const mens = readFileSync('js/mens-page.js', 'utf8');
 const rule = sel => { const m = css.match(new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\{([^}]*)\\}`)); assert.ok(m, sel); return m[1]; };
 
 test('a lista do meio rola por dentro; marca e rodapé com a pessoa não encolhem', () => {
@@ -60,13 +61,14 @@ test('menu compacto só no computador com mouse; abre por cima da página e fech
   assert.match(main, /focusin/);
 });
 
-test('Uniformes em Cadastros depois de Planos; ícones de megafone, cartão do plano e camiseta', () => {
+test('Planos saiu de Cadastros (fica em Mensalidades → Planos, com o ícone do cartão do plano); Uniformes em Cadastros', () => {
   const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '(\w+)', group: '([^']+)'/g)].map(m => [m[1], m[2], m[3]]);
   const ids = order.map(o => o[0]);
-  assert.equal(ids.indexOf('uniformes'), ids.indexOf('packages') + 1);
+  assert.ok(!ids.includes('packages'), 'Planos não aparece mais em Cadastros');
+  assert.match(mens, /\['plans', 'Planos', 'plan'\]/, 'a aba Planos de Mensalidades usa o ícone do cartão do plano');
   const by = Object.fromEntries(order.map(o => [o[0], o]));
   assert.equal(by.uniformes[2], 'CADASTROS'); assert.equal(by.uniformes[1], 'shirt');
-  assert.equal(by.comunicados[1], 'megaphone'); assert.equal(by.packages[1], 'plan');
+  assert.equal(by.comunicados[1], 'megaphone'); assert.equal(by.costs[1], 'receipt'); assert.equal(by.costs[2], 'FINANÇAS');
   const groups = order.map(o => o[2]).filter((g, i, a) => g !== a[i - 1]);
   assert.equal(new Set(groups).size, groups.length, 'cada grupo aparece uma vez só');
   for (const k of ['megaphone', 'plan', 'shirt']) assert.match(core, new RegExp(`\n  ${k}: '`));
@@ -81,14 +83,14 @@ test('organização: Visão geral sem grupo; Operação, Cadastros, Finanças e 
   const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '\w+', group: '([^']*)'/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(order[0], ['overview', '']);
   assert.deepEqual([...new Set(order.slice(1).map(o => o[1]))], ['OPERAÇÃO', 'CADASTROS', 'FINANÇAS', 'MARKETING', 'SISTEMA']);
-  assert.deepEqual(order.filter(o => o[1] === 'FINANÇAS').map(o => o[0]), ['finance', 'billing', 'payments']);
+  assert.deepEqual(order.filter(o => o[1] === 'FINANÇAS').map(o => o[0]), ['finance', 'billing', 'costs', 'payments']);
   assert.match(main, /if \(group\) html \+= `<div class="nav-label"/, 'sem rótulo vazio para a Visão geral');
   assert.match(main, /\$\('#crumbGroup'\)\.hidden = \$\('#crumbGroup'\)\.nextElementSibling\.hidden = !cur\.group/);
 });
 
 test('perfis de acesso por nome da página: mudar a ordem do menu não troca permissão', () => {
   assert.match(core, /const P = given => Object\.fromEntries\(PERM_PAGES\.map\(p => \[p\.id, given\[p\.id\] \|\| 'none'\]\)\)/);
-  assert.match(core, /'Financeiro': P\(\{ overview: 'view', athletes: 'view', packages: 'edit', billing: 'edit', payments: 'edit', finance: 'edit' \}\)/);
+  assert.match(core, /'Financeiro': P\(\{ overview: 'view', athletes: 'view', billing: 'edit', payments: 'edit', finance: 'edit' \}\)/);
   assert.match(core, /'Técnico': P\(\{ overview: 'view', bookings: 'view', athletes: 'view', teams: 'view' \}\)/);
 });
 

@@ -1,0 +1,163 @@
+/* ─── Financeiro · visão anual (finance-year.js) e Custos (costs-page.js) ─── */
+
+/* Seletor Anual | Mensal; no Mensal o seletor de mês sai de trás dele, à direita, com setas < > */
+.fy-scope{display:flex;align-items:center;isolation:isolate}
+.fy-scope .fy-toggle{position:relative;z-index:2}
+.fy-month{position:relative;z-index:1;display:flex;align-items:center;gap:2px;height:44px;margin-left:-16px;padding:0 6px 0 22px;border:1px solid var(--line);border-left:0;border-radius:0 12px 12px 0;background:var(--surface);box-shadow:var(--shadow)}
+.fy-month select{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:600 14px var(--font);color:var(--ink);text-align:center;text-align-last:center;padding:0 4px;min-width:124px;height:34px;cursor:pointer;border-radius:8px}
+.fy-month select:hover{background:var(--surface-2)}
+.fy-month select:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.fy-step{display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.fy-step .i{width:16px;height:16px}
+.fy-step:hover:not(:disabled){background:var(--surface-2);color:var(--ink)}
+.fy-step:disabled{opacity:.35;cursor:default}
+.fy-step:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.fy-scope.opening .fy-month{animation:fy-reveal .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fy-reveal{from{transform:translateX(-72%);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+.fy-toggle{height:44px;box-sizing:border-box;display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}
+.fy-toggle button{display:flex;align-items:center;justify-content:center;gap:7px;min-width:112px;height:34px;padding:0 16px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font:600 13.5px var(--font);cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.fy-toggle button .i{width:16px;height:16px}
+.fy-toggle button:hover:not(.on){color:var(--ink);background:var(--surface-2)}
+.fy-toggle button.on{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 45%,transparent);color:var(--brand-ink)}
+.fy-toggle button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Doze cards, um por mês */
+.fy{display:flex;flex-direction:column;gap:0}
+.fy-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.fy-card{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:5px;padding:12px 14px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0;--tone:var(--ok);position:relative;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,border-color .22s ease,background-color .22s ease;font-variant-numeric:tabular-nums}
+.fy-card.t-neg{--tone:var(--brand)}
+.fy-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--tone) 45%,var(--line));box-shadow:0 2px 4px rgba(16,24,40,.04),0 12px 22px -12px rgba(16,24,40,.22)}
+.fy-card:active{transform:translateY(-1px) scale(.99);box-shadow:0 1px 3px rgba(16,24,40,.08);transition-duration:.08s}
+.fy-card:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* seta "abrir o mês" desliza ao lado do nome */
+.fy-card-head b{display:inline-flex;align-items:center;gap:2px}
+.fy-go{display:inline-grid;width:14px;opacity:0;transform:translateX(-4px);color:var(--tone);transition:opacity .2s ease,transform .22s cubic-bezier(.2,.8,.2,1)}
+.fy-go .i{width:13px;height:13px;stroke-width:2.4}
+.fy-card:hover .fy-go,.fy-card:focus-visible .fy-go{opacity:1;transform:none}
+/* barra engrossa por transform (não muda a altura do card nem empurra os vizinhos) */
+.fy-card-bar{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.fy-card:hover .fy-card-bar{transform:scaleY(1.5)}
+/* entrada em cascata: cards sobem e a barra do recebido enche */
+.fy-cards.entering .fy-card{animation:fy-card-in .42s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 28ms)}
+.fy-cards.entering .fy-card-bar i{animation:fy-bar-in .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 28ms + .18s)}
+@keyframes fy-card-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fy-bar-in{from{transform:scaleX(0)}to{transform:none}}
+.fy-card-bar i{transform-origin:left center}
+.fy-card.is-current{border-color:color-mix(in srgb,var(--info) 60%,transparent);box-shadow:0 0 0 3px var(--info-soft)}
+.fy-card.is-current:hover{border-color:color-mix(in srgb,var(--info) 75%,transparent);box-shadow:0 0 0 3px var(--info-soft),0 12px 22px -12px rgba(16,24,40,.22)}
+.fy-card.is-future{border-style:dashed;background:var(--surface-2)}
+.fy-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.fy-card-head b{font-size:14px;color:var(--ink)}
+.fy-card-head .tag{font-size:10.5px;padding:1px 7px}
+.fy-card-label{font-size:11.5px;color:var(--muted);margin-top:4px}
+.fy-card-value{font-size:20px;font-weight:700;letter-spacing:-.5px;line-height:1.15;white-space:nowrap}
+.fy-card-value.pos{color:var(--ok)}
+.fy-card-value.neg{color:var(--brand-ink)}
+.fy-card.is-future .fy-card-value{opacity:.75}
+.fy-card-line{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.fy-card-line b{color:var(--ink-2);font-weight:600}
+.fy-card-bar{height:4px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin:-1px 0 1px}
+.fy-card-bar i{display:block;height:100%;background:var(--ok);border-radius:inherit}
+.fy-card.is-future .fy-card-bar{background:repeating-linear-gradient(90deg,var(--surface-3) 0 4px,transparent 4px 7px)}
+.fy-card-foot{font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:7px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fy-card-foot b{color:var(--ink-2)}
+.fy .bad,.fy-card-foot b.bad{color:var(--brand-ink)}
+
+/* Detalhamento do ciclo */
+.fy-h{font-size:16px;margin:26px 0 12px}
+.fy-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fy-nw{white-space:nowrap}
+.fy-kpi .kpi-value small{font-size:13px;font-weight:500;color:var(--muted)}
+.fy-kpi.is-bad{border-color:color-mix(in srgb,var(--brand) 40%,var(--line))}
+.fy-kpi.is-warn{border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
+.fy-kbar{display:block;height:5px;border-radius:99px;background:var(--surface-3);overflow:hidden;margin:4px 0 6px}
+.fy-kbar i{display:block;height:100%;background:var(--ok)}
+.fy-split{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:12px;margin-top:12px}
+
+.fy-chart{width:100%;height:auto;display:block}
+.fy-chart text{font:11px var(--font);fill:var(--muted)}
+.fy-b-rev{fill:var(--ok)}
+.fy-b-exp{fill:color-mix(in srgb,var(--ok) 22%,transparent);stroke:color-mix(in srgb,var(--ok) 55%,transparent);stroke-dasharray:3 2}
+.fy-b-cost{fill:var(--ink-2);opacity:.78}
+.fy-b-cost.fut{opacity:.32}
+.fy-zero{stroke:var(--line-2);stroke-dasharray:2 3}
+.fy-acc{fill:none;stroke:var(--info);stroke-width:2.2;stroke-linejoin:round}
+.fy-acc-dot{fill:var(--surface);stroke:var(--info);stroke-width:2}
+.fy-acc-dot.fut{stroke-dasharray:2 1.5}
+.fy-chart .fy-acc-label{fill:var(--info);font-weight:700;font-size:12px}
+.fy-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12px;color:var(--muted)}
+.fy-legend span{display:inline-flex;align-items:center;gap:6px}
+.fy-legend i{width:12px;height:10px;border-radius:3px;display:inline-block}
+.fy-legend i.rev{background:var(--ok)}
+.fy-legend i.exp{background:color-mix(in srgb,var(--ok) 22%,transparent);border:1px dashed color-mix(in srgb,var(--ok) 60%,transparent)}
+.fy-legend i.cost{background:var(--ink-2);opacity:.78}
+.fy-legend i.acc{height:3px;background:var(--info)}
+.fy-legend i.pay{background:var(--violet)}
+.fy-legend i.fix{background:var(--info)}
+.fy-legend i.one{background:var(--warn)}
+.fy-legend i.prev{background:repeating-linear-gradient(135deg,var(--violet) 0 2px,transparent 2px 4px);border:1px solid var(--violet)}
+
+.fy-signals{display:flex;flex-direction:column;gap:10px}
+.fy-signal{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--surface-2);border-left:3px solid var(--line-2)}
+.fy-signal .i{width:18px;height:18px;flex:none;margin-top:1px}
+.fy-signal b{font-size:13.5px;display:block}
+.fy-signal p{margin:2px 0 0;font-size:12.5px;color:var(--muted);text-wrap:pretty}
+.fy-signal.bad{border-left-color:var(--brand);background:var(--brand-soft)}
+.fy-signal.bad .i{color:var(--brand-ink)}
+.fy-signal.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.fy-signal.warn .i{color:var(--warn)}
+.fy-signal.ok{border-left-color:var(--ok);background:var(--ok-soft)}
+.fy-signal.ok .i{color:var(--ok)}
+
+.fy-mix{display:flex;height:14px;border-radius:99px;overflow:hidden;gap:2px;background:var(--surface-3)}
+.fy-mix span{display:block;height:100%}
+.fy-mix .pay,.fy-mix-legend i.pay{background:var(--violet)}
+.fy-mix .fix,.fy-mix-legend i.fix{background:var(--info)}
+.fy-mix .one,.fy-mix-legend i.one{background:var(--warn)}
+.fy-mix .res,.fy-mix-legend i.res{background:var(--ok)}
+.fy-mix-legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.fy-mix-legend div{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+.fy-mix-legend i{width:10px;height:10px;border-radius:3px;grid-row:span 2}
+.fy-mix-legend span{font-size:12.5px;color:var(--muted)}
+.fy-mix-legend b{font-size:18px;grid-column:2}
+.fy-mix-legend small{grid-column:2;color:var(--muted);font-size:12px}
+
+.fy-table{font-variant-numeric:tabular-nums}
+.fy-table tbody tr{cursor:pointer}
+.fy-table tbody tr:hover td{background:var(--surface-2)}
+.fy-table tr.is-future td{color:var(--muted)}
+.fy-table tr.is-current td{background:var(--info-soft)}
+.fy-table tfoot td{border-top:2px solid var(--line-2)}
+.fy-note{padding:10px 20px 16px;margin:0}
+
+@media (max-width:1280px){.fy-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:980px){.fy-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fy-split{grid-template-columns:1fr}.fy-mix-legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.fy-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.fy-kpis{grid-template-columns:1fr}.fy-toggle button{min-width:0;padding:0 10px}.fy-month select{min-width:104px}}
+@media (prefers-reduced-motion:reduce){.fy-scope .fy-month{animation:none!important}.fy-card,.fy-go,.fy-card-bar{transition:none}.fy-card:hover,.fy-card:active,.fy-card:hover .fy-card-bar{transform:none}.fy-cards.entering .fy-card,.fy-cards.entering .fy-card-bar i{animation:none}}
+
+/* ─── Custos ─── */
+.cs-cycle{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-weight:600;font-size:13.5px}
+.cs-cycle .i{width:16px;height:16px;color:var(--muted)}
+.cs-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:end;height:190px}
+.cs-col{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end;font-variant-numeric:tabular-nums}
+.cs-col small{font-size:11px;color:var(--muted);white-space:nowrap}
+.cs-col em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.cs-col.is-current em{color:var(--info);font-weight:700}
+.cs-stack{display:flex;flex-direction:column;justify-content:flex-end;width:min(34px,100%);height:140px;gap:2px}
+.cs-stack i{display:block;width:100%;border-radius:4px;min-height:0}
+.cs-stack i.pay{background:var(--violet)}
+.cs-stack i.pay.prev{background:repeating-linear-gradient(135deg,var(--violet) 0 3px,color-mix(in srgb,var(--violet) 35%,transparent) 3px 6px)}
+.cs-stack i.fix{background:var(--info)}
+.cs-stack i.one{background:var(--warn)}
+.cs-table{font-variant-numeric:tabular-nums}
+.cs-table .cs-group td{background:var(--surface-2);font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding-top:9px;padding-bottom:9px}
+.cs-table td small{margin-left:2px}
+.cs-lock{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);text-wrap:pretty}
+.cs-lock > .i{width:16px;height:16px;flex:none}
+.cs-lock .btn{margin-left:auto;flex:none}
+.tabs button .i{width:14px;height:14px}
+.cs-form .fy-toggle{display:grid;width:100%;box-shadow:none}
+.cs-form .fy-toggle button{min-width:0}
+@media (max-width:760px){.cs-chart{gap:4px}.cs-col small{display:none}}
+.cs-form [hidden]{display:none!important}
+.cs-table .tag,.fy-table .tag{display:inline-flex;width:auto}
