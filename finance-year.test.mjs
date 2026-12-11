@@ -17,7 +17,14 @@ test('Anual é o padrão; Mensal mostra o mês com setas < >, saindo de trás do
   assert.match(css, /\.fy-month\{position:relative;z-index:1;[^}]*margin-left:-16px/);
 });
 
-test('receita prevista: só rematrículas concluídas e matrículas pagas com 1º treino no ciclo', () => {
+test('receita prevista (113): matrículas pagas desde 1º/12 do ano anterior entram no ciclo; o pago é o 1º mês', () => {
+  const m113 = readFileSync('supabase/migrations/113_receita_prevista_matricula_dezembro.sql', 'utf8');
+  assert.match(m113, /e\.start_date between make_date\(p_year - 1, 12, 1\) and make_date\(p_year, 12, 31\)/);
+  assert.match(m113, /date_trunc\('month', d0\)::date = m and first_cents is not null then first_cents/);
+  assert.match(fy, /p\.kind === 'matricula' && faMonth\(p\.paid\) < `\$\{year\}-01` \? `\$\{year\}-01`/);
+});
+
+test('receita prevista (112): só rematrículas concluídas e matrículas pagas', () => {
   assert.match(mig, /r\.season = p_year and r\.status = 'concluida'/);
   assert.match(mig, /e\.status = 'paid' and e\.start_date between make_date\(p_year, 1, 1\) and make_date\(p_year, 12, 31\)/);
   assert.match(mig, /then first_cents/, 'a 1ª mensalidade da matrícula é a proporcional paga');
@@ -37,5 +44,5 @@ test('Custos grava no banco e entra no menu de Finanças com permissão do Finan
   assert.match(costs, /from\('finance_costs'\)\.insert\(row\)/);
   assert.match(core, /\{ id: 'costs', label: 'Custos', icon: 'receipt', group: 'FINANÇAS', derived: 'finance' \}/);
   assert.match(mig, /create policy finance_costs_write on public\.finance_costs for all to authenticated\s+using \(private\.v2_can\('finance', 'edit'\)\)/);
-  assert.match(html, /js\/finance-year\.js\?v=1"><\/script>\r?\n<script src="js\/finance-asaas\.js\?v=3"><\/script>\r?\n<script src="js\/costs-page\.js\?v=1"/);
+  assert.match(html, /js\/finance-year\.js\?v=2"><\/script>\r?\n<script src="js\/finance-asaas\.js\?v=3"><\/script>\r?\n<script src="js\/costs-page\.js\?v=1"/);
 });
