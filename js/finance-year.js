@@ -6,7 +6,8 @@
 
 const FY_LIMIT = { late: 0.05, runway: 2 };
 // Dados do ciclo: receita prevista (finance_year_plan, migração 112) e custos cadastrados (finance_costs).
-// Regra da receita prevista (10/12/2026): só rematrículas concluídas e matrículas pelo chat já pagas com 1º treino no ciclo.
+// Regra da receita prevista (10/12/2026): só rematrículas concluídas e matrículas pelo chat já pagas para o ciclo
+// (desde 1º/12 do ano anterior a matrícula entra direto no ciclo; o que pagou é o 1º mês de treino).
 const FY = { year: null, plan: null, loading: false, at: 0, error: '' };
 async function fyLoad() {
   if (FY.loading || typeof financeDbClient !== 'function') return;
@@ -57,7 +58,8 @@ function fyBuild() {
   const year = Number(SEASON.year), now = monthKey(TODAY), today = ymd(TODAY);
   const pays = (typeof FA !== 'undefined' && FA.feed?.payments) || [];
   const paid = pays.filter(p => FA_PAID.has(p.status) && p.paid), net = p => p.net_cents ?? p.value_cents ?? 0;
-  const monthOf = p => faMonth(p.reference_month || p.paid);
+  // Mês da cobrança: a competência; a matrícula paga antes do ciclo (desde 1º/12) é o 1º mês de treino, em janeiro (113)
+  const monthOf = p => (p.reference_month ? faMonth(p.reference_month) : p.kind === 'matricula' && faMonth(p.paid) < `${year}-01` ? `${year}-01` : faMonth(p.paid));
   const manualOut = FIN_MANUAL.filter(r => r.type === 'out' && r.cat !== 'Folha técnica');
   const months = (FY.plan.months || []).map(pm => {
     const key = pm.month, state = key < now ? 'closed' : key === now ? 'current' : 'future';
@@ -182,7 +184,7 @@ function fyTable(M, T) {
   return `<div class="table-wrap"><table class="fy-table"><thead><tr><th>Mês</th><th class="num">Receita prevista</th><th class="num">Recebido</th><th class="num">Em atraso</th><th class="num">Folha</th><th class="num">Custos e compras</th><th class="num">Resultado</th><th class="num">Acumulado</th></tr></thead>
     <tbody>${M.months.map(row).join('')}</tbody>
     <tfoot><tr><td><b>Ciclo ${M.year}</b></td><td class="num"><b>${money(T.expected)}</b></td><td class="num"><b>${money(T.received)}</b></td><td class="num"><b>${money(T.overdue)}</b></td><td class="num"><b>${money(T.payroll)}</b></td><td class="num"><b>${money(T.fixed + T.oneOff)}</b></td><td class="num"><b class="${T.result < 0 ? 'bad' : ''}">${money(T.result)}</b></td><td></td></tr></tfoot></table></div>
-    <p class="hint fy-note">Receita prevista: só rematrículas concluídas e atletas novos (aprovados em ${M.year - 1}) que já pagaram a mensalidade proporcional do primeiro mês. Meses fechados mostram o que entrou; o mês corrente e os seguintes, a previsão. Folha marcada como “prev.” ainda não foi paga: vem da grade de treinos e do valor da hora de cada técnico.${M.before ? ` ${money(M.before)} recebidos antes do ciclo (taxas de rematrícula e cobranças de ${M.year - 1}) não entram nos meses.` : ''}</p>`;
+    <p class="hint fy-note">Receita prevista: só rematrículas concluídas e atletas novos que já pagaram a matrícula (desde dezembro de ${M.year - 1} entram direto em ${M.year}; o valor pago é o primeiro mês). Meses fechados mostram o que entrou; o mês corrente e os seguintes, a previsão. Folha marcada como “prev.” ainda não foi paga: vem da grade de treinos e do valor da hora de cada técnico.${M.before ? ` ${money(M.before)} recebidos antes do ciclo (taxas de rematrícula e cobranças de ${M.year - 1}) não entram nos meses.` : ''}</p>`;
 }
 
 // Para onde vai cada R$ 100 da receita prevista

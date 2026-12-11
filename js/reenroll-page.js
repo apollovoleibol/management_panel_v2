@@ -5,7 +5,7 @@
 'use strict';
 
 const REENROLL_URL = 'https://apollovoleibol.github.io/management_panel_v2/rematricula.html';
-const RE = { rows: null, loading: false, error: '', loadedAt: 0, q: '', status: 'pendentes', team: '', missing: '', limit: LIST_STEP };
+const RE = { rows: null, loading: false, error: '', loadedAt: 0, failedAt: 0, q: '', status: 'pendentes', team: '', missing: '', limit: LIST_STEP };
 const RE_MISSING = { cadastro: 'Dados', endereco: 'Endereço', saude: 'Anamnese', equipe: 'Turma 2027', termos: 'Contrato', pagamento: 'Taxa (Pix)' };
 const RE_STATUS = {
   pendente: ['Não iniciada', 'st-pendente'],
@@ -37,6 +37,8 @@ const RE_FIELD_LABEL = { full_name: 'nome', cpf: 'CPF', rg: 'RG', birth_date: 'n
 
 async function reenrollLoad(force = false) {
   if (RE.loading || (!force && RE.rows && Date.now() - RE.loadedAt < 60000)) return;
+  // Depois de uma falha (sessão caída, sem permissão), espera 1 minuto: a caixa de avisos pedia de novo a cada render, sem pausa
+  if (!force && RE.error && Date.now() - RE.failedAt < 60000) return;
   RE.loading = true; RE.error = '';
   try {
     const { data, error } = await financeDbClient().rpc('reenroll_panel', { p_season: 2027 });
@@ -61,6 +63,7 @@ async function reenrollLoad(force = false) {
       }
     } catch { RE.remindOk = false; }
   } catch (e) {
+    RE.failedAt = Date.now();
     RE.error = /reenroll_panel|function/i.test(e.message || '') ? 'A rematrícula ainda não foi ativada no banco de dados.' : (e.message || 'Não foi possível carregar as rematrículas.');
   } finally {
     RE.loading = false;
