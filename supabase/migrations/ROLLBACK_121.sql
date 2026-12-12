@@ -1,0 +1,1 @@
+-- Desfaz a 121: reaplicar a função manager_callup_email_prepare da 120 (sem team_gender).
