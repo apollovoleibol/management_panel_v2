@@ -36,7 +36,7 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.endsWith('/sw.js')) return;
+  if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/version.js')) return; // a checagem de versão nunca pode ver cópia velha
 
   if (request.mode === 'navigate') {
     event.respondWith((async () => {

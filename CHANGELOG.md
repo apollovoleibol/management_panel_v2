@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.40.0 · Último acesso e aviso de versão nova (15/12/2026)
+
+- **Último acesso:** Huddle, Manager App e App Atleta Apollo registram quando cada pessoa abriu o aplicativo (no máximo a cada 5 minutos). Em Configurações → Usuários, a coluna "Último acesso" mostra o dado real, com o app usado. Migração 122 (`v2_last_seen`, `touch_last_seen`, `admin_last_seen`).
+- **Versão nova:** o Huddle e o App Atleta Apollo passam a perceber que foram atualizados. Quem acabou de abrir (até 8 s) e não digitou nada recebe a versão nova sozinho; os demais veem a faixa "Nova versão disponível" e atualizam ao voltar para o app. Nada recarrega com dados digitados e não salvos.
+
 ## v2.39.0 · Bonificação: prêmio de pódio nas competições (11/12/2026)
 
 - Nova regra da bonificação dos técnicos: equipe que termina um torneio ou campeonato em **1º, 2º ou 3º lugar** na classificação geral dá a **cada técnico da equipe** R$ 150, R$ 100 ou R$ 50. Vale para cada competição separadamente, a partir das competições encerradas em 02/2027.
