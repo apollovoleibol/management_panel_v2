@@ -39,6 +39,14 @@ async function apolloLoadAccess() {
   const { data: access, error: accessError } = await client.rpc('v2_my_access');
   if (accessError) throw accessError;
   APOLLO_AUTH.user = userData.user;
+  // Último acesso (a administração vê no Huddle e no Manager App): no máximo a cada 5 minutos por aba
+  try {
+    const last = Number(sessionStorage.getItem('apollo_seen') || 0);
+    if (Date.now() - last > 5 * 60 * 1000) {
+      sessionStorage.setItem('apollo_seen', String(Date.now()));
+      client.rpc('touch_last_seen', { p_app: APOLLO_SITE.athleteApp ? 'atleta' : 'huddle' }).then(() => {}, () => {});
+    }
+  } catch { /* sem sessionStorage: só não registra */ }
   // Entrou só com o código do e-mail: vale para o atleta e o responsável, nunca para o painel da equipe
   APOLLO_AUTH.access = apolloGoogleSession(sessionData.session) || !access ? access : { ...access, role: null, pages: {} };
   return APOLLO_AUTH.access;

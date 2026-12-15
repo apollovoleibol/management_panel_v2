@@ -137,7 +137,7 @@ async function liveLoadPanel(forceHeavy = true) {
       ? 'id,team_id,full_name,birth_date,phone,parent_phone,parent_email,is_active,joined_at,left_at,created_at,position,jersey_number'
       : 'id,team_id,full_name,birth_date,email,cpf,rg,phone,parent_name,parent_phone,parent_email,address,is_active,joined_at,left_at,created_at,position,jersey_number';
     const teamColumns = finance ? '*' : 'id,name,category,gender,training_days,training_time,gym_location,is_active,training_schedule,location_id,description,age_min,age_max,available_for_booking';
-    let [locations, teams, links, athletes, athletePayments, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs] = await Promise.all([
+    let [locations, teams, links, athletes, athletePayments, tryouts, coaches, unavailable, cancellations, [logs, attendance], competitions, staff, portalLinks, trainingChanges, trainingSubs, seenRows] = await Promise.all([
       liveAll('training_locations', 'id,name,venue,address,phone,notes,is_active'),
       liveAll('teams', teamColumns),
       liveAll('team_coaches', 'team_id,coach_id,is_head', 'team_id,coach_id'),
@@ -155,7 +155,9 @@ async function liveLoadPanel(forceHeavy = true) {
       isAdmin ? liveAll('v2_athlete_access', 'user_id,athlete_id,relation', 'user_id,athlete_id') : Promise.resolve([]),
       // Exceções de treino (migração 048): mudanças de horário, treinos extras e substitutos
       liveAll('v2_training_changes', 'id,team_id,training_date,kind,start_time,end_time,makeup_for', 'id').catch(() => []),
-      liveAll('v2_training_substitutes', 'team_id,training_date,substitute_id', 'team_id,training_date').catch(() => [])
+      liveAll('v2_training_substitutes', 'team_id,training_date,substitute_id', 'team_id,training_date').catch(() => []),
+      // Último acesso de cada usuário (migração 122): só a administração lê
+      isAdmin ? financeDbClient().rpc('admin_last_seen').then(r => r.data || [], () => []) : Promise.resolve([])
     ]);
     // Ciclo: cada evento pertence ao ciclo da sua própria data; o que é do cadastro (atletas, equipes) segue como está.
     // Agendamentos de teste valem no ciclo do primeiro contato e no do agendamento.
@@ -180,6 +182,18 @@ async function liveLoadPanel(forceHeavy = true) {
     const ownProfile = coaches.find(p => p.id === user.id);
     const roleNames = { admin: 'Administrador', finance: 'Financeiro', coordination: 'Coordenação técnica', attendance: 'Atendimento', coach: 'Técnico', marketing: 'Marketing' };
     const staffById = new Map(staff.map(s => [s.user_id, s]));
+    const seenById = new Map(seenRows.map(r => [r.user_id, r]));
+    // "Hoje às 14:32 · Manager App" (horário de Brasília)
+    const seenLabel = id => {
+      const r = seenById.get(id);
+      if (!r) return 'Nunca acessou';
+      const tz = { timeZone: 'America/Sao_Paulo' }, d = new Date(r.last_seen_at);
+      const day = x => new Intl.DateTimeFormat('en-CA', tz).format(x);
+      const hour = new Intl.DateTimeFormat('pt-BR', { ...tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+      const when = day(d) === day(new Date()) ? 'Hoje' : day(d) === day(new Date(Date.now() - 864e5)) ? 'Ontem' : new Intl.DateTimeFormat('pt-BR', { ...tz, day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+      const app = { manager: 'Manager App', huddle: 'Huddle', atleta: 'Atleta Apollo' }[r.app];
+      return `${when} às ${hour}${app ? ' · ' + app : ''}`;
+    };
     USERS = (isAdmin ? coaches : [ownProfile].filter(Boolean)).map(p => {
       const row = staffById.get(p.id);
       const systemRole = p.id === user.id ? role : row?.role || (p.role === 'admin' ? 'admin' : p.role === 'coach' ? 'coach' : null);
@@ -192,7 +206,7 @@ async function liveLoadPanel(forceHeavy = true) {
         role: uiRole, legacyRole: p.role, unassigned: p.role === 'customer' && !row,
         coachId: systemRole === 'coach' ? p.id : null,
         active: p.is_active !== false && row?.is_active !== false && !(p.role === 'customer' && !row),
-        last: p.id === user.id ? 'Agora' : '—', perms };
+        last: p.id === user.id ? 'Agora' : seenLabel(p.id), perms };
     });
     if (!USERS.some(p => p.id === user.id)) USERS.unshift({ id: user.id,
       name: ownProfile?.full_name || user.user_metadata?.full_name || user.email,
