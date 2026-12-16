@@ -47,6 +47,104 @@ async function sendTemplate(to: string, template: string, language: string | und
     error: body?.error ? `${body.error.code ?? res.status} ${String(body.error.message || '').slice(0, 200)}` : null };
 }
 
+// ─── Configuração única: número, app, webhook e modelos ───
+// POST { "setup": { "waba": "...", "app": "...", "status": true, "register_pin": "123456", "subscribe": true,
+//                   "webhook": true, "templates": ["apollo_lembrete_mensalidade", ...] | "all", "list_templates": true } }
+type SetupRequest = { waba?: string; app?: string; status?: boolean; register_pin?: string; subscribe?: boolean;
+  webhook?: boolean; templates?: string[] | 'all'; list_templates?: boolean; get?: string; debug_token?: boolean };
+
+const SIGN = 'Administração | Apollo Voleibol';
+const OPTOUT = 'Responda SAIR para não receber estes avisos.';
+const TEMPLATES: Record<string, { category: 'UTILITY' | 'MARKETING'; body: string; example: string[]; footer?: string }> = {
+  apollo_lembrete_mensalidade: { category: 'UTILITY', footer: OPTOUT,
+    body: `Olá, {{1}}! A mensalidade de {{2}} vence em {{3}}. O valor é {{4}}. Para pagar com Pix ou boleto, acesse {{5}} e, se já pagou, desconsidere esta mensagem. ${SIGN}`,
+    example: ['Carla', 'Ana Souza', '10/02', 'R$ 250,00', 'https://www.asaas.com/i/exemplo'] },
+  apollo_mensalidade_atraso: { category: 'UTILITY', footer: OPTOUT,
+    body: `Olá, {{1}}. A mensalidade de {{2}} venceu em {{3}} e ainda está em aberto. O valor atualizado é {{4}}. Para pagar com Pix ou boleto, acesse {{5}} e, se já pagou, desconsidere esta mensagem. ${SIGN}`,
+    example: ['Carla', 'Ana Souza', '10/02', 'R$ 262,50', 'https://www.asaas.com/i/exemplo'] },
+  apollo_uniformes_abertos: { category: 'MARKETING',
+    body: `Olá, {{1}}! A Apollo abriu os pedidos de {{2}}, que vão até {{3}}. Para escolher os itens e os tamanhos, acesse {{4}} e, se tiver dúvidas, fale com a secretaria. ${SIGN}`,
+    example: ['Carla', 'uniformes 2027', '20/02', 'https://exemplo.com/uniformes'] },
+  apollo_uniformes_fechando: { category: 'UTILITY',
+    body: `Olá, {{1}}. Último aviso: os pedidos de {{2}} fecham em {{3}}. Se ainda quiser pedir, acesse {{4}} e conclua o pedido até lá. ${SIGN}`,
+    example: ['Carla', 'uniformes 2027', '20/02', 'https://exemplo.com/uniformes'] },
+  apollo_fechamento_horas: { category: 'UTILITY',
+    body: `Olá, {{1}}! Estamos fechando as horas de treino de {{2}} para o pagamento. Confira as chamadas e os treinos no Manager App até {{3}}, quando a folha do mês é fechada. ${SIGN}`,
+    example: ['Paulo', 'janeiro', '05/02'] },
+  apollo_resumo_mensal: { category: 'UTILITY',
+    body: 'Resumo de {{1}} da Apollo. Financeiro: recebido {{2}}; em atraso {{3}}, de {{4}} atleta(s); a receber neste mês {{5}}. Equipes: {{6}} atletas ativos em {{7}} equipes, com {{8}} entrada(s) e {{9}} saída(s). Folha dos técnicos: {{10}}. Detalhes no Huddle.',
+    example: ['janeiro', 'R$ 40.000,00', 'R$ 2.500,00', '10', 'R$ 38.000,00', '170', '12', '8', '3', 'R$ 9.000,00'] }
+};
+
+// deno-lint-ignore no-explicit-any
+async function graph(method: string, path: string, token: string, body?: unknown): Promise<any> {
+  const version = Deno.env.get('WHATSAPP_GRAPH_VERSION') || 'v23.0';
+  const res = await fetch(`https://graph.facebook.com/${version}/${path}`, {
+    method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const out = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, ...(res.ok ? { data: out } : { error: `${out?.error?.code ?? res.status} ${String(out?.error?.message || '').slice(0, 300)}` }) };
+}
+
+// deno-lint-ignore no-explicit-any
+async function runSetup(req: SetupRequest): Promise<Record<string, any>> {
+  const token = Deno.env.get('WHATSAPP_TOKEN'), phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+  if (!token || !phoneId) throw new Error('WHATSAPP_TOKEN ou WHATSAPP_PHONE_NUMBER_ID não configurado');
+  // deno-lint-ignore no-explicit-any
+  const out: Record<string, any> = {};
+  if (req.status) out.status = await graph('GET', `${phoneId}?fields=display_phone_number,verified_name,status,quality_rating,platform_type,code_verification_status,name_status`, token);
+  if (req.register_pin) {
+    if (!/^\d{6}$/.test(req.register_pin)) throw new Error('register_pin precisa ter 6 dígitos');
+    out.register = await graph('POST', `${phoneId}/register`, token, { messaging_product: 'whatsapp', pin: req.register_pin });
+  }
+  if (req.subscribe) {
+    if (!req.waba) throw new Error('waba obrigatório');
+    out.subscribe = await graph('POST', `${req.waba}/subscribed_apps`, token, {});
+    out.subscribed_apps = await graph('GET', `${req.waba}/subscribed_apps`, token);
+  }
+  if (req.webhook) {
+    const secret = Deno.env.get('WHATSAPP_APP_SECRET'), verify = Deno.env.get('WHATSAPP_VERIFY_TOKEN');
+    if (!req.app || !secret || !verify) throw new Error('app, WHATSAPP_APP_SECRET e WHATSAPP_VERIFY_TOKEN são obrigatórios');
+    const version = Deno.env.get('WHATSAPP_GRAPH_VERSION') || 'v23.0';
+    const res = await fetch(`https://graph.facebook.com/${version}/${req.app}/subscriptions`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ object: 'whatsapp_business_account', fields: 'messages',
+        callback_url: 'https://hrakdydodcmllwnkmrkg.supabase.co/functions/v1/whatsapp-webhook', verify_token: verify,
+        access_token: `${req.app}|${secret}` })
+    });
+    const o = await res.json().catch(() => ({}));
+    out.webhook = { ok: res.ok, status: res.status, ...(res.ok ? { data: o } : { error: `${o?.error?.code ?? res.status} ${String(o?.error?.message || '').slice(0, 300)}` }) };
+  }
+  if (req.templates) {
+    if (!req.waba) throw new Error('waba obrigatório');
+    const names = req.templates === 'all' ? Object.keys(TEMPLATES) : req.templates;
+    out.templates = {};
+    for (const name of names) {
+      const t = TEMPLATES[name];
+      if (!t) { out.templates[name] = { error: 'modelo desconhecido' }; continue; }
+      const components = [{ type: 'BODY', text: t.body, example: { body_text: [t.example] } }];
+      if (t.footer) components.push({ type: 'FOOTER', text: t.footer } as never);
+      out.templates[name] = await graph('POST', `${req.waba}/message_templates`, token,
+        { name, language: 'pt_BR', category: t.category, components });
+    }
+  }
+  if (req.debug_token) { // mostra escopos e ativos do token, sem devolver o token
+    const secret = Deno.env.get('WHATSAPP_APP_SECRET');
+    if (!req.app || !secret) throw new Error('app e WHATSAPP_APP_SECRET são obrigatórios');
+    const r = await fetch(`https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(`${req.app}|${secret}`)}`);
+    const o = await r.json().catch(() => ({}));
+    out.debug_token = { status: r.status, data: o?.data ? { app_id: o.data.app_id, type: o.data.type, is_valid: o.data.is_valid, expires_at: o.data.expires_at,
+      scopes: o.data.scopes, granular_scopes: o.data.granular_scopes } : o };
+  }
+  if (req.get) out.get = await graph('GET', req.get.replace(/^\/+/, ''), token); // consulta somente leitura
+  if (req.list_templates) {
+    if (!req.waba) throw new Error('waba obrigatório');
+    out.list_templates = await graph('GET', `${req.waba}/message_templates?fields=name,status,category,language&limit=100`, token);
+  }
+  return out;
+}
+
 // ─── Disparos da administração (Mensageria → Disparos) ───
 const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 const first = (s: string) => String(s || '').trim().split(/\s+/)[0]?.replace(/^./, c => c.toUpperCase()) || '';
@@ -163,6 +261,14 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
   const expected = Deno.env.get('BILLING_JOB_TOKEN');
   if (!expected || !safeEqual(req.headers.get('Authorization') || '', `Bearer ${expected}`)) return json({ error: 'unauthorized' }, 401);
+
+  // ─── Configuração única da conta (usa os segredos do Supabase; nada sai na resposta além de status) ───
+  let setupBody: { setup?: SetupRequest } = {};
+  try { setupBody = await req.clone().json(); } catch { /* corpo vazio da agenda */ }
+  if (setupBody.setup) {
+    try { return json(await runSetup(setupBody.setup)); }
+    catch (e) { return json({ error: (e as Error).message }, 500); }
+  }
 
   const admin = adminClient();
   const { data: settings } = await admin.from('whatsapp_settings').select('*').maybeSingle();
