@@ -195,6 +195,11 @@ function renderStudio() {
   const list = MK.pieces.filter(p => MK.filter === 'all' || p.approval_status === MK.filter);
   const tabs = [['all', 'Todas'], ['rascunho', 'Rascunhos'], ['em_aprovacao', 'Em aprovação'], ['aprovada', 'Aprovadas'], ['reprovada', 'Reprovadas']];
   const cards = list.map(p => {
+    if (mkIsExt(p)) {
+      const camp = mkCampaign(p.campaign_id), price = mkPriceLabel(p);
+      return `<article class="mk-piece"><button class="mk-thumb" data-mk="piece-open" data-id="${p.id}" aria-label="Abrir ${esc(p.title)}">${mkExtThumb(p)}</button>
+      <div class="mk-piece-b"><b>${esc(p.title)}</b><div class="hint">Peça pronta · ${esc(mkExtLabel(p.format))}${(p.export_paths?.length || 0) > 1 ? ` · ${p.export_paths.length} imagens` : ''}${camp ? ` · ${esc(camp.name)}` : ''}</div>${price ? `<div class="mk-price">${esc(price)}</div>` : ''}${mkTag(MK_APPR[p.approval_status])}${p.review_note && p.approval_status === 'reprovada' ? `<div class="hint" style="color:var(--brand-ink)">${esc(p.review_note)}</div>` : ''}</div></article>`;
+    }
     const f = MK_FORMATS[p.format] || MK_FORMATS.feed, slide = (p.slides || [])[0], camp = mkCampaign(p.campaign_id);
     let thumb = '<span class="muted small">carregando…</span>';
     if (MK_CACHE.assets && slide && slide.e) {
@@ -203,14 +208,14 @@ function renderStudio() {
       thumb = mkScaled(mkSlideHtml(slide, p.format, mkCtx(), 0, (p.slides || []).length, mkPieceStrip(p), mkPieceSv(p)), f, 210, 260);
     }
     return `<article class="mk-piece"><button class="mk-thumb" data-mk="piece-open" data-id="${p.id}" aria-label="Abrir ${esc(p.title)}">${thumb}</button>
-      <div class="mk-piece-b"><b>${esc(p.title)}</b><div class="hint">${esc(f.label)}${(p.slides?.length || 1) > 1 ? ` · ${p.slides.length} lâminas` : ''}${camp ? ` · ${esc(camp.name)}` : ''}</div>${mkTag(MK_APPR[p.approval_status])}${p.review_note && p.approval_status === 'reprovada' ? `<div class="hint" style="color:var(--brand-ink)">${esc(p.review_note)}</div>` : ''}</div></article>`;
+      <div class="mk-piece-b"><b>${esc(p.title)}</b><div class="hint">${esc(f.label)}${(p.slides?.length || 1) > 1 ? ` · ${p.slides.length} lâminas` : ''}${camp ? ` · ${esc(camp.name)}` : ''}</div>${mkPriceLabel(p) ? `<div class="mk-price">${esc(mkPriceLabel(p))}</div>` : ''}${mkTag(MK_APPR[p.approval_status])}${p.review_note && p.approval_status === 'reprovada' ? `<div class="hint" style="color:var(--brand-ink)">${esc(p.review_note)}</div>` : ''}</div></article>`;
   }).join('');
   // Atalhos: os tipos de post mais usados abrem o editor com um clique
   const quick = MK_CACHE.assets ? MK_QUICK.map(([id, fmt]) => { const l = mkBaseLayout(id), f = MK_FORMATS[fmt]; return `<button class="mk-quick" data-mk="piece-quick" data-layout="${id}" data-fmt="${fmt}" data-edit>${mkScaled(mkSlideHtml(mkNewSlide(l), fmt, { ...mkCtx(), ph: true }), f, 104, 130)}<b>${esc(l.name)}</b><small>${esc(f.label)}</small></button>`; }).join('') : '';
   if (MK_CACHE.assets && !MK.quickReady) { MK.quickReady = true; mkEnsure(MK_QUICK.map(([id]) => mkNewSlide(mkBaseLayout(id))), [], {}, 'feed', mkResolveImage).then(n => { if (n && S.page === 'studio' && !MK.ed) render(); }); }
   return `${viewBanner('studio')}
-  <div class="page-head"><div><div class="eyebrow">Marketing · criação</div><h1>Estúdio de peças</h1><p>Crie artes a partir de layouts editáveis com a marca da Apollo. A IA ajuda nos textos, nas imagens e na revisão; o custo aparece antes de cada geração.</p></div>
-    <div class="head-actions"><button class="btn primary" data-mk="piece-new" data-edit>${icon('plus')} Nova peça</button></div></div>
+  <div class="page-head"><div><div class="eyebrow">Marketing · criação</div><h1>Estúdio de peças</h1><p>Crie artes a partir de layouts editáveis com a marca da Apollo ou envie uma peça pronta, feita em outra ferramenta. A IA ajuda nos textos, nas imagens e na revisão; o custo aparece antes de cada geração.</p></div>
+    <div class="head-actions"><button class="btn" data-mk="ext-new" data-edit>${icon('upload')} Enviar peça pronta</button><button class="btn primary" data-mk="piece-new" data-edit>${icon('plus')} Nova peça</button></div></div>
   ${MK.error ? `<div class="banner warn">${icon('alert')}<span>${esc(MK.error)}</span></div>` : ''}
   ${quick ? `<section class="panel mb"><div class="panel-head"><div><h2 style="margin:0;font-size:15px">Comece rápido</h2><div class="sub">Os tipos de post mais usados por equipes de vôlei. Um clique abre o editor.</div></div><button class="btn sm" data-mk="piece-new" data-edit>${icon('layers')} Ver todos os layouts</button></div><div class="mk-quicks">${quick}</div></section>` : ''}
   ${admin && pend.length ? `<div class="banner note">${icon('shield')}<span><b>${pend.length} peça(s) aguardando sua aprovação.</b> <button class="btn sm" data-mk="filter" data-v="em_aprovacao">Ver agora</button></span></div>` : ''}
@@ -308,9 +313,10 @@ function mkCreatePiece(layoutId) {
 }
 function mkOpenPiece(id) {
   const p = mkPiece(id); if (!p) return;
+  if (mkIsExt(p)) return mkExtView(id); // peça pronta não tem layout: nunca abre no editor
   const slides = mkClone(p.slides || []).filter(s => s && s.e);
   mkStartEditor({ id: p.id, title: p.title, format: p.format, campaignId: p.campaign_id || '', postId: '', slides: slides.length ? slides : [mkNewSlide(MK_LAYOUTS[0])], strip: mkClone(mkPieceStrip(p)), sv: mkClone(mkPieceSv(p)), gallery: mkClone((p.meta && p.meta.gallery) || []),
-    approval_status: p.approval_status, review_note: p.review_note || '', export_paths: p.export_paths || [], dirty: false }, false);
+    approval_status: p.approval_status, review_note: p.review_note || '', export_paths: p.export_paths || [], price_cents: p.price_cents ?? null, in_campaign_fee: !!p.in_campaign_fee, dirty: false }, false);
   render();
 }
 
@@ -357,36 +363,48 @@ async function mkSubmit() {
   if (problems.length) return toast(problems[0], true);
   const sample = ed.slides.some(s => (s.e || []).some(e => e.type === 'text' && e.def && !e.hid && (s.v || {})[e.slot] === e.def));
   if (sample && !await confirmBox({ title: 'Há textos de exemplo', text: 'Alguns textos ainda são os de exemplo do layout. Enviar assim para aprovação?', ok: 'Enviar mesmo assim', cancel: 'Voltar' })) return;
-  if (!await confirmBox({ title: 'Finalizar a peça?', text: 'Ela será exportada, ficará bloqueada para edição e os administradores serão avisados para aprovar.', ok: 'Enviar para aprovação' })) return;
+  const price = await mkAskPrice(ed); if (!price) return;
   MK.busy = 'export'; render();
   try {
     if (!await mkSavePiece(true)) throw new Error('Salve a peça antes de enviar.');
     const blobs = await mkExportBlobs(), stamp = Date.now(), paths = [];
     for (let i = 0; i < blobs.length; i++) { const p = `pieces/${ed.id}/${stamp}-${i + 1}.png`; await mkUploadBlob(p, blobs[i], 'image/png'); paths.push(p); }
-    const { error } = await mkDb().from('marketing_pieces').update({ approval_status: 'em_aprovacao', export_paths: paths }).eq('id', ed.id);
+    const { error } = await mkDb().from('marketing_pieces').update({ ...price, export_paths: paths }).eq('id', ed.id);
     if (error) throw error;
+    const sent = await mkDb().from('marketing_pieces').update({ approval_status: 'em_aprovacao' }).eq('id', ed.id);
+    if (sent.error) throw sent.error;
     if (ed.export_paths?.length) mkDb().storage.from('marketing').remove(ed.export_paths.filter(p => p.startsWith('pieces/')));
     toast('Peça enviada. Os administradores foram avisados.'); await mkLoad(true); mkOpenPiece(ed.id);
   } catch (e) { toast(mkErr(e), true); }
   MK.busy = ''; render();
 }
-async function mkDecide(approved) {
-  const ed = MK.ed; let note = '';
+async function mkDecide(approved, pieceId) {
+  const id = pieceId || MK.ed.id, p = mkPiece(id) || {}; let note = '';
   if (!approved) {
     note = await new Promise(res => {
-      const d = $('#dlg2'); d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Reprovar a peça</h2></div></div><div class="d-body"><div class="field"><label for="mkRejN">Motivo (o marketing verá isto)</label><textarea class="input" id="mkRejN" rows="4" maxlength="600" autofocus></textarea></div></div><div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn primary" data-r="yes">Reprovar</button></div>`;
-      d.onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; const v = $('#mkRejN').value.trim(); if (b.dataset.r === 'yes' && v.length < 3) return $('#mkRejN').focus(); d.close(); res(b.dataset.r === 'yes' ? v : null); };
+      const what = [['arte', 'A arte'], ['valor', 'O valor'], ['ambos', 'Arte e valor']], price = mkPriceLabel(p);
+      const d = $('#dlg2'); d.innerHTML = `<div class="d-head"><div><h2 id="dlg2Title">Reprovar a peça</h2></div></div><div class="d-body">${price ? `<p class="muted" style="margin-top:0">Valor informado: <b>${esc(price)}</b></p>` : ''}<div class="field"><label>O que precisa mudar</label><div class="seg" id="mkRejW">${what.map(([k, l], i) => `<button type="button" class="${i ? '' : 'on'}" data-w="${k}">${l}</button>`).join('')}</div></div><div class="field"><label for="mkRejN">Motivo (o marketing verá isto)</label><textarea class="input" id="mkRejN" rows="4" maxlength="560" autofocus></textarea></div></div><div class="d-foot"><button class="btn" data-r="no">Cancelar</button><button class="btn primary" data-r="yes">Reprovar</button></div>`;
+      d.onclick = e => {
+        const w = e.target.closest('[data-w]'); if (w) { $$('#mkRejW button').forEach(x => x.classList.toggle('on', x === w)); return; }
+        const b = e.target.closest('[data-r]'); if (!b) return; const v = $('#mkRejN').value.trim(); if (b.dataset.r === 'yes' && v.length < 3) return $('#mkRejN').focus();
+        const k = $('#mkRejW .on')?.dataset.w || 'arte', tag = { arte: '', valor: 'Valor: ', ambos: 'Arte e valor: ' }[k];
+        d.close(); res(b.dataset.r === 'yes' ? tag + v : null);
+      };
       d.oncancel = () => res(null); d.showModal();
     });
     if (note === null) return;
-  } else if (!await confirmBox({ title: 'Aprovar a peça?', text: 'Depois de aprovada, a peça fica liberada para publicar.', ok: 'Aprovar' })) return;
-  const { error } = await mkDb().from('marketing_pieces').update({ approval_status: approved ? 'aprovada' : 'reprovada', review_note: approved ? null : note }).eq('id', ed.id);
+  } else {
+    const price = mkPriceLabel(p);
+    if (!await confirmBox({ title: 'Aprovar a peça?', text: `Depois de aprovada, a peça fica liberada para publicar.${price ? ` O valor informado (<b>${esc(price)}</b>) é aprovado junto e vai para a folha de pagamento.` : ''}`, ok: 'Aprovar' })) return;
+  }
+  const { error } = await mkDb().from('marketing_pieces').update({ approval_status: approved ? 'aprovada' : 'reprovada', review_note: approved ? null : note }).eq('id', id);
   if (error) return toast(mkErr(error), true);
-  toast(approved ? 'Peça aprovada.' : 'Peça reprovada.'); await mkLoad(true); mkOpenPiece(ed.id);
+  toast(approved ? 'Peça aprovada.' : 'Peça reprovada.'); await mkLoad(true);
+  if (pieceId) { closeDialog(); mkExtView(id); } else mkOpenPiece(id);
 }
 function mkNewVersion() {
   const ed = MK.ed;
-  MK.ed = { ...mkClone(ed), id: null, title: `${ed.title} (v2)`, approval_status: 'rascunho', review_note: '', export_paths: [], dirty: true, postId: '' };
+  MK.ed = { ...mkClone(ed), id: null, title: `${ed.title} (v2)`, approval_status: 'rascunho', review_note: '', export_paths: [], price_cents: null, in_campaign_fee: false, dirty: true, postId: '' };
   render(); toast('Nova versão criada. Salve para guardar.');
 }
 async function mkDeletePiece() {
@@ -423,7 +441,14 @@ document.addEventListener('click', async e => {
     case 'comp-post': { const k = MK.comps.find(x => x.id === id); if (!k) return; closeDialog(); return mkPostForm(null, el.dataset.date, '', { objective: `${el.dataset.kind === 'pos' ? 'Resultado' : 'Divulgar'}: ${mkCompTitle(k)} (${k.team}, ${fmtDate(parseYmd(k.date))})`.slice(0, 300) }); }
     case 'comp-piece': return mkCompPiece(id);
     case 'np-cat': MK.np.cat = el.dataset.v; return mkNpRefresh();
-    case 'piece-open': return mkOpenPiece(id);
+    case 'piece-open': return mkIsExt(mkPiece(id)) ? mkExtView(id) : mkOpenPiece(id);
+    case 'ext-new': return mkExtForm(null);
+    case 'ext-edit': return mkExtForm(id);
+    case 'ext-send': return mkExtSend(id || null, el);
+    case 'ext-approve': return mkDecide(true, id);
+    case 'ext-reject': return mkDecide(false, id);
+    case 'ext-download': return mkExtDownload(id);
+    case 'ext-del': return mkExtDelete(id);
     case 'filter': MK.filter = el.dataset.v; return render();
     case 'prices-save': return mkSavePrices();
     case 'back': if (MK.ed.dirty && !await confirmBox({ title: 'Sair sem salvar?', text: 'As alterações desta peça serão perdidas.', ok: 'Sair sem salvar', cancel: 'Continuar editando', danger: true })) return; MK.ed = null; MK.tool = null; return render();

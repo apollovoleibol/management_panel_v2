@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.43.0 · Peça pronta e valor do trabalho no Estúdio (16/12/2026)
+
+- **Enviar peça pronta:** novo botão no Estúdio para artes feitas em outra ferramenta. Imagens PNG, JPG ou WEBP (até 10 no carrossel) ou um vídeo MP4/MOV, com até 50 MB cada. A peça passa pela mesma aprovação das criadas no editor e aparece na lista com o selo "Peça pronta".
+- **Valor do trabalho:** quem envia a peça, pronta ou criada no editor, informa o valor em reais (0 = sem cobrança) ou marca que ela está incluída no valor combinado da campanha. O valor aparece no cartão, no editor e na aprovação. Depois do envio, fica travado no banco.
+- **Aprovação:** aprovar a peça aprova o valor junto. Ao reprovar, a administração diz o que precisa mudar (a arte, o valor ou os dois) e escreve o motivo. Quem enviou corrige e reenvia a mesma peça.
+- Banco: migração 125 (origem da peça, valor, formato vídeo e bucket de 50 MB). A folha de pagamento passa a usar o valor na fase 2.
+
 ## v2.42.0 · Mensageria redesenhada (16/12/2026)
 
 - **Página nova do zero**, pensada para quem usa todo dia: cabeçalho do Arko com o modo atual em destaque, troca de modo em um clique (leva a Ajustes para confirmar) e quatro números que abrem a aba certa: cobranças do mês, contatos que podem receber, avisos enviados e o próximo envio.

@@ -145,3 +145,49 @@ test('portfólio de layouts: ids únicos, categoria válida, campos únicos por 
     for (const e of lay.els) if (e.type === 'text') assert.ok(!e.max || String(e.def).length <= e.max, `${lay.id}/${e.id}: exemplo maior que o limite`);
   }
 });
+
+test('peça pronta: valor em reais vira centavos e valores inválidos são recusados', () => {
+  assert.equal(C.mkParseBrl('150'), 15000);
+  assert.equal(C.mkParseBrl('150,5'), 15050);
+  assert.equal(C.mkParseBrl('R$ 1.250,00'), 125000);
+  assert.equal(C.mkParseBrl('1.250'), 125000);
+  assert.equal(C.mkParseBrl('80.5'), 8050);
+  assert.equal(C.mkParseBrl('0'), 0);
+  assert.equal(C.mkParseBrl(''), null);
+  for (const bad of ['abc', '-10', '1,234', '10,5,0', '200000']) assert.ok(Number.isNaN(C.mkParseBrl(bad)), bad);
+});
+
+test('peça pronta: arquivos conferidos por formato, tipo e tamanho', () => {
+  const img = { type: 'image/png', size: 1e6 }, mp4 = { type: 'video/mp4', size: 30e6 }, mov = { type: 'video/quicktime', size: 1e6 };
+  assert.equal(C.mkExtFilesProblem('feed', [img]), '');
+  assert.match(C.mkExtFilesProblem('feed', []), /Escolha/);
+  assert.match(C.mkExtFilesProblem('feed', [img, img]), /Carrossel/);
+  assert.equal(C.mkExtFilesProblem('carousel', Array(10).fill(img)), '');
+  assert.match(C.mkExtFilesProblem('carousel', Array(11).fill(img)), /10/);
+  assert.equal(C.mkExtFilesProblem('video', [mp4]), '');
+  assert.equal(C.mkExtFilesProblem('video', [mov]), '');
+  assert.match(C.mkExtFilesProblem('video', [img]), /MP4/);
+  assert.match(C.mkExtFilesProblem('story', [mp4]), /Vídeo/);
+  assert.match(C.mkExtFilesProblem('feed', [{ type: 'image/png', size: 51 * 1024 * 1024 }]), /50 MB/);
+  assert.match(C.mkExtFilesProblem('feed', [{ type: 'application/pdf', size: 10 }]), /PNG/);
+});
+
+test('peça pronta: rótulo do valor', () => {
+  assert.equal(C.mkPriceLabel({ price_cents: 15000 }).replace(/\s/g, ' '), 'R$ 150,00');
+  assert.equal(C.mkPriceLabel({ price_cents: 0 }), 'Sem cobrança');
+  assert.equal(C.mkPriceLabel({ in_campaign_fee: true, price_cents: null }), 'Incluída na campanha');
+  assert.equal(C.mkPriceLabel({ price_cents: null }), '');
+  assert.equal(C.MK_EXT_FORMATS.video, 'Vídeo');
+});
+
+test('migração 125: valor obrigatório no envio e travado depois, layout opcional só para peça pronta', () => {
+  const sql = fs.readFileSync(__dirname + '/supabase/migrations/125_pecas_prontas_valor.sql', 'utf8');
+  assert.match(sql, /check \(source = 'externa' or template_id is not null\)/);
+  assert.match(sql, /format <> 'video' or source = 'externa'/);
+  assert.match(sql, /new\.price_cents is null and not new\.in_campaign_fee/);
+  assert.match(sql, /or new\.price_cents is distinct from old\.price_cents or new\.in_campaign_fee is distinct from old\.in_campaign_fee\) then\s+raise exception 'Peça em aprovação/);
+  assert.match(sql, /new\.source := old\.source/);
+  assert.match(sql, /A aprovação não altera o valor/);
+  assert.match(sql, /file_size_limit = 52428800/);
+  assert.ok(fs.existsSync(__dirname + '/supabase/migrations/ROLLBACK_125.sql') && fs.existsSync(__dirname + '/supabase/migrations/VERIFY_125.sql'));
+});
