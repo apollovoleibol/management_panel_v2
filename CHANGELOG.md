@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## v2.42.0 · Mensageria redesenhada (16/12/2026)
+
+- **Página nova do zero**, pensada para quem usa todo dia: cabeçalho do Arko com o modo atual em destaque, troca de modo em um clique (leva a Ajustes para confirmar) e quatro números que abrem a aba certa: cobranças do mês, contatos que podem receber, avisos enviados e o próximo envio.
+- **Visão geral:** jornada do aviso do vencimento principal com o marcador "Hoje", funil do cadastro ao pagamento (onde as cobranças param e por quê) e "Precisa de atenção" com os nomes e o atalho para resolver.
+- **Cobranças:** troca de mês em setas (inclui o mês atual), busca, filtros com contagem e uma linha por atleta com as quatro etapas em bolinhas (passe o mouse para ver data e situação) e o resultado do Arko. Clique abre o detalhe da cobrança com a linha do tempo dos avisos.
+- **Disparos:** cartões com interruptor "Automático", agenda em frase, público com quem recebe e quem fica de fora e prévia da mensagem no formato do WhatsApp. "Salvar" só aparece quando algo mudou; "Disparar agora" diz por que não pode, quando não pode.
+- **Contatos** (antes Aceites): cobertura em barra, filtros por situação e registro de aceite ou recusa na própria linha. **Respostas** agrupadas por número, em balões, com "Responder" que abre a conversa no WhatsApp.
+- **Ajustes** (antes Configurações): modo em cartões com o efeito antes de salvar, números de teste como etiquetas, horário com régua de 24 h, etapas clicáveis, tipos de cobrança em pílulas e prévia dos modelos. Barra "Salvar / Desfazer" aparece só com alterações.
+- Microinterações: indicador deslizante nas abas, números que contam ao entrar, entradas suaves (desligadas para quem prefere menos movimento), modo escuro e celular. Correção: a última execução de cada disparo agora aparece.
+
 ## v2.41.0 · Mensageria: lembretes e avisos pelo WhatsApp (16/12/2026)
 
 - Novo item **Finanças → Mensageria**, com a mesma permissão de Mensalidades. Reúne tudo o que sai pelo WhatsApp: os avisos automáticos do Arko (API oficial da Meta) e as mensagens do botão WhatsApp em Cobranças, que saíram de Mensalidades → Configurações.
