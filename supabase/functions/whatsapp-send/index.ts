@@ -51,7 +51,8 @@ async function sendTemplate(to: string, template: string, language: string | und
 // POST { "setup": { "waba": "...", "app": "...", "status": true, "register_pin": "123456", "subscribe": true,
 //                   "webhook": true, "templates": ["apollo_lembrete_mensalidade", ...] | "all", "list_templates": true } }
 type SetupRequest = { waba?: string; app?: string; status?: boolean; register_pin?: string; subscribe?: boolean;
-  webhook?: boolean; templates?: string[] | 'all'; list_templates?: boolean; get?: string; debug_token?: boolean };
+  webhook?: boolean; templates?: string[] | 'all'; list_templates?: boolean; get?: string; debug_token?: boolean;
+  request_code?: 'SMS' | 'VOICE'; verify_code?: string };
 
 const SIGN = 'Administração | Apollo Voleibol';
 const OPTOUT = 'Responda SAIR para não receber estes avisos.';
@@ -94,6 +95,15 @@ async function runSetup(req: SetupRequest): Promise<Record<string, any>> {
   // deno-lint-ignore no-explicit-any
   const out: Record<string, any> = {};
   if (req.status) out.status = await graph('GET', `${phoneId}?fields=display_phone_number,verified_name,status,quality_rating,platform_type,code_verification_status,name_status`, token);
+  // Nova verificação do número (erro 133006): pede o código por SMS ou ligação e confirma antes do registro
+  if (req.request_code) {
+    if (!['SMS', 'VOICE'].includes(req.request_code)) throw new Error('request_code deve ser SMS ou VOICE');
+    out.request_code = await graph('POST', `${phoneId}/request_code`, token, { code_method: req.request_code, language: 'pt_BR' });
+  }
+  if (req.verify_code) {
+    if (!/^\d{6}$/.test(req.verify_code)) throw new Error('verify_code precisa ter 6 dígitos');
+    out.verify_code = await graph('POST', `${phoneId}/verify_code`, token, { code: req.verify_code });
+  }
   if (req.register_pin) {
     if (!/^\d{6}$/.test(req.register_pin)) throw new Error('register_pin precisa ter 6 dígitos');
     out.register = await graph('POST', `${phoneId}/register`, token, { messaging_product: 'whatsapp', pin: req.register_pin });
