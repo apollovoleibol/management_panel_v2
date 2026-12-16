@@ -83,7 +83,7 @@ test('organização: Visão geral sem grupo; Operação, Cadastros, Finanças e 
   const order = [...core.matchAll(/\{ id: '(\w+)', label: '[^']+', icon: '\w+', group: '([^']*)'/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(order[0], ['overview', '']);
   assert.deepEqual([...new Set(order.slice(1).map(o => o[1]))], ['OPERAÇÃO', 'CADASTROS', 'FINANÇAS', 'MARKETING', 'SISTEMA']);
-  assert.deepEqual(order.filter(o => o[1] === 'FINANÇAS').map(o => o[0]), ['finance', 'billing', 'costs', 'payments']);
+  assert.deepEqual(order.filter(o => o[1] === 'FINANÇAS').map(o => o[0]), ['finance', 'billing', 'messaging', 'costs', 'payments']);
   assert.match(main, /if \(group\) html \+= `<div class="nav-label"/, 'sem rótulo vazio para a Visão geral');
   assert.match(main, /\$\('#crumbGroup'\)\.hidden = \$\('#crumbGroup'\)\.nextElementSibling\.hidden = !cur\.group/);
 });

@@ -19,3 +19,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.asaas-reconcile]
 verify_jwt = false
+[functions.whatsapp-send]
+verify_jwt = false
+[functions.whatsapp-webhook]
+verify_jwt = false

@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## v2.41.0 · Mensageria: lembretes e avisos pelo WhatsApp (16/12/2026)
+
+- Novo item **Finanças → Mensageria**, com a mesma permissão de Mensalidades. Reúne tudo o que sai pelo WhatsApp: os avisos automáticos do Arko (API oficial da Meta) e as mensagens do botão WhatsApp em Cobranças, que saíram de Mensalidades → Configurações.
+- **Cobranças:** situação de cada atleta e responsável no mês, com as quatro etapas do aviso (3 dias antes, no vencimento, 1 e 7 dias depois): enviada, entregue, lida, falhou, prevista ou por que não vai. As etapas contam do vencimento efetivo: vencimento em fim de semana ou feriado passa para o dia útil seguinte, como no contrato. O alerta de atraso leva o valor do dia (multa, juros e perda do desconto), o mesmo da fatura.
+- **Disparos:** avisos escolhidos pela administração, cada um com modelo próprio na Meta, automático ou com "Disparar agora": abertura e último aviso do pedido de uniformes, fechamento das horas dos técnicos e resumo mensal (financeiro e equipes) para os administradores.
+- **Conferência:** o que as Mensalidades e a mensageria precisam acertar, como atleta sem celular, telefone fixo, sem aceite, cobrança sem link, tolerância que conflita com o alerta de 1 dia e atrasados que não receberam aviso.
+- **Aceite pelo contrato:** o contrato 2027 aceito conta como aceite do WhatsApp (cláusula 14.1), sem registro um a um; quem respondeu SAIR continua sem receber. Dá para desligar em Configurações.
+- **Aceites**, **Respostas** e **Configurações:** modo (desligado, teste ou ligado), números de teste, horário, etapas e tipos de cobrança. O detalhe da cobrança em Mensalidades mostra os avisos automáticos já enviados.
+- Migração 123 (`whatsapp_settings`, `whatsapp_outbox`, `whatsapp_optins`, `whatsapp_inbound`, `whatsapp_campaigns`) e funções `whatsapp-send` e `whatsapp-webhook`. Tudo começa **desligado**. Publicar as funções antes de aplicar a 123 (docs/WHATSAPP_ARKO.md).
+
 ## v2.40.0 · Último acesso e aviso de versão nova (15/12/2026)
 
 - **Último acesso:** Huddle, Manager App e App Atleta Apollo registram quando cada pessoa abriu o aplicativo (no máximo a cada 5 minutos). Em Configurações → Usuários, a coluna "Último acesso" mostra o dado real, com o app usado. Migração 122 (`v2_last_seen`, `touch_last_seen`, `admin_last_seen`).

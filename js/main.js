@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 let navLastPage = '';
 function renderNav() {
@@ -316,7 +316,7 @@ document.addEventListener('change', e => {
 });
 
 /* ─── Topo ─── */
-const PREVIEW_WRITE_ACTIONS = new Set(['dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-cap-save','ms-plan-add','ms-plan-new','ms-plan-sync','ms-shortfall-charge','ms-shortfall-waive','ms-rb-retry','ms-rb-resolve','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','cost-new','cost-save','cost-delete','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
+const PREVIEW_WRITE_ACTIONS = new Set(['msg-save','msg-optin','msg-camp-save','msg-camp-run','dropout-deactivate','pk-review','bl-new','bl-cancel','bl-sync','ms-new-charge','ms-new-sub','ms-cancel-charge','ms-cfg-save','ms-plan-save','ms-plan-cap-save','ms-plan-add','ms-plan-new','ms-plan-sync','ms-shortfall-charge','ms-shortfall-waive','ms-rb-retry','ms-rb-resolve','booking-new','booking-edit','booking-save','booking-archive','booking-unarchive','booking-delete','booking-status','bk-bulk-status','bk-bulk-archive','fin-link-quick','fin-link-exact','athlete-new','athlete-save','athlete-delete','team-new','team-save','team-delete','nucleus-new','nucleus-save','nucleus-delete','pkg-new','pkg-commit','fd-visible','fd-desc-save','pay-add-save','pay-review-save','pay-pay-save','pay-rates-save','fin-import','finance-import-commit','finance-manual-new','finance-manual-save','cost-new','cost-save','cost-delete','user-new','user-save','portal-invite','portal-invite-save','portal-link','portal-link-save','portal-unlink']);
 $('#viewAs').addEventListener('change', event => {
   if (APOLLO_AUTH.access?.role !== 'admin') return;
   S.previewRole = event.target.value in ROLE_PRESETS && event.target.value !== 'Administrador' ? event.target.value : '';

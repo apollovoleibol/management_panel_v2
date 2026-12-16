@@ -52,7 +52,7 @@ async function mensLoad(force = false) {
     MENS.loaded = true; MENS.loadedAt = Date.now(); // invalida o modelo calculado (status mudam sem mudar a quantidade de linhas)
   } catch (e) { MENS.error = e.message || 'Não foi possível carregar as mensalidades.'; }
   MENS.loading = false;
-  if (S.page === 'billing') render();
+  if (S.page === 'billing' || S.page === 'messaging') render();
 }
 
 /* ─── Modelo de cada atleta ativo ─── */
@@ -357,6 +357,7 @@ function mensChargeDetail(id) {
     ${MC.isOverdue(ch, m.today) && ch.source === 'asaas' ? '<p class="hint">Ao gerar o Pix, o servidor recalcula multa e juros do dia: o valor da mensagem é o mesmo do código.</p>' : ''}
     ${r.states.length ? `<div class="ms-detail-year"><h3>Mês a mês · ${m.year}</h3><div class="ms-detail-tiles">${r.states.map(s => `<div><small>${s.short}</small>${mensTile(r, s)}</div>`).join('')}</div></div>` : ''}
     <div class="ms-contact"><span>${icon('whatsapp')} ${esc(r.payer)}</span><b>${r.phone ? esc(fmtPhone(r.phone)) : 'Sem WhatsApp cadastrado'}</b></div>
+    ${typeof msgChargeTimeline === 'function' ? msgChargeTimeline(ch) : ''}
   </div><div class="d-foot ms-detail-foot">
     ${ch.kind === 'avulsa' && MC.isOpen(ch) && edit ? `<button class="btn danger" data-act="ms-cancel-charge" data-id="${esc(ch.id)}" data-edit>${icon('x')} Cancelar cobrança</button>` : '<span></span>'}
     <div>${ch.invoice_url ? `<a class="btn" href="${esc(ch.invoice_url)}" target="_blank" rel="noopener">${icon('file')} Fatura</a>` : ''}
@@ -532,7 +533,7 @@ window.addEventListener('resize', () => { if (S.page === 'billing') mensStickySy
 /* ─── Eventos ─── */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act^="ms-"]');
-  if (!el || (S.page !== 'billing' && !el.closest('dialog'))) return;
+  if (!el || (S.page !== 'billing' && !(S.page === 'messaging' && el.dataset.act === 'ms-cfg-save') && !el.closest('dialog'))) return;
   if (el.hasAttribute('data-edit') && (!canEdit('billing') || (typeof archiveActive === 'function' && archiveActive()))) return; // main.js já avisa
   if (S.previewRole && PREVIEW_WRITE_ACTIONS.has(el.dataset.act)) return;
   const a = el.dataset.act, id = el.dataset.id;
