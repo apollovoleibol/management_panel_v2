@@ -340,6 +340,8 @@ const PAGES = [
   { id: 'feeder', label: 'Assistente (chatbot)', icon: 'bot', group: 'CADASTROS' },
   { id: 'finance', label: 'Financeiro', icon: 'chart', group: 'FINANÇAS' },
   { id: 'billing', label: 'Mensalidades', icon: 'money', group: 'FINANÇAS' },
+  // Mensageria: mesma permissão de Mensalidades (derived); WhatsApp do Arko, cobranças e disparos da administração
+  { id: 'messaging', label: 'Mensageria', icon: 'whatsapp', group: 'FINANÇAS', derived: 'billing' },
   // Custos: mesma permissão do Financeiro (derived); a folha dos técnicos aparece espelhada, sem edição
   { id: 'costs', label: 'Custos', icon: 'receipt', group: 'FINANÇAS', derived: 'finance' },
   { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },

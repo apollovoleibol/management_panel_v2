@@ -17,7 +17,7 @@ async function mensPolicyLoad() {
   MENS_CFG.policyLoading = true;
   try { MENS_CFG.policy = await billingRulesLoad(); MENS_CFG.policyError = ''; } catch (e) { MENS_CFG.policyError = e.message; }
   MENS_CFG.policyLoading = false;
-  if (S.page === 'billing' && MV.tab === 'settings') render();
+  if ((S.page === 'billing' && MV.tab === 'settings') || S.page === 'messaging') render();
 }
 function mensPolicySummary() {
   const p = MENS_CFG.policy;
@@ -98,10 +98,6 @@ function mensReenrollResolve(id) {
 function mensSettingsTab() {
   mensPolicyLoad();
   const d = mensCfgDraft(), edit = canEdit('billing'), dis = edit ? '' : 'disabled';
-  const vars = ['{nome}', '{assunto}', '{venceu}', '{dias}', '{valor}', '{pix}', '{mes}', '{atleta}', '{vencimento}', '{quando}', '{link}'];
-  const demoRow = { a: { name: 'Ana Exemplo' }, minor: true, payer: 'Marcos Exemplo' };
-  const demoLate = { kind: 'mensalidade', reference_month: '2027-03-01', due_date: (() => { const t = new Date(Date.parse(`${mensToday()}T12:00:00Z`) - 12 * 864e5); return t.toISOString().slice(0, 10); })(), value_cents: 18990, status: 'OVERDUE' };
-  const preview = tpl => { const keep = MENS.settings; MENS.settings = { ...d, wa_overdue: tpl, wa_reminder: tpl }; const t = mensMessage(demoLate, demoRow, { payload: '00020101021226…(código Pix)…6304ABCD', valueCents: 19569 }); MENS.settings = keep; return t; };
   return `<section class="ms-cfg">
     <div class="ms-cfg-grid">
       <article class="panel ms-card"><div class="ms-card-head"><span class="ms-ic">${icon('calendar')}</span><div><h2>Vencimento padrão</h2><p>Dia sugerido para as novas mensalidades. Cada mensalidade guarda o próprio dia.</p></div></div>
@@ -115,7 +111,20 @@ function mensSettingsTab() {
           <button class="btn sm" data-billing-rules data-edit>${icon('edit')} Editar regras e simular</button></div>
         ${mensPolicySummary()}</article>
 
-      <article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic">${icon('whatsapp')}</span><div><h2>Mensagens de WhatsApp</h2><p>Texto do botão “WhatsApp” em Cobranças. Use as variáveis: ${vars.map(v => `<code>${v}</code>`).join(' ')}</p></div></div>
+      <article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic">${icon('whatsapp')}</span><div><h2>Mensagens de WhatsApp</h2><p>Lembretes automáticos (Arko), mensagens do botão WhatsApp em Cobranças e aceites agora ficam em <b>Finanças → Mensageria</b>.</p></div>
+          <button class="btn sm" data-act="ms-go-messaging">${icon('whatsapp')} Abrir Mensageria</button></div></article>
+    </div>
+    <div class="ms-savebar"><span class="hint" id="msCfgState">${MENS.settings ? 'Configurações salvas no Huddle.' : 'Ainda não salvas: valem os padrões acima.'}</span>
+      <button class="btn" data-act="ms-cfg-reset" ${dis}>Desfazer alterações</button><button class="btn primary" data-act="ms-cfg-save" data-edit ${dis}>${icon('check')} Salvar configurações</button></div>
+  </section>`;
+}
+// Mensagens do botão WhatsApp em Cobranças (envio manual). Editadas em Finanças → Mensageria; gravadas em billing_settings.
+function mensWaCard(d, dis) {
+  const vars = ['{nome}', '{assunto}', '{venceu}', '{dias}', '{valor}', '{pix}', '{mes}', '{atleta}', '{vencimento}', '{quando}', '{link}'];
+  const demoRow = { a: { name: 'Ana Exemplo' }, minor: true, payer: 'Marcos Exemplo' };
+  const demoLate = { kind: 'mensalidade', reference_month: '2027-03-01', due_date: (() => { const t = new Date(Date.parse(`${mensToday()}T12:00:00Z`) - 12 * 864e5); return t.toISOString().slice(0, 10); })(), value_cents: 18990, status: 'OVERDUE' };
+  const preview = tpl => { const keep = MENS.settings; MENS.settings = { ...d, wa_overdue: tpl, wa_reminder: tpl }; const t = mensMessage(demoLate, demoRow, { payload: '00020101021226…(código Pix)…6304ABCD', valueCents: 19569 }); MENS.settings = keep; return t; };
+  return `<article class="panel ms-card ms-card-wide"><div class="ms-card-head"><span class="ms-ic">${icon('whatsapp')}</span><div><h2>Mensagens manuais de WhatsApp</h2><p>Texto do botão “WhatsApp” em Mensalidades → Cobranças. Use as variáveis: ${vars.map(v => `<code>${v}</code>`).join(' ')}</p></div></div>
         <div class="ms-msg-grid">
           <div class="field"><label for="msWaLate">Inadimplente (com Pix Copia e Cola)</label><textarea class="input" id="msWaLate" rows="6" data-ms-cfg="wa_overdue" ${dis}>${esc(d.wa_overdue)}</textarea></div>
           <div class="ms-wa-preview"><span>Prévia</span><div class="ms-bubble" id="msWaLatePrev">${esc(preview(d.wa_overdue)).replace(/\n/g, '<br>')}</div></div>
@@ -125,11 +134,7 @@ function mensSettingsTab() {
           <div class="ms-wa-preview"><span>Quando acontece</span><div class="hint">Mensalidade ainda em dia paga por Pix: o código é o mesmo que o Asaas gerou na criação da cobrança.</div></div>
           <div class="field"><label for="msWaSoon">A vencer, sem Pix (cartão ou Pix indisponível: vai o link)</label><textarea class="input" id="msWaSoon" rows="4" data-ms-cfg="wa_reminder" ${dis}>${esc(d.wa_reminder)}</textarea></div>
           <div class="ms-wa-preview"><span>Prévia</span><div class="ms-bubble" id="msWaSoonPrev">${esc(mensMessage({ ...demoLate, status: 'PENDING', due_date: new Date(Date.parse(`${mensToday()}T12:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10) }, demoRow, null)).replace(/\n/g, '<br>')}</div></div>
-        </div></article>
-    </div>
-    <div class="ms-savebar"><span class="hint" id="msCfgState">${MENS.settings ? 'Configurações salvas no Huddle.' : 'Ainda não salvas: valem os padrões acima.'}</span>
-      <button class="btn" data-act="ms-cfg-reset" ${dis}>Desfazer alterações</button><button class="btn primary" data-act="ms-cfg-save" data-edit ${dis}>${icon('check')} Salvar configurações</button></div>
-  </section>`;
+        </div></article>`;
 }
 function mensCfgRead() {
   const d = mensCfgDraft(), num = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
@@ -139,7 +144,7 @@ function mensCfgRead() {
   return { d, errors, num };
 }
 document.addEventListener('input', e => {
-  const k = e.target.dataset?.msCfg; if (!k || S.page !== 'billing') return;
+  const k = e.target.dataset?.msCfg; if (!k || !['billing', 'messaging'].includes(S.page)) return;
   const d = mensCfgDraft(), t = e.target, val = t.type === 'checkbox' ? t.checked : t.value;
   const num = v => Number(String(v).replace(/\./g, '').replace(',', '.'));
   if (k === 'due_day') d.due_day = Number(val);
@@ -405,6 +410,7 @@ function mensConfigAction(a, el) {
   switch (a) {
     case 'ms-cfg-save': return mensCfgSave(el);
     case 'ms-cfg-reset': MENS_CFG.draft = null; return render();
+    case 'ms-go-messaging': MSG.tab = 'settings'; return go('messaging');
     case 'ms-rb-retry': return mensReenrollSet(el.dataset.id, 'retry', null, el);
     case 'ms-rb-resolve': return mensReenrollResolve(el.dataset.id);
     case 'ms-plan-season': MENS_CFG.season = Number(el.dataset.y); return render();

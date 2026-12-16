@@ -35,7 +35,7 @@ test('quem recebe: mesma ordem do Huddle (cliente Asaas, responsável do menor, 
   assert.equal(isMinor({ full_name: 'X', parent_name: 'Mãe' }, today), true, 'sem data: responsável indica menor');
 
   const r1 = recipient({ athlete: minor, customerPhone: '', today });
-  assert.deepEqual(r1, { phone: '5541977776666', minor: true, payerFirstName: 'Carla', athleteName: 'Ana Souza' });
+  assert.deepEqual(r1, { phone: '5541977776666', rawPhone: '41977776666', minor: true, payerFirstName: 'Carla', payerName: 'Carla de Souza', athleteName: 'Ana Souza' });
   assert.equal(recipient({ athlete: minor, customerPhone: '41955554444', today }).phone, '5541955554444', 'cliente Asaas primeiro');
   assert.equal(recipient({ athlete: adult, customerPhone: null, today }).phone, '5541966665555');
   assert.equal(recipient({ athlete: adult, today }).payerFirstName, 'Bruno');
@@ -148,7 +148,7 @@ test('migração 123: começa desligada, fechada para anon e sem segredo no arqu
   const sql = readFileSync(new URL('./supabase/migrations/123_whatsapp_arko.sql', import.meta.url), 'utf8');
   assert.match(sql, /mode text not null default 'off'/);
   assert.match(sql, /unique \(payment_id, stage\)/);
-  assert.match(sql, /revoke all on public\.whatsapp_settings, public\.whatsapp_outbox, public\.whatsapp_optins, public\.whatsapp_inbound\s+from public, anon, authenticated/);
+  assert.match(sql, /revoke all on public\.whatsapp_settings, public\.whatsapp_outbox, public\.whatsapp_optins, public\.whatsapp_inbound, public\.whatsapp_campaigns\s+from public, anon, authenticated/);
   for (const t of ['settings', 'outbox', 'optins', 'inbound']) assert.match(sql, new RegExp(`alter table public\\.whatsapp_${t} enable row level security`));
   assert.match(sql, /vault\.decrypted_secrets where name = 'billing_job_token'/);
   assert.doesNotMatch(sql, /EAA[A-Za-z0-9]{20,}/, 'nenhum token da Meta');
