@@ -438,5 +438,35 @@ async function mkPrepareUpload(file, max = 1600) {
   return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Imagem inválida.')), 'image/jpeg', 0.9));
 }
 
-if (typeof module !== 'undefined') module.exports = { MK_FORMATS, MK_FONTS, MK_LOGOS, MK_BRUSHES, MK_COLORS, mkEstimate, mkBrl, mkRange, mkTok, mkLines, mkFitSize, mkSlideHtml, mkValidate, mkNewSlide, mkApplyLayout, mkDefaults,
+/* ─── Peça pronta (feita fora do Estúdio) e valor do trabalho (migração 125) ─── */
+const MK_EXT_FORMATS = { ...Object.fromEntries(Object.entries(MK_FORMATS).map(([k, f]) => [k, f.label])), video: 'Vídeo' };
+const MK_EXT_MAX_MB = 50;
+const MK_EXT_IMAGE = ['image/png', 'image/jpeg', 'image/webp'], MK_EXT_VIDEO = ['video/mp4', 'video/quicktime'];
+// "150", "150,5", "1.250,00", "R$ 80" → centavos; vazio → null; inválido → NaN
+function mkParseBrl(s) {
+  const t = String(s ?? '').replace(/R\$|\s/g, '');
+  if (!t) return null;
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$|^\d+\.\d{1,2}$/.test(t)) return NaN;
+  const n = /,/.test(t) || /\.\d{3}$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : Number(t);
+  return Number.isFinite(n) && n <= 100000 ? Math.round(n * 100) : NaN;
+}
+// Confere os arquivos de uma peça pronta: [{ type, size }]. Devolve a mensagem do problema ou ''.
+function mkExtFilesProblem(format, files) {
+  const n = files.length;
+  if (!n) return 'Escolha o arquivo da peça.';
+  const big = files.find(f => f.size > MK_EXT_MAX_MB * 1024 * 1024);
+  if (big) return `Cada arquivo pode ter até ${MK_EXT_MAX_MB} MB.`;
+  if (format === 'video') {
+    if (n !== 1 || !MK_EXT_VIDEO.includes(files[0].type)) return 'Vídeo: envie um único arquivo MP4 ou MOV.';
+    return '';
+  }
+  if (files.some(f => !MK_EXT_IMAGE.includes(f.type))) return 'Use imagens PNG, JPG ou WEBP. Para vídeo, escolha o formato Vídeo.';
+  if (format === 'carousel') return n > 10 ? 'O carrossel pode ter até 10 imagens.' : '';
+  return n > 1 ? 'Este formato aceita uma imagem. Para várias, escolha Carrossel.' : '';
+}
+// Valor que aparece na peça: "R$ 150,00", "Sem cobrança", "Incluída na campanha" ou ''
+const mkPriceLabel = p => p.in_campaign_fee ? 'Incluída na campanha' : p.price_cents == null ? '' : p.price_cents === 0 ? 'Sem cobrança'
+  : 'R$ ' + (p.price_cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+if (typeof module !== 'undefined') module.exports = { MK_EXT_FORMATS, mkParseBrl, mkExtFilesProblem, mkPriceLabel, MK_FORMATS, MK_FONTS, MK_LOGOS, MK_BRUSHES, MK_COLORS, mkEstimate, mkBrl, mkRange, mkTok, mkLines, mkFitSize, mkSlideHtml, mkValidate, mkNewSlide, mkApplyLayout, mkDefaults,
   mkPos, mkRectU, mkSetRectU, mkPressureAt, mkStampAlpha, mkSimplify, mkDuotonePixels, mkRgb, mkLum, mkIsDark, mkClone, mkImgKey, mkBrushKey, mkTreatDefault, MK_BMP };

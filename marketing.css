@@ -337,3 +337,16 @@ dialog.mk-wide{width:min(1180px,96vw);max-width:none}
 @media (max-width:1280px){.st-body{grid-template-columns:68px 260px minmax(0,1fr) 290px}}
 @media (max-width:1020px){.st-body{grid-template-columns:64px minmax(0,1fr) 280px}.st-drawer{position:absolute;left:64px;top:0;bottom:0;width:280px;z-index:5;box-shadow:8px 0 24px rgba(15,19,50,.18)}.st-body{position:relative}.st-top{grid-template-columns:1fr auto}.st-top-c{display:none}}
 
+
+/* Peça pronta e valor do trabalho (migração 125) */
+.mk-price{font-weight:600;font-size:13px;color:var(--ink)}
+.st-state .mk-price{margin-left:6px}
+.mk-ext-img{max-width:100%;max-height:230px;border-radius:6px;display:block}
+.mk-ext-video{display:grid;place-items:center;gap:6px;color:var(--muted)}
+.mk-ext-video svg{width:34px;height:34px}
+.mk-ext-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:12px}
+.mk-ext-files{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.mk-ext-file{margin:0;border:1px solid var(--line);border-radius:10px;background:var(--surface-3);padding:10px;display:grid;place-items:center;min-height:160px;gap:6px}
+.mk-ext-file img,.mk-ext-file video{max-width:100%;max-height:420px;border-radius:6px;display:block}
+.mk-ext-file figcaption{font-size:12px;color:var(--muted)}
+.mk-fee{margin-top:-4px}
