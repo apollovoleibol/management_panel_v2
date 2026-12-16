@@ -38,6 +38,8 @@ const proofs={
  'uniform-order':[/auth\.getUser\(token\)/,/billing_portal_can_use_athlete/,/v2_my_access/,/Origin'\) !== origin/],
  'asaas-reconcile':[/safeEqual\(request\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/,/callerClient\(request\)/,/asaas_recon_can_run/],
  'billing-withdraw-guard':[/safeEqual\(request\.headers\.get\('asaas-access-token'\)/,/ASAAS_WITHDRAW_TOKEN/,/status: 'REFUSED'/],
+ 'whatsapp-send':[/safeEqual\(req\.headers\.get\('Authorization'\)/,/BILLING_JOB_TOKEN/],
+ 'whatsapp-webhook':[/validSignature\(raw, req\.headers\.get\('X-Hub-Signature-256'\), Deno\.env\.get\('WHATSAPP_APP_SECRET'\)\)/,/WHATSAPP_VERIFY_TOKEN/],
 };
 test('every function with platform JWT verification disabled authenticates inside its own code',()=>{
  assert.ok(open.length>=6,'expected the billing functions to be listed');
