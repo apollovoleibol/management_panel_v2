@@ -33,5 +33,5 @@
     }
     return Promise.resolve({ data: null, error: { context: new Response('{}') } });
   } } }) };
-  try { localStorage.removeItem('apollo-peneira-2027'); } catch (e) { /* modo privado */ }
+  try { sessionStorage.removeItem('apollo-peneira-2027'); } catch (e) { /* modo privado */ }
 })();

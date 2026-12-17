@@ -31,8 +31,9 @@ function world({ days = DAYS(), taken = 0 } = {}) {
     update: async (id, cols) => Object.assign(rows.get(id), cols),
     attach: async (id, pay) => Object.assign(rows.get(id), { asaas_payment_id: pay }),
     markPaid: async (pay, cents) => { const r = [...rows.values()].find(x => x.asaas_payment_id === pay); if (!r) return null; if (r.status === 'pendente') Object.assign(r, { status: 'paga', value_cents: cents, paid_at: 'now' }); return r; },
-    claimEmail: async (id, force) => { const r = rows.get(id); if (r.email_claimed_at && !force) return false; if (r.email_sent_at && !force) return false; r.email_claimed_at = 'now'; return true; },
-    emailDone: async (id, err) => Object.assign(rows.get(id), err ? { email_error: err, email_claimed_at: null } : { email_sent_at: 'now', email_error: null }),
+    // Mesma regra do store real: reserva em andamento bloqueia até com force; sem force, e-mail já enviado também bloqueia
+    claimEmail: async (id, force) => { const r = rows.get(id); if (r.status !== 'paga' || r.email_claimed_at || (r.email_sent_at && !force)) return false; r.email_claimed_at = 'now'; return true; },
+    emailDone: async (id, err) => Object.assign(rows.get(id), err ? { email_error: err, email_claimed_at: null } : { email_sent_at: 'now', email_error: null, email_claimed_at: null }),
     customer: async p => { calls.customers.push(p); return { asaas_id: 'cus_1' }; },
   };
   const asaas = async (path, method, body) => {
@@ -52,6 +53,8 @@ function world({ days = DAYS(), taken = 0 } = {}) {
 test('equipes: escolinha fica de fora; Adulto vai para 16/01 e Sub-x para 18/01', () => {
   assert.equal(eligibleTeam(TEAMS[2]), false);
   assert.equal(eligibleTeam({ ...TEAMS[0], category: null }), false);
+  assert.equal(eligibleTeam({ ...TEAMS[1], name: 'Escolinha D', category: 'Sub-12' }), false, 'escolinha cadastrada como Sub-12');
+  assert.equal(eligibleTeam({ ...TEAMS[1], id: '00000000-0000-4000-8000-000000002027' }), false, 'equipe de rascunho da matrícula do zero');
   assert.equal(groupOf(TEAMS[0]), 'adulto'); assert.equal(groupOf(TEAMS[1]), 'base');
   assert.equal(seasonAge('2011-03-14'), 16);
   assert.equal(longDate('2027-01-16'), 'Sábado, 16 de janeiro de 2027');
@@ -176,7 +179,7 @@ test('página pública, Huddle e Financeiro', () => {
   assert.match(html, /rematricula\.css/); assert.match(html, /js\/peneira\.js/);
   assert.match(js, /functions\.invoke\('peneira'/); assert.doesNotMatch(js, /\.from\(|\.rpc\(/, 'a página pública não lê o banco direto');
   assert.doesNotMatch(js + html, /fam[ií]lia/i);
-  assert.match(js, /localStorage\.setItem\(KEEP, JSON\.stringify\(v\)\)/);
+  assert.match(js, /sessionStorage\.setItem\(KEEP, JSON\.stringify\(v\)\)/); assert.doesNotMatch(js, /localStorage/, 'aparelho compartilhado: some ao fechar a aba');
   const core = readFileSync('js/core.js', 'utf8'), main = readFileSync('js/main.js', 'utf8'), idx = readFileSync('index.html', 'utf8');
   assert.match(core, /\{ id: 'peneira', label: 'Peneira 2027', icon: 'checks', group: 'OPERAÇÃO', derived: 'athletes' \}/);
   assert.match(main, /peneira: renderPeneira/);
@@ -207,4 +210,12 @@ test('Huddle: a página Peneira 2027 desenha dias, totais e a lista (sem banco)'
   assert.doesNotMatch(html, /Ana Lima/, 'o filtro padrão mostra só as pagas');
   ctx.PEN.status = 'todas';
   assert.match(ctx.renderPeneira(), /Ana Lima/);
+});
+
+test('a 128 recria a conciliação da 105 só com o filtro da peneira', () => {
+  const lines = readFileSync('supabase/migrations/105_conciliacao_asaas.sql', 'utf8').split('\n');
+  const original = lines.slice(lines.findIndex(l => l.startsWith('create or replace function private.asaas_recon_apply')), lines.findIndex((l, i) => i > 101 && l === 'end $$;') + 1).join('\n');
+  const m128 = readFileSync('supabase/migrations/128_peneira_2027.sql', 'utf8');
+  const copy = m128.slice(m128.indexOf('create or replace function private.asaas_recon_apply'), m128.lastIndexOf('end $$;') + 'end $$;'.length);
+  assert.equal(copy.replace(/\n {5}and coalesce\(bp\.kind, ''\) <> 'peneira' --[^\n]*/, ''), original);
 });

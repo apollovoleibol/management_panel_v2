@@ -45,8 +45,10 @@ export function ageOn(birth, day) {
 export const seasonAge = birth => SEASON - Number(String(birth).slice(0, 4));
 // Grupo da peneira: equipes Adulto vão no dia do adulto; todas as outras (Sub-x) no dia das categorias de base
 export const groupOf = team => /^adult/i.test(String(team?.category || '').trim()) ? 'adulto' : 'base';
-// Escolinha não tem seletiva; equipe sem categoria (administrativa, rascunho) também fica de fora
-export const eligibleTeam = t => !!t && t.is_active !== false && !!String(t.category || '').trim() && !/escolinha/i.test(String(t.category));
+// Escolinha não tem seletiva (pela categoria ou pelo nome: a Escolinha D está como Sub-12); equipe sem categoria e a equipe de rascunho
+// da matrícula do zero (095) também ficam de fora
+const DRAFT_TEAM = '00000000-0000-4000-8000-000000002027';
+export const eligibleTeam = t => !!t && t.is_active !== false && t.id !== DRAFT_TEAM && !!String(t.category || '').trim() && !/escolinha/i.test(`${t.category} ${t.name}`);
 export const teamFits = (t, birth) => { const a = seasonAge(birth); return a >= (t.age_min ?? 0) && a <= (t.age_max ?? 120); };
 export function publicTeam(t) {
   return { id: t.id, name: t.name, category: t.category, gender: t.gender || null, age_min: t.age_min ?? null, age_max: t.age_max ?? null, location: t.location || null, grp: groupOf(t) };

@@ -1,7 +1,8 @@
 /* Apollo · Peneira 2027 (peneira.html, migração 128)
    Formulário público: dados → equipe → Pix de R$ 12 → inscrição confirmada (na tela e por e-mail).
-   Tudo passa pela função peneira (chave anon); o banco não é lido direto. No aparelho fica só o id e o token da última
-   inscrição (localStorage), para a pessoa voltar ao Pix ou à confirmação; nenhum dado pessoal é guardado. */
+   Tudo passa pela função peneira (chave anon); o banco não é lido direto. No aparelho fica só o id e o token da inscrição
+   (sessionStorage, some ao fechar a aba, como na rematrícula); nenhum dado pessoal é guardado. Fechou a aba: preencher de
+   novo com os mesmos dados traz de volta a mesma inscrição e o mesmo Pix. */
 'use strict';
 
 const SB_URL = 'https://hrakdydodcmllwnkmrkg.supabase.co';
@@ -69,8 +70,8 @@ function friendlyError(e) {
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão com a internet. Confira o sinal e tente de novo.';
   return m || 'Algo deu errado. Tente de novo em instantes.';
 }
-function keep(v) { try { v ? localStorage.setItem(KEEP, JSON.stringify(v)) : localStorage.removeItem(KEEP); } catch (e) { /* modo privado */ } }
-function kept() { try { return JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch (e) { return null; } }
+function keep(v) { try { v ? sessionStorage.setItem(KEEP, JSON.stringify(v)) : sessionStorage.removeItem(KEEP); } catch (e) { /* modo privado */ } }
+function kept() { try { return JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch (e) { return null; } }
 
 async function call(action, extra = {}) {
   const { data, error } = await sb.functions.invoke('peneira', { body: { action, ...extra } });
@@ -289,7 +290,7 @@ function renderPix(v) {
       <div class="uploading"><i></i></div>
       <button class="btn block" type="button" id="check">Já paguei: conferir agora</button>
     </div>
-    <div class="section-note">${icon('info')}<div>${nb('O Pix vale até o dia seguinte. Se sair desta tela, volte por este mesmo link no mesmo aparelho, ou preencha de novo com os mesmos dados: o mesmo Pix reaparece.')}</div></div>`;
+    <div class="section-note">${icon('info')}<div>${nb('O Pix vale até o dia seguinte. Se fechar esta página antes de pagar, preencha de novo com os mesmos dados: o mesmo Pix reaparece.')}</div></div>`;
   if (same) { $('#app').innerHTML = `<section class="screen" style="animation:none">${html}</section>`; }
   else setScreen('pix', html, { progress: { title: 'Pagamento', n: 3 } });
   ST.screen = 'pix';

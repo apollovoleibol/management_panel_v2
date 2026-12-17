@@ -52,7 +52,8 @@ export function peneiraStore(admin: any, env: string, asaas?: (path: string, met
       return !!data;
     },
     async emailDone(id: string, error: string | null) {
-      const cols = error ? { email_error: error, email_claimed_at: null } : { email_sent_at: new Date().toISOString(), email_error: null };
+      // A reserva acaba nos dois casos: um reenvio pedido logo depois (Huddle) não fica preso nela
+      const cols = error ? { email_error: error, email_claimed_at: null } : { email_sent_at: new Date().toISOString(), email_error: null, email_claimed_at: null };
       return (await admin.from('peneira_inscricoes').update(cols).eq('id', id).select(COLS).single().throwOnError()).data;
     },
     async customer(payer: { name: string; doc: string; email: string; phone: string }) {

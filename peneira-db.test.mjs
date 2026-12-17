@@ -25,6 +25,8 @@ insert into public.app_user values ('00000000-0000-4000-8000-0000000000a1');
 insert into public.v2_staff_stub values ('00000000-0000-4000-8000-0000000000a1', 'admin'), ('00000000-0000-4000-8000-0000000000c1', 'coach');
 `);
 await db.exec('delete from public.app_user where uid is not null');
+// A 128 recria a conciliação da 105 (tabelas que este banco de teste não tem): o corpo da função não é conferido aqui
+await db.exec('set check_function_bodies = off');
 await db.exec(readFileSync('supabase/migrations/128_peneira_2027.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/128_peneira_2027.sql', 'utf8')); // pode ser aplicada de novo
 
@@ -61,6 +63,8 @@ await as(null, 'anon', async () => {
 });
 await as(COACH, 'authenticated', async () => {
   assert.equal((await db.query('select id from public.peneira_inscricoes')).rows.length, 1);
+  await assert.rejects(db.query('select cpf from public.peneira_inscricoes'), /permission denied/, 'CPF de quem paga não sai para a equipe');
+  await assert.rejects(db.query('select token_hash from public.peneira_inscricoes'), /permission denied/);
   await assert.rejects(db.query(`select public.peneira_set_attendance('${r1.id}', 'presente')`), /Sem permissão/);
   assert.equal((await db.query(`update public.peneira_days set is_open = false where grp = 'base' returning grp`)).rows.length, 0, 'técnico não altera os dias');
   await assert.rejects(db.query(`update public.peneira_inscricoes set status = 'paga'`), /permission denied/);
