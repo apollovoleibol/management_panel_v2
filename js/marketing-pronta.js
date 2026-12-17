@@ -64,7 +64,7 @@ function mkExtForm(id) {
     <div class="row2"><div class="field"><label for="mkxFmt">Formato</label><select class="select" id="mkxFmt">${fmts}</select></div>
       <div class="field"><label for="mkxCamp">Campanha</label><select class="select" id="mkxCamp"><option value="">Sem campanha</option>${MK.campaigns.map(c => `<option value="${c.id}" ${p.campaign_id === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div></div>
     <div class="field"><label for="mkxFiles">Arquivos${id ? '' : ' *'}</label><input class="input" type="file" id="mkxFiles" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime">
-      <span class="hint">${id && p.export_paths?.length ? `Já enviados: ${p.export_paths.length} arquivo(s). Escolha novos só se quiser trocar. ` : ''}Imagens PNG, JPG ou WEBP (até 10 no carrossel) ou um vídeo MP4/MOV, com até 50&nbsp;MB cada.</span>
+      <span class="hint">${id && p.export_paths?.length ? `Já enviados: ${p.export_paths.length} arquivo(s). Escolha novos só se quiser trocar. ` : ''}Imagens PNG, JPG ou WEBP (até 10 no carrossel): o Huddle reduz cada uma para até 5&nbsp;MB. Ou um vídeo MP4/MOV com até 20&nbsp;MB.</span>
       <span class="hint" id="mkxPicked"></span></div>
     ${mkPriceFields('mkx', { price: p.price_cents, inFee: p.in_campaign_fee, campaignId: p.campaign_id })}
     <div class="banner warn" id="mkxErr" hidden></div></form>
@@ -94,7 +94,13 @@ async function mkExtSend(id, btn) {
     let paths = p?.export_paths || [];
     if (files.length) {
       const stamp = Date.now(); paths = [];
-      for (let i = 0; i < files.length; i++) { const path = `pieces/${pid}/${stamp}-${i + 1}.${mkExtExt(files[i])}`; await mkUploadBlob(path, files[i], files[i].type); paths.push(path); }
+      for (let i = 0; i < files.length; i++) {
+        // Imagem acima de 5 MB é reduzida no navegador antes de subir; vídeo sobe como está (até 20 MB)
+        if (btn && files.length > 1) btn.textContent = `Enviando ${i + 1} de ${files.length}…`;
+        const blob = MK_EXT_VIDEO.includes(files[i].type) ? files[i] : await mkFitImage(files[i], MK_IMG_MAX_MB * MB);
+        const path = `pieces/${pid}/${stamp}-${i + 1}.${mkBlobExt(blob)}`;
+        await mkUploadBlob(path, blob, blob.type); paths.push(path);
+      }
     }
     const { error } = await db.from('marketing_pieces').update({ approval_status: 'em_aprovacao', export_paths: paths }).eq('id', pid);
     if (error) throw error;
@@ -109,11 +115,12 @@ async function mkExtSend(id, btn) {
 /* ─── Ver uma peça pronta: arquivos, valor, aprovar ou reprovar ─── */
 function mkExtView(id) {
   const p = mkPiece(id); if (!p) return;
-  const admin = mkIsAdmin(), camp = mkCampaign(p.campaign_id), price = mkPriceLabel(p), paths = p.export_paths || [];
+  const admin = mkIsAdmin(), camp = mkCampaign(p.campaign_id), price = mkPriceLabel(p), paths = mkShownPaths(p), media = mkMediaNote(p);
   const canFix = ['rascunho', 'reprovada'].includes(p.approval_status) && mkCan('studio');
   const canDel = mkCan('studio') && (admin || !['em_aprovacao', 'aprovada'].includes(p.approval_status));
   openDialog(dHead('Peça pronta', esc(p.title), '') + `<div class="d-body">
     <div class="mk-ext-meta">${mkTag(MK_APPR[p.approval_status])}<span>${esc(mkExtLabel(p.format))}</span>${camp ? `<span>${esc(camp.name)}</span>` : ''}${price ? `<span class="mk-price">${esc(price)}</span>` : ''}${p.submitted_at ? `<span class="hint">enviada em ${mkWhen(p.submitted_at)}</span>` : ''}</div>
+    ${media ? `<div class="banner note">${icon('info')}<span>${esc(media)}</span></div>` : ''}
     ${p.approval_status === 'reprovada' && p.review_note ? `<div class="banner warn">${icon('alert')}<span><b>Reprovada:</b> ${esc(p.review_note)}</span></div>` : ''}
     <div class="mk-ext-files">${paths.map((x, i) => `<figure class="mk-ext-file" data-path="${esc(x)}"><span class="muted small">carregando…</span><figcaption>${paths.length > 1 ? `${i + 1} de ${paths.length}` : ''}</figcaption></figure>`).join('') || '<p class="hint">Nenhum arquivo enviado ainda.</p>'}</div></div>
   <div class="d-foot">${canDel ? `<button class="btn danger left" data-mk="ext-del" data-id="${p.id}">${icon('trash')} Excluir</button>` : ''}
@@ -123,7 +130,7 @@ function mkExtView(id) {
   mkExtLoadFiles(p);
 }
 async function mkExtLoadFiles(p) {
-  for (const path of p.export_paths || []) {
+  for (const path of mkShownPaths(p)) {
     const fig = document.querySelector(`.mk-ext-file[data-path="${CSS.escape(path)}"]`); if (!fig) continue;
     try {
       if (mkExtIsVideo(path)) {
@@ -136,7 +143,7 @@ async function mkExtLoadFiles(p) {
 async function mkExtDownload(id) {
   const p = mkPiece(id); if (!p) return;
   try {
-    const base = `apollo-${mkSlug(p.title)}`, paths = p.export_paths || [];
+    const base = `apollo-${mkSlug(p.title)}${p.originals_purged_at ? '-previa' : ''}`, paths = mkShownPaths(p);
     const ext = x => x.split('.').pop();
     if (paths.length === 1) return mkSaveAs(await mkSignedBlob(paths[0]), `${base}.${ext(paths[0])}`);
     const zip = new JSZip();
@@ -149,12 +156,13 @@ async function mkExtDelete(id) {
   if (!await confirmBox({ title: 'Excluir a peça?', text: `“${esc(p.title)}” e seus arquivos serão removidos. Posts ligados continuam, sem peça.`, ok: 'Excluir', danger: true })) return;
   const { error } = await mkDb().from('marketing_pieces').delete().eq('id', id);
   if (error) return toast(mkErr(error), true);
-  if (p.export_paths?.length) mkDb().storage.from('marketing').remove(p.export_paths);
+  const files = [...(p.export_paths || []), ...(p.preview_paths || [])];
+  if (files.length) mkDb().storage.from('marketing').remove(files);
   closeDialog(); toast('Peça excluída.'); await mkLoad(true);
 }
 // Miniatura do cartão: primeira imagem ou ícone de vídeo
 function mkExtThumb(p) {
-  const path = (p.export_paths || [])[0];
+  const path = mkThumbPath(p);
   if (!path) return '<span class="muted small">sem arquivo</span>';
   if (mkExtIsVideo(path)) return `<span class="mk-ext-video">${icon('file')}<small>Vídeo</small></span>`;
   if (MK_RAW.has(path)) return `<img class="mk-ext-img" alt="" src="${MK_RAW.get(path)}">`;
