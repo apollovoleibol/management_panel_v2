@@ -34,7 +34,7 @@ const GUIDE_PAGES = {
     ['Origem dos dados', 'Abra uma equipe para conferir o dado, sua origem e onde corrigi-lo.', '.fd-team, .tabs']
   ],
   payments: [
-    ['Folha dos técnicos', 'Feche o mês de cada técnico em 3 passos: revise os lançamentos, faça o PIX e registre o pagamento.', '.page-head'],
+    ['Folha de pagamento', 'Feche o mês de cada pessoa (técnicos e Marketing) em 3 passos: revise os lançamentos, faça o PIX e registre o pagamento.', '.page-head'],
     ['Conferência', 'Confira o lançamento antes de aprovar. Marcar como pago registra um lançamento financeiro após a transferência externa.', '.table-wrap, .grid']
   ],
   finance: [

@@ -1,5 +1,5 @@
 /* Finanças · Custos do ciclo: custos fixos (quadras, materiais, serviços) e compras pontuais.
-   A folha dos técnicos aparece espelhada, só para leitura: é editada e paga em Folha dos técnicos.
+   A folha dos técnicos aparece espelhada, só para leitura: é editada e paga em Folha de pagamento.
    Entra no Financeiro (visão anual) como custo de cada mês. */
 'use strict';
 
@@ -34,7 +34,7 @@ function costsChart(rows) {
     return `<div class="cs-col is-${r.state}" title="${fyCap(fyMonth(r.key))}: ${money(t)} (folha ${money(r.payroll)}, fixos ${money(r.fixed)}, compras ${money(r.oneOff)})"><small>${fyK(t).replace('R$ ', '').replace('R$ ', '')}</small>
       <span class="cs-stack"><i class="one" style="height:${hp(r.oneOff)}"></i><i class="fix" style="height:${hp(r.fixed)}"></i><i class="pay${r.payrollPaid ? '' : ' prev'}" style="height:${hp(r.payroll)}"></i></span><em>${MON[Number(r.key.slice(5, 7)) - 1]}</em></div>`;
   }).join('')}</div>
-  <div class="fy-legend"><span><i class="pay"></i>Folha dos técnicos</span><span><i class="fix"></i>Custos fixos</span><span><i class="one"></i>Compras</span><span><i class="prev"></i>Folha prevista</span></div>`;
+  <div class="fy-legend"><span><i class="pay"></i>Folha de pagamento</span><span><i class="fix"></i>Custos fixos</span><span><i class="one"></i>Compras</span><span><i class="prev"></i>Folha prevista</span></div>`;
 }
 
 function costRow(c) {
@@ -50,7 +50,7 @@ function costTable(list, empty) {
     <tbody>${byCat.map(([l, rows]) => `<tr class="cs-group"><td colspan="5">${esc(l)}</td><td class="num">${money(rows.reduce((n, c) => n + costTotal(c), 0))}</td><td></td></tr>${rows.sort((a, b) => costTotal(b) - costTotal(a)).map(costRow).join('')}`).join('')}</tbody></table></div>`;
 }
 function costPayroll(rows) {
-  return `<div class="cs-lock">${icon('lock')}<span>Vem da <b>Folha dos técnicos</b>, só para leitura. Meses pagos mostram o valor pago; os outros, a previsão pela grade de treinos e o valor da hora.</span><button class="btn sm" data-act="go-payroll">${icon('wallet')} Abrir a Folha</button></div>
+  return `<div class="cs-lock">${icon('lock')}<span>Vem da <b>Folha de pagamento</b>, só para leitura. Meses pagos mostram o valor pago; os outros, a previsão pela grade de treinos e o valor da hora.</span><button class="btn sm" data-act="go-payroll">${icon('wallet')} Abrir a Folha</button></div>
   <div class="table-wrap"><table class="cs-table"><thead><tr><th>Mês</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${fyCap(fyMonth(r.key))}</b></td>
     <td>${r.payrollPaid ? '<span class="tag nodot st-ok">Paga</span>' : r.state === 'closed' ? '<span class="tag nodot st-warn">A fechar</span>' : '<span class="tag nodot">Prevista</span>'}</td><td class="num">${money(r.payroll)}</td></tr>`).join('')}</tbody>
     <tfoot><tr><td colspan="2"><b>Ciclo ${costYear()}</b></td><td class="num"><b>${money(rows.reduce((n, r) => n + r.payroll, 0))}</b></td></tr></tfoot></table></div>`;
@@ -62,7 +62,7 @@ function renderCosts() {
   const sum = f => rows.reduce((n, r) => n + f(r), 0), fixed = sum(r => r.fixed), once = sum(r => r.oneOff), pay = sum(r => r.payroll), paid = sum(r => (r.payrollPaid ? r.payroll : 0));
   const total = fixed + once + pay, fixedList = COSTS.filter(c => c.kind !== 'once'), onceList = COSTS.filter(c => c.kind === 'once');
   const perAthlete = M?.paying ? total / 12 / M.paying : 0;
-  const tabs = [['fixed', 'Custos fixos', fixedList.length], ['once', 'Compras', onceList.length], ['payroll', 'Folha dos técnicos', 0]];
+  const tabs = [['fixed', 'Custos fixos', fixedList.length], ['once', 'Compras', onceList.length], ['payroll', 'Folha de pagamento', 0]];
   if (!tabs.some(t => t[0] === CV.tab)) CV.tab = 'fixed';
   const body = CV.tab === 'once' ? costTable(onceList, ['Nenhuma compra no ciclo', 'Bolas, redes e outros gastos pontuais entram aqui, no mês da compra.'])
     : CV.tab === 'payroll' ? costPayroll(rows) : costTable(fixedList, ['Nenhum custo fixo', 'Cadastre a locação das quadras e os outros custos que se repetem todo mês.']);
@@ -71,7 +71,7 @@ function renderCosts() {
   <div class="grid g4 mb">
     ${fyKpi('Custo previsto no ciclo', fyK(total), fyParts([['Folha', pay], ['fixos', fixed], ['compras', once]]), 'wallet')}
     ${fyKpi('Custo médio por mês', fyK(total / 12), `Fixos: ${fyK(fixed / 12)} por mês`, 'calendar')}
-    ${fyKpi('Folha dos técnicos', fyK(pay), fyParts([['Paga', paid], ['prevista', pay - paid]]), 'users')}
+    ${fyKpi('Folha de pagamento', fyK(pay), fyParts([['Paga', paid], ['prevista', pay - paid]]), 'users')}
     ${fyKpi('Custo por atleta', perAthlete ? money(Math.round(perAthlete)) : '—', M ? `Por mês, com ${M.paying} pagantes` : 'Sem pagantes no ciclo', 'target')}
   </div>
   <section class="panel mb"><div class="panel-head"><div><h2>Custos por mês</h2><div class="sub">Ciclo ${costYear()}, do mesmo jeito que entram no Financeiro</div></div></div><div class="panel-pad">${costsChart(rows)}</div></section>

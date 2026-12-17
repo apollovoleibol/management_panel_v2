@@ -1,6 +1,6 @@
 # Peças prontas no Estúdio e folha de funcionários (proposta)
 
-16/12/2026. As quatro recomendações foram aprovadas. A Fase 1 está no branch `peca-pronta` (v2.43.0, migração 125), que ainda não foi publicado; as Fases 2 e 3 continuam como proposta.
+16/12/2026. As quatro recomendações foram aprovadas. A Fase 1 foi publicada (v2.43.0, migração 125, PR 62). A Fase 2 está no branch `folha-marketing` (v2.44.0, migração 126). A Fase 3 continua como proposta.
 
 ## Por que mudar
 

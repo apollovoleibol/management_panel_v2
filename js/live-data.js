@@ -305,22 +305,29 @@ async function liveLoadPanel(forceHeavy = true) {
     COMPETITIONS.splice(0, COMPETITIONS.length, ...competitions.filter(c => c.status !== 'cancelled').map(c => { const d = new Date(c.scheduled_at); return {
       id: c.id, teamId: c.team_id, name: c.name, date: ymd(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, place: c.venue_name || '',
       opponent: c.opponent || '', round: c.round || '', type: c.competition_type || 'game', status: c.status || 'upcoming' }; }));
-    LEDGER = []; DELINQ = []; IMPORTS = []; COACH_ITEMS = []; PAYOUTS = {};
+    LEDGER = []; DELINQ = []; IMPORTS = []; COACH_ITEMS = []; PAYOUTS = {}; PAY_STAFF = [];
     if (finance) {
       const [rates, items, payouts, tecnofitLinks] = await Promise.all([
-        liveAll('v2_coach_rates', 'coach_id,hourly_cents,daily_cents,pix_key', 'coach_id'),
-        liveAll('v2_coach_items', 'id,coach_id,team_id,item_date,kind,description,hours,amount_cents,status,created_by,podium_id'),
+        // pay_model, piece_id e campaign_id: migração 126 (sem ela, a folha segue só com os técnicos)
+        liveAll('v2_coach_rates', 'coach_id,hourly_cents,daily_cents,pix_key,pay_model', 'coach_id').catch(() => liveAll('v2_coach_rates', 'coach_id,hourly_cents,daily_cents,pix_key', 'coach_id')),
+        liveAll('v2_coach_items', 'id,coach_id,team_id,item_date,kind,description,hours,amount_cents,status,created_by,podium_id,piece_id,campaign_id')
+          .catch(() => liveAll('v2_coach_items', 'id,coach_id,team_id,item_date,kind,description,hours,amount_cents,status,created_by,podium_id')),
         liveAll('v2_coach_payouts', 'coach_id,month,amount_cents,paid_at', 'coach_id,month'),
         liveAll('v2_tecnofit_athlete_links', 'athlete_id,client_id', 'athlete_id')
       ]);
       const clientByAthlete = new Map(tecnofitLinks.map(link => [link.athlete_id, link.client_id]));
       ATHLETES.forEach(athlete => { athlete.tecnofitClientId = clientByAthlete.get(athlete.id) || ''; });
+      const profileName = id => { const p = coaches.find(x => x.id === id); return p?.full_name || p?.email || 'Sem nome'; };
+      const addStaff = (id, pix = '') => { if (!COACHES.some(c => c.id === id) && !PAY_STAFF.some(p => p.id === id)) PAY_STAFF.push({ id, name: profileName(id), area: 'marketing', rate: 0, daily: 0, pix }); };
       for (const r of rates) {
         const coach = COACHES.find(c => c.id === r.coach_id);
         if (coach) Object.assign(coach, { rate: r.hourly_cents, daily: r.daily_cents, pix: r.pix_key || '' });
+        else if (r.pay_model === 'marketing') addStaff(r.coach_id, r.pix_key || '');
       }
+      items.filter(i => i.kind === 'piece' || i.kind === 'campaign').forEach(i => addStaff(i.coach_id));
+      PAY_STAFF.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
       COACH_ITEMS = items.filter(i => inCycle(i.item_date)).map(i => ({ id: i.id, coach: i.coach_id, teamId: i.team_id,
-        date: i.item_date, type: ({ training: 'treino', competition: 'competicao', extra: 'extra' })[i.kind],
+        date: i.item_date, type: ({ training: 'treino', competition: 'competicao', extra: 'extra', piece: 'peca', campaign: 'campanha' })[i.kind], pieceId: i.piece_id || null, campaignId: i.campaign_id || null,
         desc: i.description, hours: Number(i.hours), amount: i.amount_cents,
         status: ({ approved: 'aprovado', rejected: 'reprovado' })[i.status] || 'pendente',
         origin: i.created_by === i.coach_id ? 'Técnico' : 'Manual', podium: !!i.podium_id }));

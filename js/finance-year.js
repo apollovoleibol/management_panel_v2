@@ -46,11 +46,13 @@ function fyPayrollForecast(key) {
 }
 // Folha de um mês: paga (valor pago), mês já com lançamentos (valor da Folha) ou a previsão pela grade
 function fyPayroll(key, state) {
-  const rows = typeof payCoach === 'function' ? COACHES.map(c => payCoach(c.id, key)).filter(r => r.state !== 'idle') : [];
+  const rows = typeof payCoach === 'function' ? payPeople().map(c => payCoach(c.id, key)).filter(r => r.state !== 'idle') : [];
   const total = rows.reduce((n, r) => n + r.total, 0), paid = rows.length > 0 && rows.every(r => r.state === 'paid');
   if (paid) return { cents: total, paid: true };
   if (state === 'closed' && total > 0) return { cents: total, paid: false };
-  return { cents: Math.max(total, fyPayrollForecast(key)), paid: false };
+  // A previsão pela grade é só dos técnicos; o Marketing entra pelo realizado (126)
+  const mk = rows.filter(r => r.mk).reduce((n, r) => n + r.total, 0);
+  return { cents: Math.max(total - mk, fyPayrollForecast(key)) + mk, paid: false };
 }
 
 function fyBuild() {
@@ -60,7 +62,7 @@ function fyBuild() {
   const paid = pays.filter(p => FA_PAID.has(p.status) && p.paid), net = p => p.net_cents ?? p.value_cents ?? 0;
   // Mês da cobrança: a competência; a matrícula paga antes do ciclo (desde 1º/12) é o 1º mês de treino, em janeiro (113)
   const monthOf = p => (p.reference_month ? faMonth(p.reference_month) : p.kind === 'matricula' && faMonth(p.paid) < `${year}-01` ? `${year}-01` : faMonth(p.paid));
-  const manualOut = FIN_MANUAL.filter(r => r.type === 'out' && r.cat !== 'Folha técnica');
+  const manualOut = FIN_MANUAL.filter(r => r.type === 'out' && r.cat !== 'Folha técnica' && r.cat !== 'Folha marketing');
   const months = (FY.plan.months || []).map(pm => {
     const key = pm.month, state = key < now ? 'closed' : key === now ? 'current' : 'future';
     const pr = fyPayroll(key, state);
@@ -190,7 +192,7 @@ function fyTable(M, T) {
 // Para onde vai cada R$ 100 da receita prevista
 function fyMix(T) {
   const base = Math.max(T.expected, T.cost) || 1;
-  const parts = [['Folha dos técnicos', T.payroll, 'pay'], ['Custos fixos', T.fixed, 'fix'], ['Compras', T.oneOff, 'one'], ['Resultado', Math.max(0, T.result), 'res']];
+  const parts = [['Folha de pagamento', T.payroll, 'pay'], ['Custos fixos', T.fixed, 'fix'], ['Compras', T.oneOff, 'one'], ['Resultado', Math.max(0, T.result), 'res']];
   return `<div class="fy-mix" role="img" aria-label="Composição da receita prevista">${parts.map(([l, v, c]) => v > 0 ? `<span class="${c}" style="flex:${v}" title="${l}: ${money(v)}"></span>` : '').join('')}</div>
     <div class="fy-mix-legend">${parts.map(([l, v, c]) => `<div><i class="${c}"></i><span>${l}</span><b>${fyPct(v / base, 0)}</b><small>${money(v)}</small></div>`).join('')}</div>`;
 }

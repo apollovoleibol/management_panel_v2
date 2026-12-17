@@ -307,6 +307,10 @@ let IMPORTS = [{ file: 'recebimentos_tecnofit_agosto.xlsx', at: ymd(addDays(TODA
 /* Pagamentos de técnicos */
 let COACH_ITEMS = [];
 let PAYOUTS = {}; // chave `${coachId}|${yyyy-mm}` → {paidAt}
+// Folha do Marketing (migração 126): pessoas pagas por peça ou campanha; os técnicos continuam em COACHES
+let PAY_STAFF = [];
+const payPeople = () => [...COACHES, ...PAY_STAFF];
+const payPerson = id => coachOf(id) || PAY_STAFF.find(p => p.id === id);
 (() => {
   for (let k = 1; k >= 0; k--) {
     const m0 = new Date(TODAY.getFullYear(), TODAY.getMonth() - k, 1);
@@ -328,7 +332,7 @@ let PAYOUTS = {}; // chave `${coachId}|${yyyy-mm}` → {paidAt}
   }
   COACH_ITEMS.push({ id: uid('p'), coach: 'c4', date: ymd(addDays(TODAY, -4)), type: 'extra', teamId: 't6', hours: 2, desc: 'Avaliação de novas atletas (peneira)', status: 'pendente', origin: 'Manual', amount: 11000 });
 })();
-const itemValue = it => { if (it.status === 'aprovado' && it.amount != null) return it.amount; const c = coachOf(it.coach); if (it.type === 'competicao') return c.daily; if (it.type === 'extra') return it.amount ?? Math.round(c.rate * it.hours); return Math.round(c.rate * it.hours); };
+const itemValue = it => { if (it.status === 'aprovado' && it.amount != null) return it.amount; if (it.type === 'peca' || it.type === 'campanha') return it.amount || 0; const c = payPerson(it.coach) || { rate: 0, daily: 0 }; if (it.type === 'competicao') return c.daily; if (it.type === 'extra') return it.amount ?? Math.round(c.rate * it.hours); return Math.round(c.rate * it.hours); };
 
 // Listas longas (Agendamentos, Atletas, Rematrículas): 25 por vez; ao rolar até o fim, entram mais 25 sozinhos
 const LIST_STEP = 25;
@@ -353,13 +357,15 @@ const PAGES = [
   { id: 'messaging', label: 'Mensageria', icon: 'whatsapp', group: 'FINANÇAS', derived: 'billing' },
   // Custos: mesma permissão do Financeiro (derived); a folha dos técnicos aparece espelhada, sem edição
   { id: 'costs', label: 'Custos', icon: 'receipt', group: 'FINANÇAS', derived: 'finance' },
-  { id: 'payments', label: 'Folha dos técnicos', icon: 'wallet', group: 'FINANÇAS' },
+  { id: 'payments', label: 'Folha de pagamento', icon: 'wallet', group: 'FINANÇAS' },
   { id: 'marketing', label: 'Planejamento', icon: 'target', group: 'MARKETING' },
   { id: 'studio', label: 'Estúdio de peças', icon: 'sparkle', group: 'MARKETING' },
+  // Meus ganhos (126): página da própria pessoa, sem coluna na matriz de permissões; só quem tem o perfil listado em self vê
+  { id: 'earnings', label: 'Meus ganhos', icon: 'wallet', group: 'MARKETING', self: ['Marketing'] },
   { id: 'settings', label: 'Configurações', icon: 'settings', group: 'SISTEMA', footer: true },
 ];
 // Páginas com permissão própria (as derivadas seguem outra página)
-const PERM_PAGES = PAGES.filter(p => !p.derived);
+const PERM_PAGES = PAGES.filter(p => !p.derived && !p.self);
 // Perfis por nome da página (não pela posição): mudar a ordem do menu não troca a permissão de ninguém
 const P = given => Object.fromEntries(PERM_PAGES.map(p => [p.id, given[p.id] || 'none']));
 const ROLE_PRESETS = {
@@ -432,7 +438,8 @@ const myTeamIds = (u = me()) => isCoach(u)
     ? LIVE.teamCoachIds.get(t.id)?.includes(u.coachId) : t.coach === u.coachId)).map(t => t.id)
   : TEAMS.map(t => t.id);
 const PAGE_DERIVED = Object.fromEntries(PAGES.filter(p => p.derived).map(p => [p.id, p.derived]));
-const perm = (p, u = me()) => PAGE_DERIVED[p] ? perm(PAGE_DERIVED[p], u)
+const PAGE_SELF = Object.fromEntries(PAGES.filter(p => p.self).map(p => [p.id, p.self]));
+const perm = (p, u = me()) => PAGE_SELF[p] ? (u && PAGE_SELF[p].includes(u.role) ? 'view' : 'none') : PAGE_DERIVED[p] ? perm(PAGE_DERIVED[p], u)
   : (FIN_PAGES.includes(p) && !seesFinance(u)) ? 'none' : (u && u.perms[p]) || 'none';
 /* Rótulo do pacote sem valores para quem não vê dados financeiros */
 const maskPlan = str => seesFinance() ? str : String(str || '').replace(/\s*-\s*R\$.*$/, '');

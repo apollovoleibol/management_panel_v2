@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## v2.44.0 · Folha de pagamento com o Marketing (16/12/2026)
+
+- **Folha dos técnicos vira Folha de pagamento**, com Técnicos e Marketing em quadros separados. O fechamento continua em 3 passos (revisar, pagar, pago).
+- **Peça aprovada com valor entra sozinha** na folha de quem a fez, já aprovada, no mês da aprovação. Se esse mês já foi pago, ela vai para o mês seguinte. Peças aprovadas antes desta versão também entram.
+- **Campanha com valor combinado:** no Planejamento, a administração escolhe o responsável e o valor combinado. Quando a campanha é encerrada, o valor entra na folha para revisão. Peças marcadas como "incluída na campanha" não têm valor próprio.
+- **Pagamento:** a bonificação continua só para os técnicos. A saída no Financeiro vai como "Folha marketing" ou "Folha técnica". Em **Valores e PIX**, a administração cadastra a chave PIX e adiciona pessoas do Marketing. O CSV ganhou a coluna Área.
+- **Meus ganhos:** página nova para quem tem perfil Marketing, com o que já foi aprovado e pago no mês, o que está em revisão e as peças que ainda aguardam aprovação.
+- Banco: migração 126.
+
 ## v2.43.0 · Peça pronta e valor do trabalho no Estúdio (16/12/2026)
 
 - **Enviar peça pronta:** novo botão no Estúdio para artes feitas em outra ferramenta. Imagens PNG, JPG ou WEBP (até 10 no carrossel) ou um vídeo MP4/MOV, com até 50 MB cada. A peça passa pela mesma aprovação das criadas no editor e aparece na lista com o selo "Peça pronta".

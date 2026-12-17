@@ -1,7 +1,7 @@
 /* Financeiro · Configurações (a Folha dos técnicos fica em payroll.js) */
 'use strict';
 // Mensalidades segue o perfil (administração e financeiro); não é gravada por usuário
-const staffPerms = perms => Object.fromEntries(Object.entries(perms || {}).filter(([page]) => page !== 'billing' && !PAGE_DERIVED[page]));
+const staffPerms = perms => Object.fromEntries(Object.entries(perms || {}).filter(([page]) => page !== 'billing' && !PAGE_DERIVED[page] && !PAGE_SELF[page]));
 
 const monthOptions = (sel, n = 6) => lastMonths(n).reverse().map(m => { const k = monthKey(m); return `<option value="${k}" ${sel === k ? 'selected' : ''}>${MONTHS[m.getMonth()][0].toUpperCase() + MONTHS[m.getMonth()].slice(1)} ${m.getFullYear()}</option>`; }).join('');
 const monthLabel = k => { const [y, m] = k.split('-').map(Number); return `${MONTHS[m - 1]} de ${y}`; };

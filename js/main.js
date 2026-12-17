@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { earnings: () => renderEarnings(), overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 let navLastPage = '';
 function renderNav() {
@@ -253,9 +253,9 @@ document.addEventListener('click', async e => {
     case 'fd-rule-edit': return feederRuleEdit(el.dataset.g, Number(el.dataset.i));
     case 'fd-rule-del': return toast('As regras ainda estão no Apps Script; altere-as na integração antes de habilitar esta ação.', true);
     case 'fd-rule-save': return toast('As regras ainda estão no Apps Script; altere-as na integração antes de habilitar esta ação.', true);
-    /* folha dos técnicos */
+    /* folha de pagamento */
     case 'pay-review': case 'pay-review-save': case 'pay-pay': case 'pay-pay-save': case 'pay-rates-open': case 'pay-rates-save':
-    case 'pay-add': case 'pay-add-save': case 'pay-export': case 'pay-copy-pix': case 'pay-month': case 'pay-next': case 'pay-bonus-open': case 'pay-bonus-save': return payrollAction(a, el);
+    case 'pay-add': case 'pay-add-save': case 'pay-export': case 'pay-copy-pix': case 'pay-month': case 'pay-next': case 'pay-bonus-open': case 'pay-bonus-save': case 'pay-staff-list': case 'pay-staff-add': return payrollAction(a, el);
     /* financeiro */
     case 'fin-tab': S.fin.tab = el.dataset.tab; return render();
     case 'payment-contacts': return openPaymentContacts();

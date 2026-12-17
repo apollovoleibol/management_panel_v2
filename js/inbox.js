@@ -297,7 +297,7 @@ inboxRegister('dropout', () => {
 
 inboxRegister('payroll', () => {
   if (!canView('payments') || typeof payCoach !== 'function') return [];
-  const prev = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1), open = COACHES.map(c => payCoach(c.id, monthKey(prev))).filter(r => r.state === 'review' || r.state === 'ready');
+  const prev = new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1), open = payPeople().map(c => payCoach(c.id, monthKey(prev))).filter(r => r.state === 'review' || r.state === 'ready');
   const toReview = open.reduce((n, r) => n + r.pending.length, 0);
   if (!open.length) return [];
   return [{ key: 'close', n: open.length, title: `Fechar a folha de ${MONTHS[prev.getMonth()]}`, hint: `${toReview ? `${toReview} lançamento${toReview === 1 ? '' : 's'} para revisar · ` : ''}${money(open.reduce((n, r) => n + r.total, 0))} a pagar`,
