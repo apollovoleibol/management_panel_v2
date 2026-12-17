@@ -88,7 +88,7 @@ const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Da
 const daysLate = (row, today) => isOverdue(row, today) && row.due_date ? Math.max(0, daysBetween(row.due_date, today)) : 0;
 
 // Tipo da cobrança: coluna kind (migração 073) ou dedução pelos vínculos
-const KIND = { mensalidade: 'Mensalidade', pacote: 'Pacote', avulsa: 'Cobrança avulsa', rematricula: 'Taxa de rematrícula', debito: 'Débito 2026 (Tecnofit)', matricula: 'Matrícula' };
+const KIND = { mensalidade: 'Mensalidade', pacote: 'Pacote', avulsa: 'Cobrança avulsa', rematricula: 'Taxa de rematrícula', debito: 'Débito 2026 (Tecnofit)', matricula: 'Matrícula', peneira: 'Inscrição na peneira' };
 const kindOf = p => p.kind || (p.subscription_id ? 'mensalidade' : p.package_id ? 'pacote' : 'avulsa');
 
 // Débito de 2026 (reenroll_debts) no mesmo formato de uma cobrança. Vencimento de referência: dia 10 da competência.

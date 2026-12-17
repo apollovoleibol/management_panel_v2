@@ -2,7 +2,9 @@
 // Cada evento é gravado uma única vez (billing_events.id) e depois aplicado às tabelas de mensalidades.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { mergePayment } from '../_shared/billing-webhook-merge.mjs';
-import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, uniformOrderId, eventInstant } from '../_shared/billing-kind.mjs';
+import { paymentKind, debtAthlete, reenrollmentId, januaryReenrollmentId, uniformOrderId, peneiraRef, eventInstant } from '../_shared/billing-kind.mjs';
+import { settlePeneira } from '../_shared/peneira.mjs';
+import { peneiraStore, peneiraMail } from '../_shared/peneira-store.ts';
 import {applyPixAutomaticEvent,firstPaymentContext,reconcileFirstPayment} from '../_shared/billing-pix-automatic.mjs';
 import {finishReplacement} from '../_shared/billing-replace.mjs';
 import {safeEqual} from '../_shared/billing-guard.mjs';
@@ -127,7 +129,8 @@ Deno.serve(async request => {
       // Cobranças avulsas lançadas pela administração ("avulsa:<uuid>", Mensalidades v3) também não.
       // Janeiro da rematrícula ("jan:<rematrícula>", billing-reenroll) também é avulsa no Asaas.
       // Pedido de uniforme ("uniforme:<pedido>", uniform-order, migração 079) também.
-      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan|uniforme):/.test(String(p.externalReference || ''));
+      // Inscrição na peneira ("peneira:<inscrição>", função peneira, migração 128) também.
+      const ownReenroll=/^(reenroll(-debt)?|avulsa|jan|uniforme|peneira):/.test(String(p.externalReference || ''));
       const initial=!ownPackage && !ownEnrollment && !ownReenroll && p.pixTransaction && !p.subscription?await firstPaymentContext(admin,pixApi,p,ENV):null;
       if(initial?.subscription)sub=initial.subscription;
       if (p.subscription) ({ data: sub } = await admin.from('billing_subscriptions').select('id,athlete_id,base_cents,package_name,method,policy_snapshot').eq('env', ENV).eq('asaas_subscription_id', p.subscription).maybeSingle().throwOnError());
@@ -183,6 +186,12 @@ Deno.serve(async request => {
           try { await admin.rpc('uniform_order_sync', { p_payment: p.id, p_status: st, p_value_cents: p.value == null ? null : cents(p.value) }).throwOnError(); }
           catch (e) { console.error('uniform order sync failed', (e as Error)?.message); }
         }
+      }
+      // Inscrição na peneira paga: confirma a inscrição e manda o e-mail de confirmação (idempotente: o e-mail sai uma vez só).
+      // Só usa o status e o valor da consulta ao Asaas. Se falhar, não derruba o aviso: a tela da inscrição confere de novo.
+      if (peneiraRef(p.externalReference) && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(String(p.status)) && String(evt.event).startsWith('PAYMENT_')) {
+        try { await settlePeneira({ store: peneiraStore(admin, ENV), mail: peneiraMail, paymentId: p.id, cents: cents(p.value) }); }
+        catch (e) { console.error('peneira paid failed', (e as Error)?.message); }
       }
       // Estorno confirmado pelo Asaas (o pagamento foi reconsultado acima): a devolução do pacote aprovada vira "devolvida"
       if (['PAYMENT_REFUNDED', 'PAYMENT_PARTIALLY_REFUNDED'].includes(evt.event)) await settleExitRefund({ admin, env: ENV, paymentId: p.id });

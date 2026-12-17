@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## v2.46.0 · Peneira 2027 (17/12/2026)
+
+- **Página pública da peneira** (`peneira.html`), no visual da rematrícula: a pessoa diz se é o atleta (18+) ou o responsável e preenche nome completo, data de nascimento do atleta, WhatsApp, CPF e e-mail (digitado duas vezes). Atleta menor de 18 anos só se inscreve pelo responsável.
+- **Equipe de interesse:** aparecem só as equipes ativas da idade do atleta em 2027, sem as escolinhas (que não têm seletiva). Equipe Adulto vai para a peneira de **16/01** e as demais (categorias de base) para a de **18/01**. Posição é opcional.
+- **Pix de R$ 12** pelo Asaas (somente Pix). A tela confirma sozinha quando o banco avisa; o aviso do Asaas também confirma com a tela fechada. Repetir a inscrição do mesmo atleta reaproveita a inscrição e o Pix. Pix vencido: botão para gerar outro enquanto as inscrições do dia estiverem abertas.
+- **E-mail de confirmação** enviado de apollovoleibol@gmail.com (Apps Script "Apollo Peneira", protegido por segredo), uma vez só, com equipe, data, local, horário, número da inscrição e o que levar.
+- **Huddle → Peneira 2027** (mesma permissão de Atletas): data, prazo, local, horário, vagas e abrir/fechar as inscrições de cada dia; lista de inscritos com situação do Pix e do e-mail (reenviar), presença no dia e exportação em CSV.
+- **Financeiro:** a taxa aparece como "Inscrições na peneira". Essas cobranças não aparecem em Mensalidades. Banco: migração 128.
+
 ## v2.45.0 · Arquivos leves no Estúdio (16/12/2026)
 
 - **Imagens até 5 MB:** ao enviar uma peça pronta (ou mandar uma peça do Estúdio para aprovação), o Huddle reduz e comprime no próprio navegador as imagens acima de 5 MB, antes de subir. Aceita imagens de até 60 MB na entrada. Transparência vira fundo branco.

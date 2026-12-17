@@ -347,6 +347,8 @@ const PAGES = [
   { id: 'rematricula', label: 'Rematrículas 2027', icon: 'refresh', group: 'OPERAÇÃO', derived: 'athletes' },
   // Comunicados (080): vê quem vê Atletas; quem envia é decidido no servidor pelo papel
   { id: 'comunicados', label: 'Comunicados', icon: 'megaphone', group: 'OPERAÇÃO', derived: 'athletes' },
+  // Peneira 2027 (128): mesma permissão de Atletas (derived); inscrições da página pública peneira.html
+  { id: 'peneira', label: 'Peneira 2027', icon: 'checks', group: 'OPERAÇÃO', derived: 'athletes' },
   { id: 'teams', label: 'Equipes e núcleos', icon: 'pin', group: 'CADASTROS' },
   // Uniformes: mesma permissão de Mensalidades (derived): administração e financeiro; o técnico não vê preços nem pedidos
   { id: 'uniformes', label: 'Uniformes', icon: 'shirt', group: 'CADASTROS', derived: 'billing' },
