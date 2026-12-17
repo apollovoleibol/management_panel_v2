@@ -1,0 +1,15 @@
+/* Apollo · Peneira 2027 — complementos de rematricula.css para peneira.html */
+.pn-days{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.pn-day{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:2px}
+.pn-day span{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
+.pn-day b{font:700 30px/1.05 var(--display);color:var(--navy)}
+.pn-day small{color:var(--ink-2);font-size:13.5px}
+.pn-day em{font-style:normal;font-size:12.5px;color:var(--ok);font-weight:600;margin-top:6px}
+.pn-day em+em{margin-top:0}
+.pn-day em.no{color:var(--warn)}
+.pn-day.off{opacity:.65}
+.pn-pill{flex:none;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:var(--info-soft);color:var(--info)}
+.team.off .pn-pill{background:var(--surface-2);color:var(--muted)}
+.pn-qr{width:220px;max-width:70%;display:block;margin:12px auto;background:#fff;padding:8px;border-radius:12px}
+.summary li span{min-width:0}
+@media(max-width:360px){.pn-days{grid-template-columns:1fr}}

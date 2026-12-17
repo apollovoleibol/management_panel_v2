@@ -37,6 +37,7 @@ function faItem(p) {
   if (p.kind === 'rematricula') return p.is_new ? '1ª mensalidade (matrícula do zero)' : 'Taxa de rematrícula';
   if (p.kind === 'debito') return 'Quitação de mensalidades de 2026';
   if (p.kind === 'avulsa') return p.description || 'Cobrança avulsa';
+  if (p.kind === 'peneira') return 'Inscrição na peneira';
   return p.description || (p.origin === 'asaas' ? 'Cobrança criada no Asaas' : 'Cobrança');
 }
 // Grupo do fluxo de caixa
@@ -46,6 +47,7 @@ function faGroup(p) {
   if (p.kind === 'matricula' || (p.kind === 'rematricula' && p.is_new)) return '1ª mensalidade de recém-matriculados';
   if (p.kind === 'rematricula') return 'Taxas de rematrícula';
   if (p.kind === 'debito') return 'Quitação de 2026';
+  if (p.kind === 'peneira') return 'Inscrições na peneira';
   return 'Outras cobranças';
 }
 const faIsDebt = p => FA_OPEN.has(p.status) && (p.kind === 'mensalidade' || p.kind === 'pacote' || p.kind === 'matricula' || (!p.kind && p.subscription));

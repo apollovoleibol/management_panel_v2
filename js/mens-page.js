@@ -37,7 +37,8 @@ async function mensLoad(force = false) {
     // Só o ambiente em uso: as linhas de teste do sandbox ficam nas mesmas tabelas e inflariam os números
     const [s, p, c] = await Promise.all([
       db.from('billing_subscriptions').select('*').eq('env', MENS_ENV).order('created_at', { ascending: false }),
-      db.from('billing_payments').select('*').eq('env', MENS_ENV).order('due_date', { ascending: true }),
+      // Inscrições na peneira (128) não são de atleta matriculado: ficam na página Peneira 2027 e no Financeiro
+      db.from('billing_payments').select('*').eq('env', MENS_ENV).or('kind.is.null,kind.neq.peneira').order('due_date', { ascending: true }),
       db.from('billing_customers').select('id,name,cpf_cnpj,email,phone').eq('env', MENS_ENV)
     ]);
     if (s.error || p.error || c.error) throw (s.error || p.error || c.error);

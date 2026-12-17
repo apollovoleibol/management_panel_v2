@@ -31,7 +31,7 @@ test('webhook: "uniforme:<pedido>" é cobrança avulsa e identifica o pedido', (
   assert.equal(uniformOrderId(`uniforme:${ORDER}`), ORDER);
   assert.equal(uniformOrderId('uniforme:qualquer'), null);
   const src = readFileSync('supabase/functions/billing-webhook/index.ts', 'utf8');
-  assert.match(src, /\(reenroll\(-debt\)\?\|avulsa\|jan\|uniforme\):/, 'pedido de uniforme não consulta o Pix Automático (403 em produção)');
+  assert.match(src, /\(reenroll\(-debt\)\?\|avulsa\|jan\|uniforme\|peneira\):/, 'pedido de uniforme não consulta o Pix Automático (403 em produção)');
   assert.match(src, /uniform_order_sync/);
 });
 

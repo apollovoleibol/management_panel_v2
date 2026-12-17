@@ -6,6 +6,7 @@ const DEBT = new RegExp(`^reenroll-debt:(${UUID})$`, 'i');
 const REENROLL = new RegExp(`^reenroll:(${UUID})$`, 'i');
 const JANUARY = new RegExp(`^jan:(${UUID})$`, 'i');
 const UNIFORM = new RegExp(`^uniforme:(${UUID})$`, 'i');
+const PENEIRA = new RegExp(`^peneira:(${UUID})$`, 'i');
 
 export function paymentKind({ externalReference, subscription = null, ownPackage = null, ownEnrollment = null } = {}) {
   const ref = String(externalReference || '');
@@ -16,6 +17,7 @@ export function paymentKind({ externalReference, subscription = null, ownPackage
   if (JANUARY.test(ref)) return 'mensalidade'; // janeiro gerado pela rematrícula (plano − taxa), fora da assinatura do Asaas
   if (/^avulsa:/.test(ref)) return 'avulsa';
   if (UNIFORM.test(ref)) return 'avulsa'; // pedido de uniforme pela Área do Atleta (migração 079): cobrança avulsa
+  if (PENEIRA.test(ref)) return 'peneira'; // inscrição na peneira (migração 128): sem atleta cadastrado, fora das mensalidades
   if (subscription) return 'mensalidade';
   return null; // desconhecida: não grava tipo (não sobrescreve o que já houver)
 }
@@ -34,3 +36,5 @@ export const reenrollmentId = ref => REENROLL.exec(String(ref || ''))?.[1] || nu
 export const januaryReenrollmentId = ref => JANUARY.exec(String(ref || ''))?.[1] || null;
 // Pedido de uniforme ("uniforme:<pedido>", função uniform-order)
 export const uniformOrderId = ref => UNIFORM.exec(String(ref || ''))?.[1] || null;
+// Inscrição na peneira ("peneira:<inscrição>", função peneira, migração 128)
+export const peneiraRef = ref => PENEIRA.exec(String(ref || ''))?.[1] || null;

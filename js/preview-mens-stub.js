@@ -74,7 +74,7 @@
   function query(table) {
     let rows = table === 'athletes' ? null : (DB[table] || []).slice(), single = false;
     const q = {
-      select() { return q; }, order() { return q; }, limit() { return q; }, in() { return q; }, gte() { return q; }, lte() { return q; }, lt() { return q; }, not() { return q; },
+      select() { return q; }, order() { return q; }, limit() { return q; }, in() { return q; }, gte() { return q; }, lte() { return q; }, lt() { return q; }, not() { return q; }, or() { return q; },
       eq(col, v) { if (rows) rows = rows.filter(r => r[col] === v); else single = v; return q; },
       maybeSingle() { if (table === 'athletes') return result({ cpf: '000.000.000-00', email: 'exemplo@exemplo.com', parent_cpf: '000.000.000-00', parent_email: 'responsavel@exemplo.com', full_name: '', phone: '', parent_name: '', parent_phone: '' }); return result(rows[0] || null); },
       single() { return q.maybeSingle(); },

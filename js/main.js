@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { earnings: () => renderEarnings(), overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { earnings: () => renderEarnings(), overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, peneira: renderPeneira, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 let navLastPage = '';
 function renderNav() {

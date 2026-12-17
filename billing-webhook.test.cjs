@@ -13,7 +13,7 @@ const source = stripTypeScriptTypes(fs.readFileSync(`${__dirname}/supabase/funct
 
 function harness(failures = [], paymentExtra = {}) {
   const state = { events: new Map(), payments: new Map(), subscriptions: new Map(), invoices: new Map(), pixAuthorizations:new Map(), provider:new Map(), remote:new Map(), lastPayment:null, lookups:[], packageActivations:[], packagePayments:new Set(), policyVersions: [], failures: [...failures], attempts: [], beforeWrite: null };
-  state.rpcs = []; state.uniformOrders = new Map();
+  state.rpcs = []; state.uniformOrders = new Map(); state.peneira = [];
   const admin = { rpc(name, args) { state.rpcs.push([name, args]); return { throwOnError: () => Promise.resolve({ data: 'paid', error: null }) }; },
   from(table) {
     const query = { op: 'select', value: null, filters: {}, throwing: false,
@@ -88,7 +88,8 @@ function harness(failures = [], paymentExtra = {}) {
     const body=state.provider.get(key);if(!body)throw new Error(`Unexpected provider lookup ${url}`);return new Response(JSON.stringify(body),{status:200});};
   vm.runInNewContext(source, { Response, Request, fetch:providerFetch, safeEqual: guard.safeEqual, ...kindModule, Date, AbortSignal, createClient: () => admin, mergePayment: (...args) => mergeModule.then(m => m.mergePayment(...args)),
     applyPixAutomaticEvent:(...args)=>pixModule.then(m=>m.applyPixAutomaticEvent(...args)),finishReplacement:(...args)=>replaceModule.then(m=>m.finishReplacement(...args)),
-    activatePackage:async args=>{state.packageActivations.push(args.paymentId);return {handled:false};},PACKAGE_PAID:new Set(['RECEIVED','CONFIRMED','RECEIVED_IN_CASH']),
+    activatePackage:async args=>{state.packageActivations.push(args.paymentId);return {handled:false};},
+    settlePeneira:async args=>{state.peneira.push([args.paymentId,args.cents]);if(state.peneiraFail)throw new Error('boom');},peneiraStore:()=>({}),peneiraMail:null,PACKAGE_PAID:new Set(['RECEIVED','CONFIRMED','RECEIVED_IN_CASH']),
     firstPaymentContext:(...args)=>pixModule.then(m=>m.firstPaymentContext(...args)),reconcileFirstPayment:(...args)=>pixModule.then(m=>m.reconcileFirstPayment(...args)),
     Deno: { env: { get: key => env[key] }, serve: handler => { handle = handler; } } });
   const event = { id: 'evt-test', event: 'PAYMENT_RECEIVED', payment: { id: 'pay-test', value: 105.9, status: 'RECEIVED', paymentDate: '2026-10-12', ...paymentExtra } };
@@ -417,4 +418,17 @@ test('a uniform order Pix (uniforme:<pedido>) never queries the Pix Automático 
  const pending=harness([],{externalReference:`uniforme:${order}`,status:'PENDING'});
  await pending.send('test-secret',{id:'evt-new',event:'PAYMENT_CREATED',payment:{id:'pay-new',value:105.9,status:'PENDING',externalReference:`uniforme:${order}`}});
  assert.deepEqual(pending.state.rpcs,[],'pending does nothing');
+});
+test('a peneira Pix (peneira:<inscrição>) never queries the Pix Automático API, gets its own kind and confirms the inscription only when paid',async()=>{
+ const ref='peneira:bbbbbbbb-0000-4000-8000-000000000001';
+ const h=harness([],{pixTransaction:'tx-peneira',billingType:'PIX',externalReference:ref,value:12});
+ assert.equal((await h.send('test-secret',{id:'evt-pen',event:'PAYMENT_RECEIVED',payment:{id:'pay-test',value:12,status:'RECEIVED',pixTransaction:'tx-peneira',externalReference:ref}})).status,200);
+ assert.ok(!h.state.lookups.some(url=>url.includes('/pix/')),'peneira payments must not hit the Pix Automático API (403 in production)');
+ const p=h.state.payments.get('pay-test');assert.equal(p.kind,'peneira');assert.equal(p.athlete_id,null);
+ assert.deepEqual(JSON.parse(JSON.stringify(h.state.peneira)),[['pay-test',1200]]);
+ const pending=harness([],{externalReference:ref,status:'PENDING'});
+ await pending.send('test-secret',{id:'evt-pen-new',event:'PAYMENT_CREATED',payment:{id:'pay-new',value:12,status:'PENDING',externalReference:ref}});
+ assert.deepEqual(pending.state.peneira,[]);
+ const failing=harness([],{externalReference:ref});failing.state.peneiraFail=true;
+ assert.equal((await failing.send()).status,200,'a falha da peneira (banco ou e-mail) não derruba o aviso');
 });
