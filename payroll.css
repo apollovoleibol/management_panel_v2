@@ -131,3 +131,11 @@ label.pr-item:hover{background:var(--surface-2)}
 .pb-det summary{cursor:pointer;color:var(--info);font-weight:600}
 .pb-det ul{margin:6px 0 0;padding-left:18px;display:grid;gap:3px;color:var(--ink-2)}
 @media (max-width:620px){.pb-row{grid-template-columns:minmax(0,1fr) 54px}.pb-res{grid-column:1;text-align:left;max-width:none}.pb-pct{grid-row:1;grid-column:2}}
+
+/* Folha do Marketing (migração 126) */
+.pr-rate[data-area="marketing"] .pr-rate-f{align-items:end}
+.pr-rate-mk{align-self:center}
+.pr-add-staff{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0 10px}
+.pr-add-staff .field{min-width:240px}
+.earn-tbl td:nth-child(3){max-width:420px}
+#earnMonth{max-width:220px}

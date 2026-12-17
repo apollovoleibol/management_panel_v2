@@ -121,6 +121,7 @@ function mkCampaignList() {
     return `<article class="mk-card"><div class="mk-card-h"><div><b>${esc(c.name)}</b><div class="hint">${c.starts_on ? `${fmtDate(parseLocal(c.starts_on))}${c.ends_on ? ' a ' + fmtDate(parseLocal(c.ends_on)) : ''}` : 'Sem período'}</div></div><span class="tag nodot ${c.status === 'ativa' ? 'st-ok' : c.status === 'encerrada' ? 'st-cancelado' : 'st-info'}">${esc(c.status)}</span></div>
       ${c.goal ? `<p class="small muted">${esc(c.goal)}</p>` : ''}
       <div class="mk-budget"><div class="hint">Orçamento de IA: ${budget > 0 ? `${mkBrl(spent)} de ${mkBrl(budget)}` : `${mkBrl(spent)} usados · sem limite`}</div>${budget > 0 ? `<div class="mk-bar ${pct >= 90 ? 'hot' : ''}"><i style="width:${pct}%"></i></div>` : ''}</div>
+      ${c.fee_cents > 0 ? `<div class="hint">Valor combinado: <b>${esc(mkPriceLabel({ price_cents: c.fee_cents }))}</b>${USERS.find(u => u.id === c.assignee_id) ? ` · ${esc(USERS.find(u => u.id === c.assignee_id).name)}` : ''}</div>` : ''}
       <div class="mk-card-f"><span class="hint">${posts.length} post(s) · ${pieces.length} peça(s)</span><span><button class="btn sm" data-mk="campaign-edit" data-id="${c.id}" data-edit>${icon('edit')} Editar</button> <button class="btn sm primary" data-mk="piece-new" data-campaign="${c.id}" data-edit>${icon('sparkle')} Criar peça</button></span></div></article>`;
   }).join('')}</div>`;
 }
@@ -156,6 +157,7 @@ function mkCampaignForm(id) {
     <div class="row2"><div class="field"><label for="mkcStart">Início</label><input class="input" type="date" id="mkcStart" value="${esc(c.starts_on || '')}"></div><div class="field"><label for="mkcEnd">Fim</label><input class="input" type="date" id="mkcEnd" value="${esc(c.ends_on || '')}"></div></div>
     <div class="row2"><div class="field"><label for="mkcBudget">Orçamento de IA (R$)</label><input class="input" type="number" min="0" step="0.5" id="mkcBudget" value="${Number(c.ai_budget_brl) || 0}"><span class="hint">0 = sem limite. Ao esgotar, a geração por IA é recusada.</span></div>
       <div class="field"><label for="mkcSt">Situação</label><select class="select" id="mkcSt">${['planejada', 'ativa', 'encerrada'].map(s => `<option ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>
+    ${mkCampaignFeeFields(c)}
     <div class="banner warn" id="mkcErr" hidden></div></form>
   <div class="d-foot">${id ? `<button class="btn danger left" data-mk="campaign-del" data-id="${id}">${icon('trash')} Excluir</button>` : ''}<button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-mk="campaign-save" data-id="${id || ''}">Salvar</button></div>`);
 }
@@ -164,9 +166,26 @@ async function mkSaveCampaign(id) {
     ai_budget_brl: Math.max(0, Number($('#mkcBudget').value) || 0), status: $('#mkcSt').value };
   if (row.name.length < 2) return mkDialogErr('mkcErr', 'Informe o nome da campanha.');
   if (row.starts_on && row.ends_on && row.ends_on < row.starts_on) return mkDialogErr('mkcErr', 'O fim não pode ser antes do início.');
+  if (mkIsAdmin() && $('#mkcFee')) {
+    const fee = mkParseBrl($('#mkcFee').value), who = $('#mkcWho').value || null;
+    if (Number.isNaN(fee)) return mkDialogErr('mkcErr', 'Valor combinado inválido. Use, por exemplo, 800,00.');
+    if (fee > 0 && !who) return mkDialogErr('mkcErr', 'Escolha quem é o responsável pelo valor combinado.');
+    Object.assign(row, { fee_cents: fee, assignee_id: who });
+  }
   const { error } = await (id ? mkDb().from('marketing_campaigns').update(row).eq('id', id) : mkDb().from('marketing_campaigns').insert(row));
   if (error) return mkDialogErr('mkcErr', mkErr(error));
   closeDialog(); toast('Campanha salva.'); await mkLoad(true);
+}
+
+// Valor combinado da campanha (migração 126): só a administração define; entra na folha quando a campanha é encerrada
+function mkCampaignFeeFields(c) {
+  const fee = c.fee_cents != null ? (c.fee_cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+  const who = USERS.find(u => u.id === c.assignee_id);
+  if (!mkIsAdmin()) return c.fee_cents > 0 ? `<p class="hint">Valor combinado: <b>${esc(mkPriceLabel({ price_cents: c.fee_cents }))}</b>${who ? ` · ${esc(who.name)}` : ''}. Só a administração altera.</p>` : '';
+  const people = USERS.filter(u => u.role === 'Marketing' && u.active !== false || u.id === c.assignee_id);
+  return `<div class="row2"><div class="field"><label for="mkcWho">Responsável pela campanha</label><select class="select" id="mkcWho"><option value="">Ninguém</option>${people.map(u => `<option value="${u.id}" ${u.id === c.assignee_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="mkcFee">Valor combinado (R$)</label><input class="input" id="mkcFee" inputmode="decimal" placeholder="Ex.: 800,00" value="${esc(fee)}"></div></div>
+    <p class="hint" style="margin-top:-6px">Ao encerrar a campanha, o valor entra na Folha de pagamento do responsável para revisão. Peças marcadas como "incluída na campanha" não têm valor próprio.</p>`;
 }
 
 /* ═══════════ Estúdio: arquivos e lista de peças ═══════════ */

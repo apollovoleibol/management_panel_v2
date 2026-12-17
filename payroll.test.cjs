@@ -15,6 +15,7 @@ function scope(){
   const TODAY=new Date(2026,10,9), CUR_MONTH='2026-11';
   var COACHES=[], COACH_ITEMS=[], SESSIONS=[], PAYOUTS={}, TEAMS=[];
   const coachOf=id=>COACHES.find(c=>c.id===id), teamOf=id=>TEAMS.find(t=>t.id===id);
+  var PAY_STAFF=[]; const payPeople=()=>[...COACHES,...PAY_STAFF], payPerson=id=>coachOf(id)||PAY_STAFF.find(p=>p.id===id);
   ${itemValue}`,ctx);
  vm.runInContext(fs.readFileSync('js/payroll.js','utf8'),ctx);
  ctx.TEAMS=[{id:'t1',name:'Equipe Feminino',schedule:[{day:2,start:'18:00',end:'19:30'}]}];
@@ -63,3 +64,28 @@ test('podium prize (118): its own line, pending blocks payment, approved adds th
  assert.equal(r.state,'review');assert.equal(r.total,19500);
  c.COACH_ITEMS[1].status='aprovado';r=c.payCoach('c2','2026-10');
  assert.equal(r.state,'ready');assert.equal(r.sum(r.podiums),15000);assert.equal(r.total,19500);});
+
+test('marketing (126): peça aprovada conta sem hora-aula, sem bonificação e sem treinos do app',()=>{const c=scope();
+ c.PAY_STAFF=[{id:'m1',name:'Marina Social',area:'marketing',rate:0,daily:0,pix:''}];
+ c.SESSIONS=[{coach:'m1',teamId:'t1',date:'2026-10-06',hours:1}];
+ c.COACH_ITEMS=[item({coach:'m1',type:'peca',desc:'Peça: Convocação',hours:0,amount:15000,status:'aprovado',teamId:null}),
+   item({coach:'m1',type:'campanha',desc:'Campanha: Peneira',hours:0,amount:80000,status:'pendente',teamId:null})];
+ const r=c.payCoach('m1','2026-10');
+ assert.equal(r.mk,true); assert.equal(r.bonus,null); assert.equal(r.all.filter(i=>i.app).length,0);
+ assert.equal(r.pieces.length,1); assert.equal(r.campaigns.length,1);
+ assert.equal(r.total,95000); assert.equal(r.state,'review');
+ c.COACH_ITEMS[1].status='aprovado'; assert.equal(c.payCoach('m1','2026-10').state,'ready');
+ assert.ok(vm.runInContext("payPeople().some(p=>p.id==='m1')",c));
+});
+test('marketing (126): a folha mostra Técnicos e Marketing separados e o CSV tem a coluna Área',()=>{
+ const src=fs.readFileSync('js/payroll.js','utf8');
+ assert.match(src,/PAY_AREAS = \[\['coach', 'Técnicos'/); assert.match(src,/\['Área', 'Pessoa', 'Data'/); assert.match(src,/folha-\$\{key\}\.csv/);
+ const sql=fs.readFileSync('supabase/migrations/126_folha_marketing.sql','utf8');
+ assert.match(sql,/if v_model = 'coach' then\s+v_bonus := private\.v2_coach_bonus/);
+ assert.match(sql,/case when v_model = 'marketing' then 'Folha marketing' else 'Folha técnica' end/);
+ assert.match(sql,/coalesce\(p\.price_cents, 0\) <= 0 or p\.in_campaign_fee/);
+ assert.match(sql,/after update of approval_status on public\.marketing_pieces/);
+ assert.match(sql,/Só a administração define o responsável e o valor combinado/);
+ assert.ok(fs.existsSync('supabase/migrations/ROLLBACK_126.sql')&&fs.existsSync('supabase/migrations/VERIFY_126.sql'));
+ assert.match(fs.readFileSync('js/finance-year.js','utf8'),/r\.cat !== 'Folha marketing'/);
+});
