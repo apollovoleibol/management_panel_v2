@@ -158,7 +158,7 @@ test('peça pronta: valor em reais vira centavos e valores inválidos são recus
 });
 
 test('peça pronta: arquivos conferidos por formato, tipo e tamanho', () => {
-  const img = { type: 'image/png', size: 1e6 }, mp4 = { type: 'video/mp4', size: 30e6 }, mov = { type: 'video/quicktime', size: 1e6 };
+  const img = { type: 'image/png', size: 1e6 }, mp4 = { type: 'video/mp4', size: 15e6 }, mov = { type: 'video/quicktime', size: 1e6 };
   assert.equal(C.mkExtFilesProblem('feed', [img]), '');
   assert.match(C.mkExtFilesProblem('feed', []), /Escolha/);
   assert.match(C.mkExtFilesProblem('feed', [img, img]), /Carrossel/);
@@ -168,7 +168,10 @@ test('peça pronta: arquivos conferidos por formato, tipo e tamanho', () => {
   assert.equal(C.mkExtFilesProblem('video', [mov]), '');
   assert.match(C.mkExtFilesProblem('video', [img]), /MP4/);
   assert.match(C.mkExtFilesProblem('story', [mp4]), /Vídeo/);
-  assert.match(C.mkExtFilesProblem('feed', [{ type: 'image/png', size: 51 * 1024 * 1024 }]), /50 MB/);
+  // 127: imagem grande passa (o navegador reduz para 5 MB); acima de 60 MB, não; vídeo até 20 MB
+  assert.equal(C.mkExtFilesProblem('feed', [{ type: 'image/png', size: 51 * 1024 * 1024 }]), '');
+  assert.match(C.mkExtFilesProblem('feed', [{ type: 'image/png', size: 61 * 1024 * 1024 }]), /60 MB/);
+  assert.match(C.mkExtFilesProblem('video', [{ type: 'video/mp4', size: 21 * 1024 * 1024 }]), /20 MB/);
   assert.match(C.mkExtFilesProblem('feed', [{ type: 'application/pdf', size: 10 }]), /PNG/);
 });
 
@@ -190,4 +193,48 @@ test('migração 125: valor obrigatório no envio e travado depois, layout opcio
   assert.match(sql, /A aprovação não altera o valor/);
   assert.match(sql, /file_size_limit = 52428800/);
   assert.ok(fs.existsSync(__dirname + '/supabase/migrations/ROLLBACK_125.sql') && fs.existsSync(__dirname + '/supabase/migrations/VERIFY_125.sql'));
+});
+
+// Codificador falso: o tamanho cresce com a área e a qualidade, como num JPEG de verdade
+const fakeIo = log => ({
+  decode: async b => ({ w: b.w, h: b.h }),
+  encode: async (img, w, h, q) => { log.push([w, h, q]); return { size: Math.round(w * h * q * 1.2), type: 'image/jpeg' }; },
+});
+test('127: imagem pequena sobe como está; grande é reduzida até caber em 5 MB, primeiro pela qualidade', async () => {
+  const log = [], small = { size: 900e3, type: 'image/png', w: 1080, h: 1350 };
+  assert.equal(await C.mkFitImage(small, 5 * 1024 * 1024, {}, fakeIo(log)), small); assert.equal(log.length, 0);
+  const big = { size: 40e6, type: 'image/png', w: 6000, h: 4000 };
+  const out = await C.mkFitImage(big, 5 * 1024 * 1024, {}, fakeIo(log));
+  assert.ok(out.size <= 5 * 1024 * 1024); assert.equal(out.type, 'image/jpeg');
+  assert.equal(Math.max(log[0][0], log[0][1]), 4096, 'nunca passa de 4096 px no lado maior');
+  assert.ok(log.slice(0, 3).every(([w]) => w === log[0][0]), 'baixa a qualidade antes de baixar a resolução');
+  assert.ok(log.every(([, , q]) => q >= 0.6));
+});
+test('127: prévia de até 500 KB com no máximo 1080 px; WEBP e HEIC grandes viram JPEG', async () => {
+  const log = [], out = await C.mkFitImage({ size: 3e6, type: 'image/webp', w: 1080, h: 1920 }, 500 * 1024, { maxSide: 1080 }, fakeIo(log));
+  assert.ok(out.size <= 500 * 1024); assert.ok(log.every(([w, h]) => Math.max(w, h) <= 1080));
+  const heic = await C.mkFitImage({ size: 2e6, type: 'image/heic', w: 800, h: 600 }, 5 * 1024 * 1024, {}, fakeIo([]));
+  assert.equal(heic.type, 'image/jpeg', 'formato fora da lista é convertido mesmo se for pequeno');
+  await assert.rejects(C.mkFitImage({ size: 9e9, type: 'image/png', w: 100, h: 100 }, 10, {}, fakeIo([])), /reduzir/);
+});
+test('127: depois de apagado o original, a tela mostra e baixa só a prévia; aviso do prazo', () => {
+  const p = { export_paths: ['pieces/a/1.png'], preview_paths: ['previews/a/1.jpg'], originals_expire_at: null, originals_purged_at: null };
+  assert.deepEqual([...C.mkShownPaths(p)], ['pieces/a/1.png']); assert.equal(C.mkThumbPath(p), 'previews/a/1.jpg');
+  assert.equal(C.mkMediaNote(p), '');
+  assert.match(C.mkMediaNote({ ...p, originals_expire_at: '2027-01-20T12:00:00Z' }, new Date('2027-01-01')), /apagado em 20\/01/);
+  const gone = { ...p, originals_purged_at: '2027-01-21T12:00:00Z' };
+  assert.deepEqual([...C.mkShownPaths(gone)], ['previews/a/1.jpg']); assert.match(C.mkMediaNote(gone), /Original apagado em 21\/01/);
+  assert.equal(C.mkThumbPath({ export_paths: ['pieces/b/1.png'] }), 'pieces/b/1.png');
+});
+test('127: migração trava as colunas da prévia, prazo só ao publicar e bucket de 20 MB', () => {
+  const sql = fs.readFileSync(__dirname + '/supabase/migrations/127_midia_leve.sql', 'utf8');
+  assert.match(sql, /new\.preview_paths := old\.preview_paths/);
+  assert.match(sql, /m\.status = 'publicado'/); assert.match(sql, /interval '30 days'/);
+  assert.match(sql, /x not like 'previews\/' \|\| p_piece::text/);
+  assert.match(sql, /originals_expire_at > now\(\)/);
+  assert.match(sql, /file_size_limit = 20971520/);
+  assert.ok(fs.existsSync(__dirname + '/supabase/migrations/ROLLBACK_127.sql') && fs.existsSync(__dirname + '/supabase/migrations/VERIFY_127.sql'));
+  const ui = fs.readFileSync(__dirname + '/js/marketing-pronta.js', 'utf8') + fs.readFileSync(__dirname + '/js/marketing.js', 'utf8');
+  assert.doesNotMatch(ui, /50&nbsp;MB/); assert.match(ui, /mkFitImage\(files\[i\], MK_IMG_MAX_MB \* MB\)/); assert.match(ui, /mkFitImage\(blobs\[i\], MK_IMG_MAX_MB \* MB\)/);
+  assert.match(ui, /\.\.\.\(p\.preview_paths \|\| \[\]\)/, 'excluir a peça apaga também a prévia');
 });

@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.45.0 · Arquivos leves no Estúdio (16/12/2026)
+
+- **Imagens até 5 MB:** ao enviar uma peça pronta (ou mandar uma peça do Estúdio para aprovação), o Huddle reduz e comprime no próprio navegador as imagens acima de 5 MB, antes de subir. Aceita imagens de até 60 MB na entrada. Transparência vira fundo branco.
+- **Vídeo até 20 MB**, sem compressão. O bucket do Supabase passa a recusar qualquer arquivo acima de 20 MB.
+- **Prévia de até 500 KB:** ao aprovar, a administração gera uma prévia leve de cada arquivo (no vídeo, um quadro do vídeo). As miniaturas usam a prévia.
+- **Original apagado 30 dias depois de publicado:** quando o post ligado à peça fica "Publicado", o original passa a ter prazo e a peça avisa a data. Vencido o prazo, o original é apagado na próxima vez que a administração abrir o Estúdio, e fica só a prévia. Peça nunca publicada mantém o original.
+- Excluir uma peça apaga também a prévia. Banco: migração 127.
+
 ## v2.44.0 · Folha de pagamento com o Marketing (16/12/2026)
 
 - **Folha dos técnicos vira Folha de pagamento**, com Técnicos e Marketing em quadros separados. O fechamento continua em 3 passos (revisar, pagar, pago).

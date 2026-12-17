@@ -50,6 +50,7 @@ async function mkLoad(force = false) {
   } catch (e) { MK.error = mkErr(e); }
   MK.loading = false;
   if (['marketing', 'studio'].includes(S.page)) render();
+  if (!MK.error && typeof mkMediaSweep === 'function') mkMediaSweep(); // prévias e limpeza dos originais (127)
 }
 function mkPricing() {
   const latest = kind => MK.pricing.filter(r => r.kind === kind).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))[0] || {};
@@ -387,7 +388,7 @@ async function mkSubmit() {
   try {
     if (!await mkSavePiece(true)) throw new Error('Salve a peça antes de enviar.');
     const blobs = await mkExportBlobs(), stamp = Date.now(), paths = [];
-    for (let i = 0; i < blobs.length; i++) { const p = `pieces/${ed.id}/${stamp}-${i + 1}.png`; await mkUploadBlob(p, blobs[i], 'image/png'); paths.push(p); }
+    for (let i = 0; i < blobs.length; i++) { const b = await mkFitImage(blobs[i], MK_IMG_MAX_MB * MB), p = `pieces/${ed.id}/${stamp}-${i + 1}.${mkBlobExt(b)}`; await mkUploadBlob(p, b, b.type); paths.push(p); }
     const { error } = await mkDb().from('marketing_pieces').update({ ...price, export_paths: paths }).eq('id', ed.id);
     if (error) throw error;
     const sent = await mkDb().from('marketing_pieces').update({ approval_status: 'em_aprovacao' }).eq('id', ed.id);
@@ -418,7 +419,8 @@ async function mkDecide(approved, pieceId) {
   }
   const { error } = await mkDb().from('marketing_pieces').update({ approval_status: approved ? 'aprovada' : 'reprovada', review_note: approved ? null : note }).eq('id', id);
   if (error) return toast(mkErr(error), true);
-  toast(approved ? 'Peça aprovada.' : 'Peça reprovada.'); await mkLoad(true);
+  toast(approved ? 'Peça aprovada. Gerando a prévia leve…' : 'Peça reprovada.'); await mkLoad(true);
+  if (approved) { try { if (await mkMakePreview(mkPiece(id))) await mkLoad(true); } catch (e) { toast('A peça foi aprovada, mas a prévia leve não foi gerada agora: ' + mkErr(e) + '. O Huddle tenta de novo na próxima abertura do Estúdio.', true); } }
   if (pieceId) { closeDialog(); mkExtView(id); } else mkOpenPiece(id);
 }
 function mkNewVersion() {
@@ -431,7 +433,8 @@ async function mkDeletePiece() {
   if (!await confirmBox({ title: 'Excluir a peça?', text: `“${esc(ed.title)}” e seus arquivos serão removidos. Posts ligados continuam, sem peça.`, ok: 'Excluir', danger: true })) return;
   const { error } = await mkDb().from('marketing_pieces').delete().eq('id', ed.id);
   if (error) return toast(mkErr(error), true);
-  if (ed.export_paths?.length) mkDb().storage.from('marketing').remove(ed.export_paths);
+  const files = [...(ed.export_paths || []), ...(mkPiece(ed.id)?.preview_paths || [])];
+  if (files.length) mkDb().storage.from('marketing').remove(files);
   MK.ed = null; toast('Peça excluída.'); await mkLoad(true); render();
 }
 

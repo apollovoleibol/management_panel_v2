@@ -22,5 +22,5 @@ test('páginas carregam a versão e a checagem; o service worker não guarda o v
     assert.ok(h.indexOf(pre + 'version.js') > -1 && h.indexOf(pre + 'version.js') < h.indexOf(pre + 'update-check.js'), f);
   }
   assert.match(fs.readFileSync('sw.js', 'utf8'), /endsWith\('\/version\.js'\)/);
-  assert.match(fs.readFileSync('js/version.js', 'utf8'), /v2\.44\.0/);
+  assert.match(fs.readFileSync('js/version.js', 'utf8'), /v2\.45\.0/);
 });

@@ -440,7 +440,8 @@ async function mkPrepareUpload(file, max = 1600) {
 
 /* ─── Peça pronta (feita fora do Estúdio) e valor do trabalho (migração 125) ─── */
 const MK_EXT_FORMATS = { ...Object.fromEntries(Object.entries(MK_FORMATS).map(([k, f]) => [k, f.label])), video: 'Vídeo' };
-const MK_EXT_MAX_MB = 50;
+// Limites (127): imagem entra com até 60 MB e o navegador reduz para até 5 MB; vídeo vai como está, até 20 MB (limite do bucket)
+const MK_IMG_MAX_MB = 5, MK_IMG_IN_MB = 60, MK_VIDEO_MAX_MB = 20, MK_PREVIEW_KB = 500, MB = 1024 * 1024;
 const MK_EXT_IMAGE = ['image/png', 'image/jpeg', 'image/webp'], MK_EXT_VIDEO = ['video/mp4', 'video/quicktime'];
 // "150", "150,5", "1.250,00", "R$ 80" → centavos; vazio → null; inválido → NaN
 function mkParseBrl(s) {
@@ -454,19 +455,55 @@ function mkParseBrl(s) {
 function mkExtFilesProblem(format, files) {
   const n = files.length;
   if (!n) return 'Escolha o arquivo da peça.';
-  const big = files.find(f => f.size > MK_EXT_MAX_MB * 1024 * 1024);
-  if (big) return `Cada arquivo pode ter até ${MK_EXT_MAX_MB} MB.`;
   if (format === 'video') {
     if (n !== 1 || !MK_EXT_VIDEO.includes(files[0].type)) return 'Vídeo: envie um único arquivo MP4 ou MOV.';
+    if (files[0].size > MK_VIDEO_MAX_MB * MB) return `O vídeo pode ter até ${MK_VIDEO_MAX_MB} MB. Exporte em resolução menor (1080p) e tente de novo.`;
     return '';
   }
   if (files.some(f => !MK_EXT_IMAGE.includes(f.type))) return 'Use imagens PNG, JPG ou WEBP. Para vídeo, escolha o formato Vídeo.';
+  if (files.some(f => f.size > MK_IMG_IN_MB * MB)) return `Cada imagem pode ter até ${MK_IMG_IN_MB} MB. O Huddle reduz para até ${MK_IMG_MAX_MB} MB antes de enviar.`;
   if (format === 'carousel') return n > 10 ? 'O carrossel pode ter até 10 imagens.' : '';
   return n > 1 ? 'Este formato aceita uma imagem. Para várias, escolha Carrossel.' : '';
 }
+/* ─── Arquivos leves (127) ─── */
+// Reduz uma imagem até caber em maxBytes: primeiro baixa a qualidade do JPEG (até 0,6), depois a resolução (−20% por vez).
+// Imagem que já cabe e é PNG/JPG/WEBP volta como está. Transparência vira fundo branco. io troca o canvas nos testes.
+const MK_IMG_IO = {
+  async decode(blob) { const bmp = await createImageBitmap(blob); return { w: bmp.width, h: bmp.height, src: bmp }; },
+  encode(img, w, h, q) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img.src, 0, 0, w, h);
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Imagem inválida.')), 'image/jpeg', q));
+  },
+};
+async function mkFitImage(blob, maxBytes, { maxSide = 4096 } = {}, io = MK_IMG_IO) {
+  if (blob.size <= maxBytes && MK_EXT_IMAGE.includes(blob.type)) return blob;
+  const img = await io.decode(blob), long = Math.max(img.w, img.h);
+  let side = Math.min(maxSide, long), q = 0.9;
+  for (let i = 0; i < 20 && side >= 160; i++) {
+    const k = side / long, out = await io.encode(img, Math.max(1, Math.round(img.w * k)), Math.max(1, Math.round(img.h * k)), q);
+    if (out.size <= maxBytes) return out;
+    if (q > 0.65) q = Math.round((q - 0.1) * 100) / 100; else side = Math.round(side * 0.8);
+  }
+  throw new Error('Não foi possível reduzir a imagem. Exporte em tamanho menor e tente de novo.');
+}
+const mkBlobExt = b => ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/quicktime': 'mov' })[b.type] || 'bin';
+// Arquivos que a tela mostra e baixa: depois de apagado o original, só a prévia
+const mkShownPaths = p => (p.originals_purged_at ? p.preview_paths : p.export_paths) || [];
+// Miniatura: a prévia leve quando existe
+const mkThumbPath = p => (p.preview_paths || [])[0] || (p.export_paths || [])[0] || '';
+// Aviso do prazo do original: '' sem prazo
+function mkMediaNote(p, now = new Date()) {
+  const d = x => new Date(x).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  if (p.originals_purged_at) return `Original apagado em ${d(p.originals_purged_at)}. Fica só a prévia.`;
+  if (!p.originals_expire_at) return '';
+  return new Date(p.originals_expire_at) <= now ? 'O original será apagado na próxima abertura do Estúdio pela administração. Baixe antes, se precisar.'
+    : `Publicada: o original será apagado em ${d(p.originals_expire_at)}. Baixe antes, se precisar.`;
+}
+
 // Valor que aparece na peça: "R$ 150,00", "Sem cobrança", "Incluída na campanha" ou ''
 const mkPriceLabel = p => p.in_campaign_fee ? 'Incluída na campanha' : p.price_cents == null ? '' : p.price_cents === 0 ? 'Sem cobrança'
   : 'R$ ' + (p.price_cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-if (typeof module !== 'undefined') module.exports = { MK_EXT_FORMATS, mkParseBrl, mkExtFilesProblem, mkPriceLabel, MK_FORMATS, MK_FONTS, MK_LOGOS, MK_BRUSHES, MK_COLORS, mkEstimate, mkBrl, mkRange, mkTok, mkLines, mkFitSize, mkSlideHtml, mkValidate, mkNewSlide, mkApplyLayout, mkDefaults,
+if (typeof module !== 'undefined') module.exports = { MK_EXT_FORMATS, mkParseBrl, mkExtFilesProblem, mkPriceLabel, mkFitImage, mkShownPaths, mkThumbPath, mkMediaNote, mkBlobExt, MK_FORMATS, MK_FONTS, MK_LOGOS, MK_BRUSHES, MK_COLORS, mkEstimate, mkBrl, mkRange, mkTok, mkLines, mkFitSize, mkSlideHtml, mkValidate, mkNewSlide, mkApplyLayout, mkDefaults,
   mkPos, mkRectU, mkSetRectU, mkPressureAt, mkStampAlpha, mkSimplify, mkDuotonePixels, mkRgb, mkLum, mkIsDark, mkClone, mkImgKey, mkBrushKey, mkTreatDefault, MK_BMP };
