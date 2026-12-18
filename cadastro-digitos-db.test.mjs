@@ -41,6 +41,15 @@ assert.deepEqual(Object.values((await q(`select cpf, phone from public.athletes 
 assert.equal((await q(`select parent_phone from public.athletes where full_name = 'Digitos'`))[0].parent_phone, '41977771111');
 assert.equal((await q(`select has_function_privilege('anon', 'private.normalize_athlete_docs()', 'execute') a`))[0].a, false);
 
+// 130: o perfil logado (sem permissão nas funções private) grava direto na tabela e o gatilho ainda converte
+await mig('130_cadastro_digitos_permissao.sql');
+await db.exec(`grant usage on schema public to authenticated; grant select, insert, update on public.athletes to authenticated`);
+await db.exec(`set role authenticated`);
+await db.exec(`insert into public.athletes(full_name, cpf, phone) values ('Manual', '123.456.789-09', '(41) 98888-7777')`);
+await db.exec(`update public.athletes set parent_phone = '+55 41 97777-6666' where full_name = 'Manual'`);
+await db.exec(`reset role`);
+assert.deepEqual((await q(`select cpf, phone, parent_phone from public.athletes where full_name = 'Manual'`))[0], { cpf: '12345678909', phone: '41988887777', parent_phone: '41977776666' });
+await db.exec(`delete from public.athletes where full_name = 'Manual'`);
 await mig('ROLLBACK_103.sql');
 assert.equal((await q(`select cpf from public.athletes where full_name = 'Formatado'`))[0].cpf, '109.197.999-57', 'a reversão devolve o formato antigo');
 assert.equal((await q(`select count(*)::int n from pg_trigger where tgname = 'a_normalize_docs'`))[0].n, 0);
