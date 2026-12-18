@@ -48,7 +48,7 @@ console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de
   assert.equal(seasonAthleteState(s27, { ...a, created_at: '2027-01-20T12:00:00Z' }, {}, '2027-03-01'), 'out'); // cadastro novo sem pagar
   assert.equal(seasonAthleteState(s27, { ...a, created_at: '2027-01-20T12:00:00Z' }, { a: 'concluida' }, '2027-03-01'), 'active'); // 1ª proporcional paga
   const l = fs.readFileSync('js/live-data.js', 'utf8');
-  for (const t of ['await seasonLoad()', 'logs = cycleLogs;', 'competitions = competitions.filter(c => inCycle(c.scheduled_at))', 'tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at))', "seasonAthleteState(SEASON, a, SEASON_REENROLL)", 'inCycle(i.item_date)']) assert.ok(l.includes(t), 'falta: ' + t);
+  for (const t of ['await seasonLoad()', 'logs = cycleLogs;', 'competitions = competitions.filter(c => inCycle(c.scheduled_at))', 'tryouts = tryouts.filter(b => inCycle(b.scheduled_at) || inCycle(b.created_at))', "seasonAthleteState(SEASON, a, SEASON_REENROLL)", 'inPay(i.item_date)']) assert.ok(l.includes(t), 'falta: ' + t);
   console.log('Painel do Huddle pelo ciclo e rematrícula pendente.');
 }
 

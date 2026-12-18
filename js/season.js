@@ -48,6 +48,14 @@ function seasonAthleteState(season, athlete, reenroll, today) {
   return reenroll[athlete.id] === 'concluida' ? 'active' : 'out';
 }
 
+// Fechamento do ciclo anterior: no ciclo em andamento (não no arquivo nem na prévia), até 31/01 a Folha de pagamento
+// ainda mostra e fecha dezembro do ciclo anterior. Devolve a janela desse mês ou null.
+function seasonCarryWindow(season = SEASON, today = new Date().toLocaleDateString('en-CA', { timeZone: SEASON_TZ })) {
+  if (!season || season.preview || today > season.year + '-01-31') return null;
+  const y = season.year - 1;
+  return { month: y + '-12', start: y + '-12-01', end: y + '-12-31', startTs: y + '-12-01T00:00:00' + SEASON_OFFSET, endTs: season.year + '-01-01T00:00:00' + SEASON_OFFSET };
+}
+
 let SEASON = seasonNormalize(null);
 let SEASON_REENROLL = {};
 

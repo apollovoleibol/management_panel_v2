@@ -307,6 +307,7 @@ let IMPORTS = [{ file: 'recebimentos_tecnofit_agosto.xlsx', at: ymd(addDays(TODA
 /* Pagamentos de técnicos */
 let COACH_ITEMS = [];
 let PAYOUTS = {}; // chave `${coachId}|${yyyy-mm}` → {paidAt}
+let PAY_CARRY_SESSIONS = []; // treinos de dezembro do ciclo anterior, só para a Folha (seasonCarryWindow)
 // Folha do Marketing (migração 126): pessoas pagas por peça ou campanha; os técnicos continuam em COACHES
 let PAY_STAFF = [];
 const payPeople = () => [...COACHES, ...PAY_STAFF];

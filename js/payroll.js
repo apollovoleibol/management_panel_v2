@@ -19,7 +19,7 @@ const payErr = e => /row-level security|permission denied/i.test(e?.message || '
 function payAppSessions(key) {
   const launched = new Set(COACH_ITEMS.filter(i => i.type === 'treino').map(i => `${i.coach}|${i.teamId}|${i.date}`));
   const out = new Map();
-  SESSIONS.filter(s => s.coach && inMonth(s.date, key) && COACHES.some(c => c.id === s.coach)).forEach(s => {
+  [...SESSIONS, ...(typeof PAY_CARRY_SESSIONS !== 'undefined' ? PAY_CARRY_SESSIONS : [])].filter(s => s.coach && inMonth(s.date, key) && COACHES.some(c => c.id === s.coach)).forEach(s => {
     const k = `${s.coach}|${s.teamId}|${s.date}`;
     if (launched.has(k) || out.has(k)) return;
     const team = teamOf(s.teamId), slot = team?.schedule?.find(x => x.day === parseYmd(s.date).getDay());
@@ -51,10 +51,14 @@ function payCoach(cid, key) {
     late: paid ? sessions.length : 0,
     state: paid ? 'paid' : pending.length ? 'review' : live.length && total > 0 ? 'ready' : 'idle' };
 }
-// Abre no mês a fechar: o anterior, enquanto houver técnico sem pagamento; depois, o corrente
+// Abre no mês a fechar: o anterior (ou dezembro do ciclo anterior, até 31/01), enquanto houver técnico sem pagamento;
+// depois, o corrente. Na virada antecipada (dezembro já no ciclo seguinte), dezembro é o mês corrente.
 function payDefaultMonth() {
   const prev = monthKey(new Date(TODAY.getFullYear(), TODAY.getMonth() - 1, 1));
-  return payPeople().some(c => ['review', 'ready'].includes(payCoach(c.id, prev).state)) ? prev : CUR_MONTH;
+  const carry = typeof seasonCarryWindow === 'function' ? seasonCarryWindow()?.month : null;
+  const open = [prev, carry].filter(Boolean).find(k => payPeople().some(c => ['review', 'ready'].includes(payCoach(c.id, k).state)));
+  if (open) return open;
+  return carry && carry === monthKey(TODAY) ? carry : CUR_MONTH;
 }
 const PAY_MIN_MONTH = () => monthKey(new Date(TODAY.getFullYear(), TODAY.getMonth() - 11, 1));
 

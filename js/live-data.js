@@ -162,6 +162,10 @@ async function liveLoadPanel(forceHeavy = true) {
     // Ciclo: cada evento pertence ao ciclo da sua própria data; o que é do cadastro (atletas, equipes) segue como está.
     // Agendamentos de teste valem no ciclo do primeiro contato e no do agendamento.
     const inCycle = v => seasonHas(SEASON, v);
+    // Folha: dezembro do ciclo anterior continua até 31/01 para fechar e pagar (só lançamentos, pagamentos e treinos do app)
+    const carry = typeof seasonCarryWindow === 'function' ? seasonCarryWindow() : null;
+    const inPay = v => inCycle(v) || (!!carry && seasonHas(carry, v));
+    const carryLogs = carry ? logs.filter(l => !inCycle(l.started_at) && seasonHas(carry, l.started_at)) : [];
     const cycleLogs = logs.filter(l => inCycle(l.started_at));
     const cycleLogIds = new Set(cycleLogs.map(l => l.id));
     logs = cycleLogs; attendance = attendance.filter(a => cycleLogIds.has(a.log_id));
@@ -301,6 +305,8 @@ async function liveLoadPanel(forceHeavy = true) {
     SESSIONS = logs.map(l => ({ teamId: l.team_id, coach: l.conducted_by || l.coach_id, startedAt: l.started_at, date: l.started_at.slice(0, 10),
       start: l.started_at.slice(11, 16), hours: (l.duration_minutes || 0) / 60,
       recorded: attendanceByLog.has(l.id), att: attendanceByLog.get(l.id) || {} }));
+    PAY_CARRY_SESSIONS = carryLogs.map(l => ({ teamId: l.team_id, coach: l.conducted_by || l.coach_id, startedAt: l.started_at, date: l.started_at.slice(0, 10),
+      start: l.started_at.slice(11, 16), hours: (l.duration_minutes || 0) / 60, recorded: false, att: {} }));
     // Data e hora no fuso local (scheduled_at vem em UTC); canceladas ficam fora da agenda
     COMPETITIONS.splice(0, COMPETITIONS.length, ...competitions.filter(c => c.status !== 'cancelled').map(c => { const d = new Date(c.scheduled_at); return {
       id: c.id, teamId: c.team_id, name: c.name, date: ymd(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, place: c.venue_name || '',
@@ -326,12 +332,12 @@ async function liveLoadPanel(forceHeavy = true) {
       }
       items.filter(i => i.kind === 'piece' || i.kind === 'campaign').forEach(i => addStaff(i.coach_id));
       PAY_STAFF.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-      COACH_ITEMS = items.filter(i => inCycle(i.item_date)).map(i => ({ id: i.id, coach: i.coach_id, teamId: i.team_id,
+      COACH_ITEMS = items.filter(i => inPay(i.item_date)).map(i => ({ id: i.id, coach: i.coach_id, teamId: i.team_id,
         date: i.item_date, type: ({ training: 'treino', competition: 'competicao', extra: 'extra', piece: 'peca', campaign: 'campanha' })[i.kind], pieceId: i.piece_id || null, campaignId: i.campaign_id || null,
         desc: i.description, hours: Number(i.hours), amount: i.amount_cents,
         status: ({ approved: 'aprovado', rejected: 'reprovado' })[i.status] || 'pendente',
         origin: i.created_by === i.coach_id ? 'Técnico' : 'Manual', podium: !!i.podium_id }));
-      PAYOUTS = Object.fromEntries(payouts.filter(p => inCycle(p.month.slice(0, 10))).map(p => [`${p.coach_id}|${p.month.slice(0, 7)}`,
+      PAYOUTS = Object.fromEntries(payouts.filter(p => inPay(p.month.slice(0, 10))).map(p => [`${p.coach_id}|${p.month.slice(0, 7)}`,
         { paidAt: p.paid_at.slice(0, 10), amount: p.amount_cents }]));
     }
     FIN_MANUAL.splice(0);
