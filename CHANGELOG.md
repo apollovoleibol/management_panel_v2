@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## v2.47.0 · Virada para o ciclo 2027 (17/12/2026)
+
+- **Ciclo 2027 em andamento desde 17/12/2026:** o Huddle e o Manager App passam a abrir no ciclo 2027 para todos. Os dados de 2026 continuam no banco e no arquivo do ciclo 2026 (menu do ciclo, só administração). Aulas experimentais agendadas para datas de 2027 continuam aparecendo.
+- **Recesso até a volta de cada equipe:** fora do período de treinos (Equipes → Horários → Ciclos de treino; sem data própria, 16/01/2027) não há treino da grade na agenda, na chamada, na folha, na bonificação nem no aviso "Amanhã tem treino". Treino extra lançado à mão continua aparecendo.
+- **Treinos de 2026 terminam em 16/12/2026.** As 8 tarefas "Chamada pendente" ainda abertas (21/11 a 16/12) foram canceladas, não concluídas.
+- **Manager App 0.40.0:** atletas do ciclo 2027 só com rematrícula paga ou matrícula nova com a 1ª mensalidade paga (mesma regra do Huddle); tarefa cancelada some das listas; painel e "Hoje" respeitam o recesso.
+- Banco: migração 129.
+
 ## v2.46.0 · Peneira 2027 (17/12/2026)
 
 - **Página pública da peneira** (`peneira.html`), no visual da rematrícula: a pessoa diz se é o atleta (18+) ou o responsável e preenche nome completo, data de nascimento do atleta, WhatsApp, CPF e e-mail (digitado duas vezes). Atleta menor de 18 anos só se inscreve pelo responsável.

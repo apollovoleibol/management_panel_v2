@@ -53,3 +53,12 @@ test('etiquetas da Folha: substituto e reposição', () => {
   assert.deepEqual(JSON.parse(h.run(`JSON.stringify(trainingPayTags('carol', 't1', '2026-11-11'))`)), ['reposição de 06/11', 'substituto (titular: Caio)']);
   assert.deepEqual(JSON.parse(h.run(`JSON.stringify(trainingPayTags('caio', 't1', '2026-11-10'))`)), []);
 });
+
+test('recesso: fora do período de treinos da equipe não há treino da grade; o extra continua (129)', () => {
+  const h = harness({ changes: [{ date: '2026-12-22', kind: 'extra', start: '10:00', end: '11:00' }] });
+  h.run(`globalThis.teamTrainsOn = (t, d) => !(d > '2026-12-16' && d < '2027-01-16')`);
+  assert.equal(h.run(`trainingsOn(TEAMS[0], '2026-12-15').length`), 1, 'último treino de 2026');
+  assert.equal(h.run(`trainingsOn(TEAMS[0], '2026-12-18').length`), 0, 'sexta no recesso');
+  assert.deepEqual(JSON.parse(h.run(`JSON.stringify(trainingsOn(TEAMS[0], '2026-12-22').map(s => s.source))`)), ['extra']);
+  assert.equal(h.run(`trainingsOn(TEAMS[0], '2027-01-19').length`), 1, 'volta em janeiro');
+});

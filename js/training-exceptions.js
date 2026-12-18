@@ -14,7 +14,9 @@ const trSpan = s => toMin(s.end) - toMin(s.start);
 function trainingsOn(team, key) {
   const dow = parseYmd(key).getDay(), changes = team.changes || [];
   const change = changes.find(c => c.date === key && c.kind === 'change');
-  const out = (team.schedule || []).filter(s => s.day === dow).map(s => change
+  // Recesso (fora do período de treinos da equipe, migração 106/129): sem treino da grade; o extra lançado à mão continua
+  const inCycle = typeof teamTrainsOn !== 'function' || teamTrainsOn(team, key);
+  const out = (inCycle ? team.schedule || [] : []).filter(s => s.day === dow).map(s => change
     ? { day: s.day, start: change.start, end: change.end, source: 'change', makeupFor: change.makeupFor, gradeStart: s.start, gradeEnd: s.end }
     : { ...s, source: 'grade' });
   changes.filter(c => c.date === key && c.kind === 'extra')
