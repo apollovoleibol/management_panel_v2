@@ -5,6 +5,7 @@
 - **Ciclo 2027 em andamento desde 17/12/2026:** o Huddle e o Manager App passam a abrir no ciclo 2027 para todos. Os dados de 2026 continuam no banco e no arquivo do ciclo 2026 (menu do ciclo, só administração). Aulas experimentais agendadas para datas de 2027 continuam aparecendo.
 - **Recesso até a volta de cada equipe:** fora do período de treinos (Equipes → Horários → Ciclos de treino; sem data própria, 16/01/2027) não há treino da grade na agenda, na chamada, na folha, na bonificação nem no aviso "Amanhã tem treino". Treino extra lançado à mão continua aparecendo.
 - **Treinos de 2026 terminam em 16/12/2026.** A migração cancela (não conclui) as tarefas ainda abertas, que eram 8 "Chamada pendente" de 21/11 a 16/12 em 17/12. As chamadas liberadas do Manager só mostram treinos a partir de 17/12.
+- **Folha de dezembro/2026:** até 31/01/2027 a Folha de pagamento do ciclo 2027 ainda mostra, fecha e paga dezembro/2026 (lançamentos, pagamentos e treinos registrados no app). Em dezembro ela abre direto em dezembro.
 - **Área do Atleta e agendamento manual:** os próximos treinos e o calendário do teste também respeitam o recesso.
 - **Manager App 0.40.0:** atletas do ciclo 2027 só com rematrícula paga ou matrícula nova com a 1ª mensalidade paga (mesma regra do Huddle); tarefa cancelada some das listas; painel e "Hoje" respeitam o recesso.
 - Banco: migração 129.
