@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.47.2 · Sem cadastro duplicado de quem já foi atleta (18/12/2026)
+
+- **Atletas → Novo atleta:** se o CPF do atleta, ou o nome com a data de nascimento, já está em outro cadastro (ativo ou inativo), a tela não salva. Ela mostra a equipe e a data de entrada do cadastro existente e oferece o botão "Abrir cadastro existente": basta mudar o Status para Ativo, salvar e enviar o link da rematrícula. Antes, um atleta inativado não era achado pelo filtro padrão e acabava cadastrado de novo, sem o histórico.
+- **Banco (migração 131):** qualquer cadastro novo com o CPF do atleta, ou o nome e a data de nascimento, de outro cadastro é recusado, venha do Huddle ou da matrícula depois da aula experimental. Na matrícula do zero, quem já foi atleta é orientado a falar com a secretaria para reativar o cadastro. Reativar um cadastro continua livre.
+- **Cadastro manual pelo atendimento (migração 130, 17/12):** salvar um atleta novo ou editar CPF e telefone dava "permission denied for function athlete_doc_digits" para os perfis que não são administradores. Corrigido.
+
 ## v2.47.1 · Planos: uma opção ligada por frequência (17/12/2026)
 
 - **Mensalidades → Planos:** quando uma equipe tem mais de uma opção ligada com a mesma quantidade de treinos por semana (ex.: três de 1x), a tela avisa em cada linha e não deixa salvar: "3 opções ligadas de 1x por semana. Deixe só uma ligada: para o atleta escolher o dia, marque os dias numa opção só." Antes o aviso só vinha do banco, depois de clicar em Salvar, com uma mensagem difícil de entender.

@@ -629,6 +629,12 @@ function athleteForm(id) {
     finally { $('#faLinkBtn').disabled = !canEdit('finance'); }
   });
 }
+// Mesmo CPF do atleta, ou mesmo nome (sem acento e maiúsculas) e mesma data de nascimento, em qualquer cadastro carregado
+function athleteTwin({ cpf, name, birth }) {
+  const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const doc = digits(cpf);
+  return ATHLETES.find(x => (doc.length === 11 && digits(x.cpf) === doc) || (birth && x.birth === birth && fold(x.name) === fold(name))) || null;
+}
 async function saveAthlete(id) {
   const t = teamOf($('#faTeam').value), minor = isMinorTeam(t), v = i => $('#' + i).value.trim();
   const planSel = $('#faPlan').value, plan = PLANS.find(p => String(p.id) === planSel), exemptReason = planSel.startsWith('isento:') ? planSel.slice(7) : '';
@@ -647,6 +653,17 @@ async function saveAthlete(id) {
   }
   const data = { name: v('faName'), birth: v('faBirth'), email: v('faEmail'), cpf: v('faCpf'), rg: v('faRg'), phone: digits(v('faWpp')), parentName: minor ? v('faResp') : '', parentPhone: minor ? digits(v('faRespWpp')) : '', teamId: t.id, address: v('faAddr'), bank: v('faBank'), active: $('#faStatus').value === 'ativo' };
   if (plan) Object.assign(data, { plan: planLabel(plan), planId: plan.id });
+  // Já foi atleta (ativo ou inativo): não cria um segundo cadastro sem o histórico. O banco também barra (migração 131).
+  const twin = !id && athleteTwin(data);
+  if (twin) {
+    const team = teamOf(twin.teamId)?.name || 'outra equipe';
+    err(`Este atleta já tem cadastro (${team}, desde ${twin.since.split('-').reverse().join('/')}). Não cadastre de novo: abra o cadastro existente, mude o Status para Ativo se estiver Inativo e salve. Depois envie o link da rematrícula.`);
+    const open = document.createElement('button');
+    open.type = 'button'; open.className = 'btn sm'; open.textContent = 'Abrir cadastro existente'; open.style.marginTop = '8px';
+    open.addEventListener('click', () => { $('#dlg').dataset.dirty = '0'; athleteForm(twin.id); });
+    $('#faErr').append(document.createElement('br'), open);
+    return false;
+  }
   const payload = { full_name: data.name, birth_date: data.birth || null,
     email: data.email || null, cpf: digits(data.cpf), rg: data.rg || null,
     phone: data.phone || null, parent_name: data.parentName || null,
