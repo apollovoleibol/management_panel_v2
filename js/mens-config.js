@@ -213,6 +213,14 @@ function mensPlanErrors(p, team) {
   const off = p.days.filter(d => teamDays.size && !teamDays.has(d));
   return { errs, warn: off.length ? `${off.map(d => MENS_WD_SHORT[d]).join(', ')} fora da grade de treinos da equipe` : '' };
 }
+// Na mesma equipe, só uma opção ativa para cada número de treinos por semana: a matrícula, o chatbot, o Manager e a
+// cobrança identificam o plano do atleta só por "Nx por semana" (o servidor recusa o contrário, migração 073/109).
+// Para o atleta escolher o dia, marca-se mais de um dia numa opção só. Devolve { [freq]: quantas opções ativas }.
+function mensPlanFreqClash(list) {
+  const n = {}; list.filter(p => p.active).forEach(p => { n[p.freq] = (n[p.freq] || 0) + 1; });
+  return Object.fromEntries(Object.entries(n).filter(([, c]) => c > 1));
+}
+const mensPlanClashText = (freq, n) => `${n} opções ligadas de ${freq}x por semana. Deixe só uma ligada: para o atleta escolher o dia, marque os dias numa opção só.`;
 // Vagas e previstos (migração 111): por equipe e por plano, da mesma conta que a matrícula e a rematrícula usam
 const mensTeamLoad = teamId => MENS_CFG.load[mensPlanSeason()]?.[teamId] || null;
 const mensCount = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -308,13 +316,15 @@ function mensPlansTab() {
     const grade = (t.schedule || []).map(s => `${MENS_WD_SHORT[s.day]} ${s.start}`).join(' · ') || 'Sem grade cadastrada';
     const dirty = list.some(x => x.p._dirty), open = MENS_CFG.open.has(t.id) || dirty;
     const prices = list.filter(x => x.p.active).map(x => `${x.p.freq}x ${money(x.p.cents)}`).join(' · ');
+    const clash = mensPlanFreqClash(list.map(x => x.p));
     return `<article class="panel ms-plan ${open ? 'is-open' : ''}">
       <button type="button" class="ms-plan-head" data-act="ms-plan-toggle" data-team="${esc(t.id)}" aria-expanded="${open}">
         ${(n => `<span class="ms-plan-count${n ? '' : ' zero'}" title="${n === 1 ? '1 atleta ativo' : `${n} atletas ativos`} na equipe">${n}</span>`)(ATHLETES.filter(a => a.active && a.teamId === t.id).length)}
         <div><h3>${esc(t.name)}${dirty ? ' <span class="tag nodot st-warn">Não salvo</span>' : ''}</h3><small>${t.n ? nTag(t.n) : ''} ${esc(mensCoachIds(t).map(mensCoachName).filter(Boolean).join(', ') || 'Sem técnico')} · Grade: ${esc(grade)}</small>${(L => L ? `<small class="ms-plan-occ">${esc(mensPrevistos(L.confirmed || 0, L.reserved || 0))} · ${L.capacity} vagas por treino${Object.values(L.free || {}).some(f => f <= 0) ? ' · <b class="ms-occ-full">treino lotado</b>' : ''}</small>` : '')(mensTeamLoad(t.id))}</div>
         <span class="ms-plan-right"><span class="ms-plan-sum">${prices || '<span class="muted">Sem planos</span>'}</span>${mensCapDays(t)}</span>${icon('right')}</button>
       ${open ? `<div class="ms-plan-body">${mensCapBar(t)}<div class="table-wrap"><table class="ms-plan-table"><thead><tr><th>Frequência</th><th>Dias e horários</th><th class="num" title="Valor com desconto de pontualidade (pago até o vencimento)">Mensalidade em dia</th><th>Ativo</th><th></th></tr></thead><tbody>
-        ${list.map(({ p, i }) => { const v = mensPlanErrors(p, t), lk = p.locked ? 'disabled' : dis; return `<tr class="${v.errs.length ? 'has-err' : ''} ${p.locked ? 'is-locked' : ''} ${p.active ? '' : 'is-inactive'}">
+        ${list.map(({ p, i }) => { const v = mensPlanErrors(p, t), lk = p.locked ? 'disabled' : dis;
+          if (p.active && clash[p.freq]) v.errs.push(mensPlanClashText(p.freq, clash[p.freq])); return `<tr class="${v.errs.length ? 'has-err' : ''} ${p.locked ? 'is-locked' : ''} ${p.active ? '' : 'is-inactive'}">
           <td><select class="select" data-ms-plan="${i}" data-k="freq" ${lk}>${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${p.freq === n ? 'selected' : ''}>${n}x por semana</option>`).join('')}</select></td>
           <td>${mensDaySelector(p, i, t, lk, dis)}
             ${p.locked ? '<small class="ms-warn">Escolhido na rematrícula: preço, dias e frequência travados.</small>' : ''}
@@ -364,8 +374,8 @@ async function mensPlanSave(teamId, el) {
   const season = mensPlanSeason(), all = MENS_CFG.plans[season], team = teamOf(teamId), list = all.filter(p => p.team_id === teamId);
   const bad = list.map(p => [p, mensPlanErrors(p, team).errs]).find(([, errs]) => errs.length);
   if (bad) return toast(`${bad[0].freq}x por semana: ${bad[1].join(', ')}.`, true);
-  const freqs = list.filter(p => p.active).map(p => `${p.freq}-${[...p.days].sort().join('')}`);
-  if (new Set(freqs).size !== freqs.length) return toast('Há duas opções ativas iguais (mesma frequência e mesmos dias).', true);
+  const clash = Object.entries(mensPlanFreqClash(list))[0];
+  if (clash) return toast(`${team?.name || 'Equipe'}: ${mensPlanClashText(clash[0], clash[1])}`, true);
   loadingBtn(el, true);
   try {
     const payload = list.map(p => ({ key: p.key, freq: p.freq, days: MensCore.planDaysText(p.days, p.freq), weekdays: p.days, time_label: MensCore.formatTimes(mensPlanTimes(p, team), p.days), fee_cents: p.cents, is_active: p.active }));

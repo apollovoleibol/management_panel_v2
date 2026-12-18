@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.47.1 · Planos: uma opção ligada por frequência (17/12/2026)
+
+- **Mensalidades → Planos:** quando uma equipe tem mais de uma opção ligada com a mesma quantidade de treinos por semana (ex.: três de 1x), a tela avisa em cada linha e não deixa salvar: "3 opções ligadas de 1x por semana. Deixe só uma ligada: para o atleta escolher o dia, marque os dias numa opção só." Antes o aviso só vinha do banco, depois de clicar em Salvar, com uma mensagem difícil de entender.
+
 ## v2.47.0 · Virada para o ciclo 2027 (17/12/2026)
 
 - **Ciclo 2027 em andamento desde 17/12/2026:** o Huddle e o Manager App passam a abrir no ciclo 2027 para todos. Os dados de 2026 continuam no banco e no arquivo do ciclo 2026 (menu do ciclo, só administração). Aulas experimentais agendadas para datas de 2027 continuam aparecendo.
