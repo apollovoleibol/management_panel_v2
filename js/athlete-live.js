@@ -27,6 +27,9 @@ function portalSchedule(team, days = 28, withCancelled = false) {
   // Cada data usa a grade do seu ciclo (team_season_schedules, migração 067); sem linha, teams.training_schedule
   const scheduleOn = year => { const g = PORTAL.grades?.[`${team?.id}|${year}`]; return g ? (g.active ? slotsOf(g.schedule) : []) : slotsOf(team?.training_schedule); };
   const changes = PORTAL.changes.filter(c => c.team_id === team?.id);
+  // Recesso (migrações 106 e 129): fora do período de treinos da equipe não há treino da grade; o extra continua
+  const trainsOn = d => { const y = d.slice(0, 4), own = PORTAL.cycles?.[`${team?.id}|${y}`] || {}, g = PORTAL.seasons?.[y] || {};
+    const from = own.starts_on || g.trainings_from, until = own.ends_on || g.trainings_until; return !(from && d < from) && !(until && d > until); };
   const out = [], now = new Date(), p2 = n => String(n).padStart(2, '0');
   const nowKey = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}T${p2(now.getHours())}:${p2(now.getMinutes())}`;
   for (let i = 0; i < days; i++) {
@@ -34,7 +37,7 @@ function portalSchedule(team, days = 28, withCancelled = false) {
     const dateStr = `${date.getFullYear()}-${p2(date.getMonth() + 1)}-${p2(date.getDate())}`;
     const cancel = PORTAL.blocked.find(b => b.team_id === team?.id && b.training_date === dateStr);
     const change = changes.find(c => c.training_date === dateStr && c.kind === 'change');
-    const slots = scheduleOn(date.getFullYear()).filter(s => Number(s.day) === date.getDay()).map(s => change
+    const slots = (trainsOn(dateStr) ? scheduleOn(date.getFullYear()) : []).filter(s => Number(s.day) === date.getDay()).map(s => change
       ? { start: portalHM(change.start_time), end: portalHM(change.end_time),
           note: change.makeup_for ? `Horário estendido para repor o treino de ${portalDM(change.makeup_for)}` : 'Horário alterado neste dia' }
       : { start: s.start, end: s.end, note: '' });
@@ -62,7 +65,7 @@ async function portalLoad() {
   const access = await apolloRequireArea('athlete');
   if (!access.ok) { if (access.error) portalError(access.error); return; }
   const ids = access.access.athleteIds;
-  const [athletes, teams, locations, attendance, competitions, notices, blocked, invoices, changes, grades, callups, exempt] = await Promise.all([
+  const [athletes, teams, locations, attendance, competitions, notices, blocked, invoices, changes, grades, callups, exempt, seasons, cycles] = await Promise.all([
     portalRead('athletes', 'id,team_id,full_name,birth_date,position,jersey_number,joined_at,is_active,phone,parent_phone'),
     portalRead('teams', 'id,name,category,gender,training_schedule,location_id,is_active'),
     portalRead('training_locations', 'id,name,venue,address,phone'),
@@ -77,9 +80,13 @@ async function portalLoad() {
     portalRead('v2_training_changes', 'team_id,training_date,kind,start_time,end_time,makeup_for').catch(() => []),
     portalRead('team_season_schedules', 'team_id,season,schedule,active').catch(() => []),
     portalRead('v2_competition_callups', 'competition_id,athlete_id,position').catch(() => []),
-    financeDbClient().rpc('my_payment_exemptions').then(({ data, error }) => error ? [] : (data || []).map(r => typeof r === 'string' ? r : r?.my_payment_exemptions || r?.athlete_id)).catch(() => [])
+    financeDbClient().rpc('my_payment_exemptions').then(({ data, error }) => error ? [] : (data || []).map(r => typeof r === 'string' ? r : r?.my_payment_exemptions || r?.athlete_id)).catch(() => []),
+    portalRead('seasons', 'year,trainings_from,trainings_until').catch(() => []),
+    portalRead('team_cycles', 'team_id,season,starts_on,ends_on').catch(() => [])
   ]);
   PORTAL.grades = Object.fromEntries(grades.map(r => [`${r.team_id}|${r.season}`, r]));
+  PORTAL.seasons = Object.fromEntries(seasons.map(r => [String(r.year), r]));
+  PORTAL.cycles = Object.fromEntries(cycles.map(r => [`${r.team_id}|${r.season}`, r]));
   PORTAL.callups = callups; PORTAL.exempt = new Set(exempt.filter(Boolean));
   PORTAL.athletes = athletes.filter(a => ids.includes(a.id) && a.is_active);
   PORTAL.teams = teams; PORTAL.locations = locations; PORTAL.attendance = attendance;

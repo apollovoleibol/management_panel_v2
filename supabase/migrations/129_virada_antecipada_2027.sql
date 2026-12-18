@@ -13,7 +13,8 @@
 --   3. private.team_grade e private.portal_team_slots não devolvem treino fora do período de treinos da equipe
 --      (team_cycle_bounds). Com isso a agenda do Manager, a chamada pendente (call-reminder), a folha, a bonificação e o
 --      aviso "Amanhã tem treino" ficam vazios no recesso. Treino extra lançado à mão (v2_training_changes 'extra') continua.
---   4. As tarefas ainda abertas (8 "Chamada pendente", de 21/11 a 16/12) ficam canceladas (status 'cancelled'), não concluídas.
+--   4. Chamadas liberadas (manager_open_trainings) só a partir de 17/12/2026: as de 14 a 16/12 sem chamada saem da lista.
+--   5. As tarefas ainda abertas (8 "Chamada pendente", de 21/11 a 16/12, na leitura de 17/12) ficam canceladas, não concluídas.
 begin;
 
 -- 1. Ciclo em andamento antes de 01/01
@@ -80,8 +81,38 @@ begin
     order by 1;
 end $$;
 
--- 4. Tarefas abertas canceladas (não concluídas)
-update public.tasks set status = 'cancelled', updated_at = now()
- where status in ('pending', 'in_progress') and created_at < timestamptz '2026-12-18 12:00:00-03';
+-- 4. Chamadas liberadas (substituto) só a partir da abertura do ciclo em andamento: as de 14 a 16/12 deixam de aparecer
+create or replace function public.manager_open_trainings() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := (select auth.uid()); v_today date := private.v2_today(); v_result jsonb;
+  v_from date := greatest(v_today - 2, coalesce((select max(s.opens_on) from public.seasons s where s.opens_on <= v_today), v_today - 2));
+begin
+  if v_uid is null or coalesce(private.v2_role(), '') not in ('coach', 'admin') then
+    raise exception 'Acesso restrito aos técnicos.' using errcode = '42501';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'team_id', t.team_id, 'team_name', tm.name, 'team_color', tm.color_hex, 'date', t.training_date,
+      'start', to_char(t.start_time, 'HH24:MI'), 'end', to_char(t.end_time, 'HH24:MI'), 'minutes', t.minutes,
+      'source', t.source, 'mine', s.substitute_id = v_uid,
+      'titulars', (select string_agg(p.full_name, ', ' order by tc.is_head desc nulls last, p.full_name)
+                   from public.team_coaches tc join public.profiles p on p.id = tc.coach_id and p.is_active is true
+                   where tc.team_id = t.team_id)
+    ) order by t.training_date desc, t.start_time), '[]'::jsonb)
+  into v_result
+  from private.v2_trainings(v_from, v_today) t
+  join public.teams tm on tm.id = t.team_id
+  left join public.v2_training_substitutes s on s.team_id = t.team_id and s.training_date = t.training_date
+  where not t.cancelled
+    and not exists (select 1 from public.team_coaches tc where tc.team_id = t.team_id and tc.coach_id = v_uid)
+    and (s.substitute_id is null or s.substitute_id = v_uid)
+    and not exists (select 1 from public.attendance a where a.log_id = private.v2_main_log(t.team_id, t.training_date));
+  return v_result;
+end $$;
+
+-- 5. Tarefas abertas canceladas (não concluídas). A lista fica guardada para o ROLLBACK_129.
+create table if not exists private.virada_2027_tasks (task_id uuid primary key, previous_status text not null);
+insert into private.virada_2027_tasks (task_id, previous_status)
+  select id, status from public.tasks where status in ('pending', 'in_progress') on conflict do nothing;
+update public.tasks set status = 'cancelled', updated_at = now() where status in ('pending', 'in_progress');
 
 commit;

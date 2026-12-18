@@ -7,4 +7,5 @@ union all select 'treinos de 14 a 16/12 continuam', exists (select 1 from privat
 union all select 'treinos voltam em 16/01/2027', exists (select 1 from private.v2_trainings('2027-01-16', '2027-01-31'))
 union all select 'sem aviso de véspera no recesso', not exists (select 1 from public.teams t, private.portal_team_slots(t.id, date '2026-12-19') where t.is_active)
 union all select 'nenhuma tarefa aberta', not exists (select 1 from public.tasks where status in ('pending', 'in_progress'))
-union all select '8 tarefas canceladas', (select count(*) >= 8 from public.tasks where status = 'cancelled');
+union all select 'tarefas canceladas guardadas para o rollback', (select count(*) >= 8 from private.virada_2027_tasks)
+union all select 'chamadas liberadas a partir de 17/12', (select prosrc like '%opens_on%' from pg_proc where proname = 'manager_open_trainings' and pronamespace = 'public'::regnamespace);
