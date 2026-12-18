@@ -279,6 +279,8 @@ async function liveLoadPanel(forceHeavy = true) {
       planId: finance ? (PLANS.find(p => p.sourceLabel === a.payment_plan && p.teams.includes(a.team_id))
         || PLANS.find(p => p.teams.includes(a.team_id) && planMatches(p, a.payment_plan)))?.id : null,
       since: a.joined_at || (a.created_at || '').slice(0, 10) || ymd(TODAY), active: seasonAthleteState(SEASON, a, SEASON_REENROLL) !== 'out',
+      // Cadastro ativo de verdade (is_active), independente do ciclo: é o que a ficha mostra e grava no Status
+      isActive: a.is_active !== false,
       reenrollPending: seasonAthleteState(SEASON, a, SEASON_REENROLL) === 'pending'
     }));
     PORTAL_ACCESS = portalLinks.map(link => ({ ...link,

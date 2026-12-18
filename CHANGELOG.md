@@ -4,6 +4,7 @@
 
 - **Atletas → Novo atleta:** se o CPF do atleta, ou o nome com a data de nascimento, já está em outro cadastro (ativo ou inativo), a tela não salva. Ela mostra a equipe e a data de entrada do cadastro existente e oferece o botão "Abrir cadastro existente": basta mudar o Status para Ativo, salvar e enviar o link da rematrícula. Antes, um atleta inativado não era achado pelo filtro padrão e acabava cadastrado de novo, sem o histórico.
 - **Banco (migração 131):** qualquer cadastro novo com o CPF do atleta, ou o nome e a data de nascimento, de outro cadastro é recusado, venha do Huddle ou da matrícula depois da aula experimental. Na matrícula do zero, quem já foi atleta é orientado a falar com a secretaria para reativar o cadastro. Reativar um cadastro continua livre.
+- **Status da ficha no ciclo 2027:** desde a virada (17/12), a ficha marcava "Inativo" para quem ainda não concluiu a rematrícula 2027, e salvar qualquer edição gravava o atleta como inativo de verdade. Agora o Status mostra o cadastro (ativo ou inativo) e só muda se alguém mudar. Na lista, quem tem cadastro ativo e ainda não concluiu a rematrícula aparece como "Sem rematrícula", não como "Inativo". Ninguém tinha sido inativado por isso até a correção.
 - **Cadastro manual pelo atendimento (migração 130, 17/12):** salvar um atleta novo ou editar CPF e telefone dava "permission denied for function athlete_doc_digits" para os perfis que não são administradores. Corrigido.
 
 ## v2.47.1 · Planos: uma opção ligada por frequência (17/12/2026)

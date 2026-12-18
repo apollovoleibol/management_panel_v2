@@ -562,7 +562,7 @@ function athletesTable() {
       <td class="c-main"><div class="person"><span class="avatar ${minor ? 'kid' : ''}">${minor ? icon('child') : initials(name)}</span><div><strong>${esc(name)}</strong>${minor ? `<small>Resp.: ${esc(displayName(a.parentName) || 'não informado')}</small>` : `<small>${esc(a.email)}</small>`}</div></div></td>
       <td class="c-act"><div class="cell-actions"><span style="white-space:nowrap" class="hide-mobile">${fmtPhone(tel) || '<span class="muted">Sem WhatsApp</span>'}</span>${tel ? `<a class="btn sq wa-ghost" href="https://wa.me/55${digits(tel)}" target="_blank" rel="noopener" data-stop title="WhatsApp ${minor ? 'do responsável' : 'do atleta'}" aria-label="Abrir WhatsApp ${minor ? 'do responsável de' : 'de'} ${esc(name)}">${icon('whatsapp')}</a>` : ''}</div></td>
       <td class="c-sub" data-label="Equipe"><strong style="font-size:13px">${t ? esc(t.name) : 'Não definida'}</strong> ${t ? nTag(t.n, '') : ''}<div class="hint" style="max-width:300px;white-space:normal">${a.exempt ? 'Isento · ' + esc(EXEMPT_REASONS[a.exemptReason] || 'equipe Apollo') : esc(maskPlan(a.plan) || 'Sem plano')}</div></td>
-      <td class="c-status">${a.active ? '<span class="tag st-agendado">Ativo</span>' : '<span class="tag st-cancelado">Inativo</span>'}</td></tr>`;
+      <td class="c-status">${a.active ? '<span class="tag st-agendado">Ativo</span>' : a.isActive !== false ? '<span class="tag st-cancelado" title="Cadastro ativo, sem a rematrícula do ciclo concluída">Sem rematrícula</span>' : '<span class="tag st-cancelado">Inativo</span>'}</td></tr>`;
   }).join('')}</tbody></table></div>${listMore('at-more', page.length, list.length)}<div class="panel-foot"><span>${list.length} de ${ATHLETES.filter(a => mine.includes(a.teamId)).length} atletas</span><span>Clique em um atleta para ver ou editar o cadastro.</span></div>`;
 }
 function athleteForm(id) {
@@ -571,7 +571,7 @@ function athleteForm(id) {
     ${ro ? `<div class="banner view">${icon('eye')}<span>Modo visualização — campos bloqueados para o seu perfil.</span></div>` : ''}
     <fieldset class="fieldset"><legend>Equipe e plano</legend>
       <div class="row2"><div class="field"><label for="faTeam">Equipe *</label><select class="select" id="faTeam" required><option value="">Selecione uma equipe...</option>${NUCLEI.map(n => `<optgroup label="Núcleo ${esc(n.name)}">${TEAMS.filter(t => t.n === n.id).map(t => `<option value="${t.id}" ${a && a.teamId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
-      <div class="field"><label for="faStatus">Status</label><select class="select" id="faStatus"><option value="ativo">Ativo</option><option value="inativo" ${a && !a.active ? 'selected' : ''}>Inativo</option></select></div></div>
+      <div class="field"><label for="faStatus">Status</label><select class="select" id="faStatus"><option value="ativo">Ativo</option><option value="inativo" ${a && a.isActive === false ? 'selected' : ''}>Inativo</option></select>${a && a.isActive !== false && !a.active ? '<span class="hint">Cadastro ativo, ainda sem a rematrícula do ciclo concluída: por isso aparece fora dos Ativos.</span>' : ''}</div></div>
       <div class="field"><label for="faPlan">Plano / Mensalidade *</label><select class="select" id="faPlan"></select><span class="hint" id="faPlanHint"></span></div>
     </fieldset>
     <fieldset class="fieldset"><legend>Identificação</legend>
@@ -633,7 +633,8 @@ function athleteForm(id) {
 function athleteTwin({ cpf, name, birth }) {
   const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   const doc = digits(cpf);
-  return ATHLETES.find(x => (doc.length === 11 && digits(x.cpf) === doc) || (birth && x.birth === birth && fold(x.name) === fold(name))) || null;
+  const realDoc = doc.length === 11 && !/^(\d)\1{10}$/.test(doc); // 000.000.000-00 e parecidos não identificam ninguém
+  return ATHLETES.find(x => (realDoc && digits(x.cpf) === doc) || (birth && x.birth === birth && fold(x.name) === fold(name))) || null;
 }
 async function saveAthlete(id) {
   const t = teamOf($('#faTeam').value), minor = isMinorTeam(t), v = i => $('#' + i).value.trim();
@@ -689,5 +690,9 @@ async function saveAthlete(id) {
     }
     $('#dlg').dataset.dirty = '0'; closeDialog(); await liveReload();
     toast(id ? 'Cadastro atualizado.' : 'Atleta cadastrado.'); return true;
-  } catch (error) { return err(`Não foi possível salvar: ${error.message}`); }
+  } catch (error) {
+    // Trava do banco (migração 131): o cadastro existe, mas esta tela ainda não o tinha carregado
+    if (!id && /Já existe um cadastro deste\(a\) atleta/.test(error.message || '')) { liveReload(); return err('Este atleta já tem cadastro na Apollo (talvez inativo ou de outra equipe). Não cadastre de novo: atualize a página e procure em Atletas, com o filtro Todos os status, pelo nome ou CPF.'); }
+    return err(`Não foi possível salvar: ${error.message}`);
+  }
 }

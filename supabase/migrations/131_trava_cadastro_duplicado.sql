@@ -8,7 +8,7 @@
 --      hint 'validation', que a matrícula mostra ao responsável. Cadastros antigos repetidos não são mexidos.
 --   2. Matrícula do zero: ex-atleta (inativo, com CPF, WhatsApp ou nome igual e mesma data de nascimento) recebe aviso
 --      para falar com a secretaria, sem criar rascunho.
--- Reativar um cadastro (update) continua livre.
+-- CPF com todos os dígitos iguais (000.000.000-00) não conta. Reativar um cadastro (update) continua livre.
 begin;
 
 create or replace function private.athletes_block_duplicate() returns trigger
@@ -17,7 +17,7 @@ declare v_cpf text := private.reenroll_digits(new.cpf);
 begin
   if exists (select 1 from public.athletes a
                 where a.id <> new.id and a.team_id is distinct from private.reenroll_new_team()
-                  and ((length(v_cpf) = 11 and private.reenroll_digits(a.cpf) = v_cpf)
+                  and ((length(v_cpf) = 11 and v_cpf !~ '^(\d)\1{10}$' and private.reenroll_digits(a.cpf) = v_cpf)
                        or (new.birth_date is not null and a.birth_date = new.birth_date
                            and private.reenroll_norm_name(a.full_name) = private.reenroll_norm_name(new.full_name)))) then
     raise exception 'Já existe um cadastro deste(a) atleta na Apollo. Para não duplicar, o cadastro existente deve ser reativado: fale com a secretaria da Apollo.'
@@ -92,7 +92,7 @@ begin
   -- A secretaria reativa o cadastro antigo e a volta segue pela rematrícula, com o histórico de 2026.
   if v_ids is null and exists (select 1 from public.athletes a
        where a.team_id is distinct from private.reenroll_new_team()
-         and (private.reenroll_digits(a.cpf) = v_cpf
+         and ((private.reenroll_digits(a.cpf) = v_cpf and (a.birth_date = p_birth or not v_minor)) -- menor: v_cpf é do responsável
               or (a.is_active is not true and a.birth_date = p_birth
                   and (private.reenroll_norm_name(a.full_name) = private.reenroll_norm_name(v_name)
                        or private.reenroll_digits(a.parent_cpf) = v_cpf

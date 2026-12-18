@@ -252,6 +252,10 @@ assert.deepEqual([r.ok, r.already], [false, true], 'mesmo nome e nascimento (CPF
 r = await call('reenroll_start_new', 'Otavio Lima', '2004-06-07', cpfGen('565656565'), '(41) 96161-6161', null);
 assert.deepEqual([r.ok, r.already], [false, true], 'mesmo WhatsApp e nascimento: aviso');
 assert.equal(await total(), n0, 'nenhum cadastro novo');
+// Responsável que já foi atleta (CPF dele no campo cpf do próprio cadastro) matricula o filho: não é barrado
+const kidB131 = new Date(new Date().getFullYear() - 9, 1, 1).toISOString().slice(0, 10);
+r = await call('reenroll_start_new', 'Theo Exemplo Lima', kidB131, EX_CPF, '41 97878-7878', null);
+assert.equal(r.ok, true, 'filho de ex-atleta, com o CPF do responsável: segue na matrícula do zero'); n0 = await total();
 r = await call('reenroll_start_new', 'Marina Nova Rocha', '2006-02-02', cpfGen('676767676'), '41 96767-6767', null);
 assert.equal(r.ok, true, 'atleta realmente novo segue normalmente'); assert.equal(await total(), n0 + 1);
 // Gatilho: vale para qualquer gravação nova (Novo atleta do Huddle, matrícula depois da aula experimental)
@@ -262,12 +266,13 @@ await db.exec(`insert into public.athletes(team_id, full_name, birth_date, paren
 await db.exec(`insert into public.athletes(team_id, full_name, birth_date, cpf, is_active) values ('${DRAFT_TEAM}', 'Rascunho Teste Silva', '2003-03-03', '${cpfGen('787878787')}', false)`);
 await db.exec(`insert into public.athletes(team_id, full_name, birth_date, cpf) values ('${T1}', 'Rascunho Teste Silva', '2003-03-03', '${cpfGen('787878787')}')`); // rascunho da matrícula do zero não trava a matrícula real
 await db.exec(`update public.athletes set is_active = true where id = '${EX}'`); // reativar continua livre
+await db.exec(`insert into public.athletes(team_id, full_name, cpf) values ('${T2}', 'Sem Cpf Um', '000.000.000-00'), ('${T2}', 'Sem Cpf Dois', '00000000000')`); // CPF de enchimento não trava
 assert.equal((await one(`select has_function_privilege('anon', 'private.athletes_block_duplicate()', 'execute') a`)).a, false);
 await mig('ROLLBACK_131.sql');
 assert.equal((await one(`select count(*)::int n from pg_trigger where tgname = 'b_block_duplicate'`)).n, 0);
 assert.equal((await one(`select pg_get_functiondef('public.reenroll_start_new(text,date,text,text,text)'::regprocedure) d`)).d, defBefore131, 'reversão devolve a função de produção (igual à 102 do repositório)');
-await db.exec(`delete from public.reenrollments where athlete_id in (select id from public.athletes where full_name in ('Marina Nova Rocha','Gêmeo Exemplo Lima','Rascunho Teste Silva','Otavio Exemplo Lima'));
-  delete from public.athletes where full_name in ('Marina Nova Rocha','Gêmeo Exemplo Lima','Rascunho Teste Silva','Otavio Exemplo Lima')`);
+await db.exec(`delete from public.reenrollments where athlete_id in (select id from public.athletes where full_name in ('Marina Nova Rocha','Gêmeo Exemplo Lima','Rascunho Teste Silva','Otavio Exemplo Lima','Theo Exemplo Lima','Sem Cpf Um','Sem Cpf Dois'));
+  delete from public.athletes where full_name in ('Marina Nova Rocha','Gêmeo Exemplo Lima','Rascunho Teste Silva','Otavio Exemplo Lima','Theo Exemplo Lima','Sem Cpf Um','Sem Cpf Dois')`);
 console.log('131: ex-atleta não ganha cadastro novo (matrícula do zero avisa; gatilho barra qualquer gravação nova); reversão volta ao estado de produção.');
 await mig('ROLLBACK_102.sql');
 for (const sig of ['public.reenroll_start(text,date,text)', 'public.reenroll_start_new(text,date,text,text,text)']) {
