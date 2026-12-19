@@ -98,6 +98,9 @@ test('validação: menor de idade só pelo responsável; CPF, WhatsApp, e-mail e
   assert.throws(() => validate(minorInput({ email: 'sem-arroba' }), t), /e-mail/);
   assert.throws(() => validate(minorInput({ consent: false }), t), /aceite/);
   assert.throws(() => validate(minorInput({ birthDate: '2027-02-30' }), t), /nascimento/);
+  assert.throws(() => validate(minorInput({ grp: 'adulto' }), t), /categorias de base: troque a seletiva/, 'menor não entra no adulto');
+  assert.throws(() => validate(adultInput({ grp: 'base' }), t), /são do adulto/, 'adulto não entra na base');
+  assert.equal(validate(minorInput({ grp: 'base' }), t).category.grp, 'base');
   const ok = validate(minorInput(), t);
   assert.equal(ok.athlete_name, 'Pedro Souza Lima'); assert.equal(ok.guardian_name, 'Carla de Souza');
   assert.equal(ok.cpf, '52998224725'); assert.equal(ok.email, 'carla@exemplo.com');
@@ -220,6 +223,9 @@ test('página pública, Huddle e Financeiro', () => {
   assert.match(js, /aula experimental, agendada pelo nosso <a href="\$\{CHAT_URL\}"/); assert.doesNotMatch(js, /matrícula nelas é direta/);
   assert.match(js, /localStorage\.setItem\(DRAFT/, 'rascunho guardado no aparelho'); assert.match(js, /DRAFT_MS = 7 \* 86400000/);
   assert.doesNotMatch(js, /teamId/, 'a página não manda equipe');
+  assert.ok(js.indexOf('Para qual seletiva é a inscrição?') > 0 && js.indexOf('Para qual seletiva é a inscrição?') < js.indexOf('Quem está preenchendo?'), 'primeiro a seletiva, depois quem preenche');
+  assert.match(js, /só podem se inscrever com o consentimento do responsável/); assert.match(js, /Sou o responsável legal pelo atleta/);
+  assert.match(js, /call\('create', \{ grp: f\.track,/); assert.doesNotMatch(js, /Sou o atleta \(18\+\)/);
   const core = readFileSync('js/core.js', 'utf8'), main = readFileSync('js/main.js', 'utf8'), idx = readFileSync('index.html', 'utf8');
   assert.match(core, /\{ id: 'peneira', label: 'Peneira 2027', icon: 'checks', group: 'OPERAÇÃO', derived: 'athletes' \}/);
   assert.match(main, /peneira: renderPeneira/);

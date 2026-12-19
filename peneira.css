@@ -42,3 +42,7 @@ button.pn-day:focus-visible{outline:3px solid #3a86d8;outline-offset:2px}
 .pn-link{border:0;background:none;padding:0;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 @media(min-width:720px){.pn-sheet{align-items:center}.pn-sheet-card{border-radius:20px}}
 @media(max-width:380px){.pn-title b{font-size:18px}}
+.pn-tr{display:flex;flex-direction:column;gap:2px;align-items:center;line-height:1.2}
+.pn-tr small{font-weight:500;font-size:12.5px;color:var(--ink-2)}
+.choice input:checked~.pn-tr small,.choice:has(input:checked) .pn-tr small{color:inherit;opacity:.85}
+.pn-consent{margin-top:12px}

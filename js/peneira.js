@@ -203,32 +203,56 @@ function field(id, label, { value = '', type = 'text', mode = '', hint = '', aut
     <input class="in" id="${id}" type="${type}" value="${esc(value)}"${mode ? ` inputmode="${mode}"` : ''}${auto ? ` autocomplete="${auto}"` : ''}${max ? ` maxlength="${max}"` : ''}${ph ? ` placeholder="${ph}"` : ''}>
     ${hint ? `<span class="hint">${hint}</span>` : ''}<span class="err"></span></div>`;
 }
+// No adulto quem preenche é o atleta; quem ainda não fez 18 anos hoje precisa do responsável
+const shortDay = d => d ? `${Number(d.event_date.slice(8, 10))}/${d.event_date.slice(5, 7)}` : '';
+function adultRespondent() { const birth = brToIso(ST.form.birthBr); return birth && birth < todayIso() && ageOn(birth, todayIso()) < 18 ? 'responsavel' : 'atleta'; }
+// Escolha da seletiva e de quem preenche: menor de 18 só com o responsável
+function consentNote(self) {
+  if (self === 'adulto') return `<div class="section-note pn-consent">${icon('info')}<div>${nb('O atleta joga no adulto, mas ainda não fez 18 anos: a inscrição precisa do consentimento do responsável. O nome, o CPF, o WhatsApp e o e-mail são dele, e é ele quem aceita os termos.')}</div></div>`;
+  return `<div class="section-note pn-consent">${icon('info')}<div>${self
+    ? nb('Atletas menores de 18 anos só podem se inscrever com o consentimento do responsável (pai, mãe ou responsável legal). Chame seu responsável: o nome, o CPF, o WhatsApp e o e-mail da inscrição são dele, e é ele quem aceita os termos.')
+    : nb('Como o atleta é menor de 18 anos, a inscrição é feita por você: o CPF, o WhatsApp e o e-mail são do responsável, e o aceite dos termos também.')}</div></div>`;
+}
 function renderData() {
-  const f = ST.form, guard = f.respondent === 'responsavel';
+  const f = ST.form, track = f.track || '', guard = f.respondent === 'responsavel';
+  const selfMinor = track === 'base' && f.respondent === 'atleta';
+  const showCard = track === 'adulto' || (track === 'base' && guard);
+  const opt = (grp, label) => { const d = dayOf(grp), off = d && !d.open;
+    return `<label class="choice"><input type="radio" name="track" value="${grp}" ${track === grp ? 'checked' : ''} ${off ? 'disabled' : ''}><span class="pn-tr">${label}<small>${off ? 'Inscrições encerradas' : `Seletiva em ${esc(shortDay(d))}`}</small></span></label>`; };
   setScreen('data', `
     ${ST.resumed ? `<div class="section-note">${icon('info')}<div>${nb('Continuamos de onde você parou: o preenchimento fica guardado neste aparelho.')} <button class="pn-link" type="button" id="restart">Recomeçar do zero</button></div></div>` : ''}
-    <h2>Quem está fazendo a inscrição?</h2>
-    <p class="lead small">Atleta menor de 18 anos: quem preenche é o responsável.</p>
-    <div class="seg" role="radiogroup" aria-label="Quem preenche">
-      <label class="choice"><input type="radio" name="resp" value="atleta" ${f.respondent === 'atleta' ? 'checked' : ''}>Sou o atleta (18+)</label>
-      <label class="choice"><input type="radio" name="resp" value="responsavel" ${guard ? 'checked' : ''}>Sou o responsável</label>
+    <h2>Para qual seletiva é a inscrição?</h2>
+    <div class="seg pn-track" role="radiogroup" aria-label="Seletiva">
+      ${opt('adulto', 'Adulto competitivo')}${opt('base', 'Categorias de base')}
     </div>
+    ${track === 'base' ? `
+    <h2 style="margin-top:22px">Quem está preenchendo?</h2>
+    <div class="seg" role="radiogroup" aria-label="Quem preenche">
+      <label class="choice"><input type="radio" name="resp" value="atleta" ${f.respondent === 'atleta' ? 'checked' : ''}>Sou o atleta</label>
+      <label class="choice"><input type="radio" name="resp" value="responsavel" ${guard ? 'checked' : ''}>Sou o pai, a mãe ou o responsável</label>
+    </div>
+    ${selfMinor ? `${consentNote(true)}<button class="btn primary block" type="button" id="withGuardian" style="margin-top:12px">Meu responsável vai preencher ${icon('arrow')}</button>` : ''}
+    ${guard ? consentNote(false) : ''}` : ''}
+    ${track === 'adulto' && guard ? consentNote('adulto') : ''}
     <div id="formAlert" style="margin-top:14px"></div>
-    <div class="card" id="dataCard" style="margin-top:14px" ${f.respondent ? '' : 'hidden'}>
+    <div class="card" id="dataCard" style="margin-top:14px" ${showCard ? '' : 'hidden'}>
+      ${field('birth', guard ? 'Data de nascimento do atleta' : 'Sua data de nascimento', { value: f.birthBr, mode: 'numeric', ph: 'dd/mm/aaaa', max: 10 })}
       ${guard ? field('guardian', 'Nome completo do responsável', { value: f.guardianName, auto: 'name', max: 120 }) : ''}
       ${field('athlete', guard ? 'Nome completo do atleta' : 'Seu nome completo', { value: f.athleteName, auto: guard ? 'off' : 'name', max: 120 })}
-      ${field('birth', guard ? 'Data de nascimento do atleta' : 'Sua data de nascimento', { value: f.birthBr, mode: 'numeric', ph: 'dd/mm/aaaa', max: 10 })}
       <div class="fld" id="f-gender"><span class="lbl">${guard ? 'O atleta joga no' : 'Você joga no'}</span>
         <div class="seg" role="radiogroup" aria-label="Naipe">
           <label class="choice"><input type="radio" name="gender" value="F" ${f.gender === 'F' ? 'checked' : ''}>Feminino</label>
           <label class="choice"><input type="radio" name="gender" value="M" ${f.gender === 'M' ? 'checked' : ''}>Masculino</label>
         </div><span class="err"></span></div>
-      ${field('phone', 'WhatsApp com DDD', { value: maskPhone(f.phone), type: 'tel', mode: 'numeric', ph: '(41) 99999-9999', auto: 'tel', max: 20 })}
+      ${field('phone', guard ? 'WhatsApp do responsável, com DDD' : 'WhatsApp com DDD', { value: maskPhone(f.phone), type: 'tel', mode: 'numeric', ph: '(41) 99999-9999', auto: 'tel', max: 20 })}
       ${field('cpf', guard ? 'CPF do responsável' : 'Seu CPF', { value: maskCpf(f.cpf), mode: 'numeric', ph: '000.000.000-00', hint: 'É usado no Pix.', max: 14 })}
-      ${field('email', 'E-mail', { value: f.email, type: 'email', auto: 'email', max: 160, ph: 'nome@email.com', hint: 'A confirmação da inscrição chega neste e-mail.' })}
+      ${field('email', guard ? 'E-mail do responsável' : 'E-mail', { value: f.email, type: 'email', auto: 'email', max: 160, ph: 'nome@email.com', hint: 'A confirmação da inscrição chega neste e-mail.' })}
       ${field('email2', 'Confirme o e-mail', { value: f.email2, type: 'email', auto: 'off', max: 160 })}
     </div>`,
-    { progress: { title: 'Dados', n: 1 }, actions: `<button class="btn back" type="button" id="back" aria-label="Voltar">${icon('back')}</button><button class="btn primary" type="button" id="next">Continuar ${icon('arrow')}</button>` });
+    { progress: { title: 'Dados', n: 1 }, actions: `<button class="btn back" type="button" id="back" aria-label="Voltar">${icon('back')}</button>${showCard ? `<button class="btn primary" type="button" id="next">Continuar ${icon('arrow')}</button>` : ''}` });
+  $$('input[name="track"]').forEach(r => r.onchange = () => { saveData(); ST.form.track = r.value; ST.form.respondent = r.value === 'adulto' ? adultRespondent() : ''; renderData(); saveDraft(); });
+  const wg = $('#withGuardian'); if (wg) wg.onclick = () => { ST.form.respondent = 'responsavel'; renderData(); saveDraft(); };
+  const bd = $('#birth'); if (bd) bd.onchange = () => { if (ST.form.track !== 'adulto') return; saveData(); const r = adultRespondent(); if (r !== ST.form.respondent) { ST.form.respondent = r; renderData(); saveDraft(); $('#guardian')?.focus(); } };
   $$('input[name="resp"]').forEach(r => r.onchange = () => { saveData(); ST.form.respondent = r.value; renderData(); saveDraft(); });
   $$('input[name="gender"]').forEach(r => r.onchange = () => { saveData(); setErr('gender', ''); saveDraft(); });
   const masks = { phone: maskPhone, cpf: maskCpf, birth: fmtDateMask, email: maskEmail, email2: maskEmail };
@@ -238,9 +262,9 @@ function renderData() {
     el.onblur = () => { if (el.value) setErr(id, fieldErr(id)); };
   });
   $('#app').oninput = () => { saveData(); saveDraft(); };
-  const r = $('#restart'); if (r) r.onclick = () => { clearDraft(); ST.resumed = false; ST.form = { respondent: '' }; renderData(); };
+  const r = $('#restart'); if (r) r.onclick = () => { clearDraft(); ST.resumed = false; ST.form = { respondent: '', track: '' }; renderData(); };
   $('#back').onclick = () => { saveData(); saveDraft(); renderStart(); };
-  $('#next').onclick = () => { saveData(); if (checkData()) { ST.resumed = false; renderCategory(); saveDraft(); } };
+  const nx = $('#next'); if (nx) nx.onclick = () => { saveData(); if (checkData()) { ST.resumed = false; renderCategory(); saveDraft(); } };
 }
 function saveData() {
   const v = id => $('#' + id)?.value ?? '';
@@ -261,7 +285,10 @@ function fieldErr(id) {
   if (id === 'birth') {
     const birth = brToIso(v), today = todayIso();
     if (!birth || birth >= today || seasonAge(birth) > 80) return 'Data inválida. Use dd/mm/aaaa.';
-    if (!guard && ageOn(birth, today) < 18) return 'Menor de 18 anos: a inscrição é feita pelo responsável. Escolha "Sou o responsável" acima.';
+    const track = ST.form.track, age = seasonAge(birth);
+    if (track === 'adulto' && age < 18) return `Nascidos em ${birth.slice(0, 4)} são das categorias de base: troque a seletiva acima.`;
+    if (track === 'base' && age >= 18) return `Nascidos em ${birth.slice(0, 4)} são do adulto: troque a seletiva acima.`;
+    if (!guard && ageOn(birth, today) < 18) return 'Menor de 18 anos: a inscrição é feita pelo responsável.';
     return '';
   }
   if (id === 'phone') return phoneNorm(v) ? '' : 'Celular com DDD: (41) 99999-9999.';
@@ -272,8 +299,10 @@ function fieldErr(id) {
 }
 function checkData() {
   const f = ST.form, guard = f.respondent === 'responsavel', errs = {};
-  if (!f.respondent) { showAlert('Escolha quem está fazendo a inscrição.'); return false; }
-  for (const id of [...(guard ? ['guardian'] : []), 'athlete', 'birth', 'gender', 'phone', 'cpf', 'email', 'email2']) {
+  if (!f.track) { showAlert('Escolha a seletiva: adulto ou categorias de base.'); return false; }
+  if (f.track === 'adulto' && brToIso(f.birthBr) && f.respondent !== adultRespondent()) { f.respondent = adultRespondent(); renderData(); showAlert('Atleta menor de 18 anos: preencha também o nome do responsável. O CPF, o WhatsApp e o e-mail são dele.'); return false; }
+  if (f.track === 'base' && f.respondent !== 'responsavel') { showAlert('Nas categorias de base, quem preenche é o responsável.'); return false; }
+  for (const id of ['birth', ...(guard ? ['guardian'] : []), 'athlete', 'gender', 'phone', 'cpf', 'email', 'email2']) {
     const e = id === 'gender' ? (f.gender ? '' : 'Escolha feminino ou masculino.') : fieldErr(id);
     setErr(id, e); if (e) errs[id] = e;
   }
@@ -316,7 +345,7 @@ function renderCategory() {
     <div class="fld"><label for="pos">Posição <span class="opt">(opcional)</span></label>
       <select class="in" id="pos"><option value="">Ainda não sei / prefiro não dizer</option>${ST.info.positions.map(p => `<option ${f.position === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
     <div class="card" style="padding:0">
-      <label class="term-check"><input type="checkbox" id="c1" ${f.c1 ? 'checked' : ''}><span class="box">${icon('check')}</span><span><span class="t">${nb('Autorizo o uso destes dados só para a organização da peneira (LGPD) e declaro que o atleta está apto para atividade física.')}</span></span></label>
+      <label class="term-check"><input type="checkbox" id="c1" ${f.c1 ? 'checked' : ''}><span class="box">${icon('check')}</span><span><span class="t">${nb(guard ? 'Sou o responsável legal pelo atleta e autorizo a participação dele na seletiva e o uso destes dados só para a organização da seletiva (LGPD). Declaro que ele está apto para atividade física.' : 'Autorizo o uso destes dados só para a organização da seletiva (LGPD) e declaro que estou apto para atividade física.')}</span></span></label>
       <label class="term-check" style="border-top:1px solid var(--line-2)"><input type="checkbox" id="c2" ${f.c2 ? 'checked' : ''}><span class="box">${icon('check')}</span><span><span class="t">${nb(`Sei que a taxa de ${money(ST.info.fee_cents)} não é devolvida em caso de falta.`)}</span></span></label>
     </div>`}`,
     { progress: { title: 'Categoria', n: 2 }, actions: `${back}${off ? '' : `<button class="btn primary" type="button" id="next">Ir para o pagamento ${icon('arrow')}</button>`}` });
@@ -331,7 +360,7 @@ function renderCategory() {
     if (!f.c1 || !f.c2) return showAlert('Para continuar, marque as duas confirmações.');
     setBusy(next, true); showAlert('');
     try {
-      const v = await call('create', { respondent: f.respondent, guardianName: guard ? f.guardianName : '', athleteName: f.athleteName, birthDate: f.birth,
+      const v = await call('create', { grp: f.track, respondent: f.respondent, guardianName: guard ? f.guardianName : '', athleteName: f.athleteName, birthDate: f.birth,
         gender: f.gender, level: adult ? f.level : null, phone: phoneNorm(f.phone), cpf: digits(f.cpf), email: f.email, position: f.position || null, consent: true });
       keep({ id: v.id, token: v.token });
       show(v);
@@ -452,7 +481,7 @@ async function boot() {
     if (draft) {
       ST.form = { respondent: '', ...draft.form }; ST.resumed = true;
       if (draft.screen === 'category' && ST.form.birth && ST.form.gender) { ST.resumed = false; return renderCategory(); }
-      if (ST.form.respondent) return renderData();
+      if (ST.form.track || ST.form.respondent) return renderData();
     }
     renderStart();
   } catch (e) {

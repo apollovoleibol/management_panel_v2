@@ -94,6 +94,9 @@ export function validate(input, today) {
   if (!nameOk(athlete)) throw new UserError('Escreva o nome completo do atleta (nome e sobrenome, só letras).');
   const birth = String(input.birthDate || '');
   if (!isoOk(birth) || birth >= today || seasonAge(birth) > 80) throw new UserError('Confira a data de nascimento do atleta.');
+  // A seletiva escolhida na página tem de bater com o ano de nascimento
+  if (input.grp === 'adulto' && seasonAge(birth) < 18) throw new UserError(`Nascidos em ${birth.slice(0, 4)} são das categorias de base: troque a seletiva.`);
+  if (input.grp === 'base' && seasonAge(birth) >= 18) throw new UserError(`Nascidos em ${birth.slice(0, 4)} são do adulto: troque a seletiva.`);
   const minor = ageOn(birth, today) < 18;
   if (minor && respondent === 'atleta') throw new UserError('Atleta menor de 18 anos: a inscrição é feita pelo responsável, com o nome e o CPF dele.');
   const guardian = respondent === 'responsavel' ? String(input.guardianName || '').trim().replace(/\s+/g, ' ') : '';
