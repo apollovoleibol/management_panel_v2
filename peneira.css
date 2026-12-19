@@ -13,3 +13,32 @@
 .pn-qr{width:220px;max-width:70%;display:block;margin:12px auto;background:#fff;padding:8px;border-radius:12px}
 .summary li span{min-width:0}
 @media(max-width:360px){.pn-days{grid-template-columns:1fr}}
+
+/* 19/12/2026: título "Seletiva Aberta | 2027", cartões dos dias abrem a grade, categoria automática, rascunho */
+.pn-title b{font:800 22px/1.1 var(--display);letter-spacing:.01em;white-space:nowrap}
+.pn-title b span{color:var(--red);margin:0 .2em;font-weight:500}
+.pn-intro{margin:2px 0 14px;font-weight:600;color:var(--navy)}
+button.pn-day{font:inherit;color:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+button.pn-day:hover{border-color:var(--navy)}
+button.pn-day:focus-visible{outline:3px solid #3a86d8;outline-offset:2px}
+.pn-more{display:flex;align-items:center;gap:4px;font-style:normal;font-size:12.5px;font-weight:700;color:var(--navy);margin-top:10px}
+.pn-more .i{width:14px;height:14px}
+.pn-sheet{position:fixed;inset:0;z-index:50;background:#0f133366;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s ease both}
+.pn-sheet-card{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:modalIn .3s ease both}
+.pn-sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pn-sheet h2{margin:2px 0 6px}
+.pn-sheet h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 0 8px}
+.pn-sheet .btn{margin-top:16px}
+.pn-x{flex:none;border:0;background:var(--surface-2);width:36px;height:36px;border-radius:50%;font-size:22px;line-height:1;cursor:pointer;color:var(--navy)}
+.pn-grade{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pn-grade li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.pn-grade b{color:var(--navy)}
+.pn-grade span{display:flex;gap:6px;align-items:flex-start;font-size:14px}
+.pn-grade span .i{width:15px;height:15px;flex:none;color:var(--red);margin-top:2px}
+.pn-grade small{color:var(--muted);font-size:12.5px}
+.pn-cat{display:flex;flex-direction:column;gap:2px}
+.pn-cat span{font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--red)}
+.pn-cat b{font:700 28px/1.1 var(--display);color:var(--navy)}
+.pn-link{border:0;background:none;padding:0;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+@media(min-width:720px){.pn-sheet{align-items:center}.pn-sheet-card{border-radius:20px}}
+@media(max-width:380px){.pn-title b{font-size:18px}}

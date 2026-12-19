@@ -1,6 +1,6 @@
 // Banco e e-mail da peneira (migração 128), usados pela função peneira e pelo aviso do Asaas (billing-webhook).
 // A regra fica em peneira.mjs (testada); aqui só as consultas com a chave de serviço e o envio pelo Apps Script.
-const COLS = 'id,code,created_at,token_hash,respondent,guardian_name,athlete_name,birth_date,phone,cpf,email,team_id,team_name,grp,position,status,asaas_payment_id,value_cents,paid_at,email_sent_at,email_claimed_at,email_error';
+const COLS = 'id,code,created_at,token_hash,respondent,guardian_name,athlete_name,birth_date,phone,cpf,email,team_id,team_name,category,gender,level,grp,position,status,asaas_payment_id,value_cents,paid_at,email_sent_at,email_claimed_at,email_error';
 
 // deno-lint-ignore no-explicit-any
 export function peneiraStore(admin: any, env: string, asaas?: (path: string, method?: string, body?: unknown) => Promise<any>) {
@@ -8,7 +8,7 @@ export function peneiraStore(admin: any, env: string, asaas?: (path: string, met
     async days() { return (await admin.from('peneira_days').select('*').order('event_date').throwOnError()).data || []; },
     async teams() {
       const [{ data: teams }, { data: places }] = await Promise.all([
-        admin.from('teams').select('id,name,category,gender,age_min,age_max,is_active,location_id').eq('is_active', true).throwOnError(),
+        admin.from('teams').select('id,name,category,gender,age_min,age_max,is_active,location_id,training_schedule').eq('is_active', true).throwOnError(),
         admin.from('training_locations').select('id,name').throwOnError()
       ]);
       // deno-lint-ignore no-explicit-any

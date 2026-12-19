@@ -86,4 +86,22 @@ await assert.rejects(db.query(`insert into public.billing_payments (asaas_paymen
 // VERIFY_128 passa (menos as linhas que dependem do catálogo do Supabase que o PGlite não tem igual)
 const verify = (await db.query(readFileSync('supabase/migrations/VERIFY_128.sql', 'utf8'))).rows;
 assert.ok(verify.every(r => r.ok === true), JSON.stringify(verify));
+
+// 132: categoria no lugar da equipe. A inscrição antiga ganha a categoria = nome da equipe; as novas gravam sem equipe
+await db.exec(readFileSync('supabase/migrations/132_peneira_categorias.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/132_peneira_categorias.sql', 'utf8')); // pode ser aplicada de novo
+assert.equal((await one(`select category from public.peneira_inscricoes where id = $1`, [r1.id])).category, 'Equipe Masculino');
+const novo = (o = {}) => db.query(`insert into public.peneira_inscricoes (token_hash, respondent, athlete_name, birth_date, phone, cpf, email, team_name, category, gender, level, grp, consent_at)
+  values ('h', 'atleta', $1, '1995-05-05', '41988887777', '52998224725', 'ana@exemplo.com', null, $2, $3, $4, 'adulto', now()) returning id`,
+  [o.name ?? 'Ana Lima', o.category === undefined ? 'Adulto Feminino Prata' : o.category, o.gender ?? 'F', o.level === undefined ? 'prata' : o.level]);
+await novo();
+await assert.rejects(novo({ name: 'Bia Lima', category: null }), /peneira_category/, 'toda inscrição tem categoria');
+await assert.rejects(novo({ name: 'Bia Lima', level: 'diamante' }), /level_check/);
+await assert.rejects(novo({ name: 'Bia Lima', gender: 'X' }), /gender_check/);
+await as(COACH, 'authenticated', async () => {
+  assert.equal((await db.query('select category, gender, level from public.peneira_inscricoes')).rows.length, 2, 'equipe lê a categoria');
+  await assert.rejects(db.query('select cpf from public.peneira_inscricoes'), /permission denied/);
+});
+const verify132 = (await db.query(readFileSync('supabase/migrations/VERIFY_132.sql', 'utf8'))).rows;
+assert.ok(verify132.every(r => r.ok === true), JSON.stringify(verify132));
 console.log('peneira-db: ok');

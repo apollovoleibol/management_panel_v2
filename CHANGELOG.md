@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## v2.48.0 · Seletiva Aberta 2027: categoria no lugar da equipe (19/12/2026)
+
+- **Página pública (peneira.html):** cabeçalho "Seletiva Aberta | 2027" e, abaixo, só "Sua inscrição demorará cerca de 2 minutos". Tocar em cada data (Adulto 16/01, Categorias de base 18/01) abre a grade 2027 daquele dia, com equipes, dias, horários e locais. No adulto aparecem só as equipes, sem as turmas mistas.
+- **Categoria em vez de equipe:** no adulto, o atleta escolhe o nível do seu naipe (Feminino ou Masculino, Bronze, Prata ou Ouro). Na base, a categoria sai sozinha pelo ano de nascimento, como nas federações (nascido em 2011 = Sub-17 em 2027). Menor de idade nunca vê opções do adulto; quem faz menos de 13 anos em 2027 é levado à aula experimental da escolinha pelo chatbot.
+- **Correção:** com algumas equipes (as de código antigo, como Johnson e Aldrin), a página dizia "Escolha a equipe da peneira" mesmo com a equipe marcada.
+- **Campos com máscara:** WhatsApp (41) 99999-9999, CPF 000.000.000-00 e e-mail sem espaços e em minúsculas, com o erro aparecendo ao sair do campo.
+- **Preenchimento guardado:** quem sai no meio volta de onde parou (neste aparelho, por 7 dias), com a opção de recomeçar do zero. O rascunho some quando a inscrição é concluída.
+- **Escolinha:** o aviso diz que a entrada é por aula experimental agendada pelo chatbot (antes dizia WhatsApp).
+- **Cobrança no Asaas:** a descrição diz o dia e a categoria, ex.: "Inscrição na Peneira Apollo 2027 - Adulto Feminino Prata - Nome" ou "... - Categorias de base Sub-16 Masculino - Nome".
+- **Huddle → Peneira 2027:** a lista, o e-mail de confirmação e o CSV mostram a categoria. Banco: migração 132 (categoria, naipe e nível na inscrição).
+
 ## v2.47.2 · Sem cadastro duplicado de quem já foi atleta (18/12/2026)
 
 - **Atletas → Novo atleta:** se o CPF do atleta, ou o nome com a data de nascimento, já está em outro cadastro (ativo ou inativo), a tela não salva. Ela mostra a equipe e a data de entrada do cadastro existente e oferece o botão "Abrir cadastro existente": basta mudar o Status para Ativo, salvar e enviar o link da rematrícula. Antes, um atleta inativado não era achado pelo filtro padrão e acabava cadastrado de novo, sem o histórico.

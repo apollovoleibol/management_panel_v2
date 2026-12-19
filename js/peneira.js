@@ -1,17 +1,17 @@
 /* Apollo · Peneira 2027 (peneira.html, migração 128)
-   Formulário público: dados → equipe → Pix de R$ 12 → inscrição confirmada (na tela e por e-mail).
-   Tudo passa pela função peneira (chave anon); o banco não é lido direto. No aparelho fica só o id e o token da inscrição
-   (sessionStorage, some ao fechar a aba, como na rematrícula); nenhum dado pessoal é guardado. Fechou a aba: preencher de
-   novo com os mesmos dados traz de volta a mesma inscrição e o mesmo Pix. */
+   Formulário público: dados → categoria → Pix de R$ 12 → inscrição confirmada (na tela e por e-mail).
+   Tudo passa pela função peneira (chave anon); o banco não é lido direto. A pedido (19/12/2026), o preenchimento fica guardado
+   neste aparelho (localStorage) por 7 dias para não se perder se a pessoa sair no meio; some ao concluir a inscrição ou em
+   "Recomeçar do zero". O id e o token da inscrição também ficam, para o Pix em aberto voltar ao reabrir a página. */
 'use strict';
 
 const SB_URL = 'https://hrakdydodcmllwnkmrkg.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhyYWtkeWRvZGNtbGx3bmttcmtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1MDEwNTAsImV4cCI6MjA5MTA3NzA1MH0.LFDcJNf2_uWzmj6zRyc7xUSww7G7mIpgta-1ro4oPFc';
 const KEEP = 'apollo-peneira-2027';
 const SEASON = 2027;
-const CONTACT = '(41)\u00a099914-7597';
+const CHAT_URL = 'https://apollovoleibol.github.io/chatbot_v2/';
 
-const ST = { info: null, form: { respondent: '' }, view: null, screen: '' };
+const ST = { info: null, form: { respondent: '' }, view: null, screen: '', resumed: false };
 let sb = null;
 
 /* ─── Utilitários (mesmas regras da rematrícula e da função peneira) ─── */
@@ -70,8 +70,8 @@ function friendlyError(e) {
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão com a internet. Confira o sinal e tente de novo.';
   return m || 'Algo deu errado. Tente de novo em instantes.';
 }
-function keep(v) { try { v ? sessionStorage.setItem(KEEP, JSON.stringify(v)) : sessionStorage.removeItem(KEEP); } catch (e) { /* modo privado */ } }
-function kept() { try { return JSON.parse(sessionStorage.getItem(KEEP) || 'null'); } catch (e) { return null; } }
+function keep(v) { try { v ? localStorage.setItem(KEEP, JSON.stringify(v)) : localStorage.removeItem(KEEP); } catch (e) { /* modo privado */ } }
+function kept() { try { return JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch (e) { return null; } }
 
 async function call(action, extra = {}) {
   const { data, error } = await sb.functions.invoke('peneira', { body: { action, ...extra } });
@@ -96,6 +96,7 @@ function setScreen(name, html, { progress = null, actions = '' } = {}) {
     $('#progressBar').setAttribute('aria-valuenow', String(Math.round(progress.n / 3 * 100)));
   } else p.hidden = true;
   $('#app').innerHTML = `<section class="screen">${html}</section>`;
+  $('#app').oninput = null; $('#app').onchange = null;
   $('#actions').hidden = !actions;
   $('#actionsIn').innerHTML = actions;
   window.scrollTo({ top: 0 });
@@ -104,39 +105,108 @@ const dayOf = grp => ST.info?.days.find(d => d.grp === grp);
 const placeText = d => d?.location ? esc(d.location) : 'local a confirmar';
 const timeText = d => d?.time ? esc(d.time) : 'horário a confirmar';
 
+/* ─── Rascunho: o preenchimento fica guardado neste aparelho por 7 dias (sai ao concluir a inscrição ou ao recomeçar) ─── */
+const DRAFT = 'apollo-peneira-2027-rascunho', DRAFT_MS = 7 * 86400000;
+function saveDraft() {
+  if (!['data', 'category'].includes(ST.screen)) return;
+  try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), screen: ST.screen, form: ST.form })); } catch (e) { /* modo privado */ }
+}
+function loadDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+    if (d && d.form && Date.now() - d.at < DRAFT_MS) return d;
+    localStorage.removeItem(DRAFT);
+  } catch (e) { /* sem rascunho */ }
+  return null;
+}
+function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) { /* modo privado */ } }
+
+/* ─── Categoria (mesma regra da função peneira): adulto escolhe o nível; base é automática pelo ano de nascimento ─── */
+const GENDERS = { F: 'Feminino', M: 'Masculino' };
+const LEVELS = [['bronze', 'Bronze'], ['prata', 'Prata'], ['ouro', 'Ouro']];
+function categoryLabel(f) {
+  const age = seasonAge(f.birth), g = GENDERS[f.gender];
+  if (!g) return '';
+  if (age >= 18) { const l = LEVELS.find(x => x[0] === f.level); return l ? `Adulto ${g} ${l[1]}` : ''; }
+  return age >= ST.info.base_min_age ? `Sub-${age + 1} ${g}` : '';
+}
+
+/* ─── Grade 2027 de cada dia (toque no cartão da data) ─── */
+const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const andList = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} e ${a[a.length - 1]}` : a[0] || '';
+function scheduleText(slots) {
+  const by = new Map();
+  for (const s of slots || []) { const k = `${s.start}${s.end ? `–${s.end}` : ''}`; if (!by.has(k)) by.set(k, []); by.get(k).push(WD[s.day]); }
+  return [...by].map(([h, days]) => `${andList(days)} ${h}`).join(' · ').replace(/^./, c => c.toUpperCase()) || 'horário a confirmar';
+}
+function openGrade(grp) {
+  const d = dayOf(grp); if (!d) return;
+  const teams = ST.info.grade.filter(t => t.grp === grp);
+  const groups = [['F', 'Feminino'], ['M', 'Masculino'], ['Misto', 'Misto']].map(([g, label]) => [label, teams.filter(t => (t.gender === 'F' || t.gender === 'M' ? t.gender : 'Misto') === g)]).filter(x => x[1].length);
+  const born = t => t.age_min != null && t.age_max != null ? `nascidos de ${SEASON - t.age_max} a ${SEASON - t.age_min}` : '';
+  const item = t => `<li><b>${esc(t.name)}</b><span>${icon('calendar')}${esc(scheduleText(t.schedule))}</span>
+    <small>${[t.location, grp === 'base' ? born(t) : ''].filter(Boolean).map(esc).join(' · ')}</small></li>`;
+  const m = document.createElement('div');
+  m.className = 'pn-sheet'; m.id = 'gradeSheet';
+  m.innerHTML = `<div class="pn-sheet-card" role="dialog" aria-modal="true" aria-labelledby="gradeT">
+    <div class="pn-sheet-head"><div><span class="eyebrow">Grade ${SEASON}</span><h2 id="gradeT">${esc(d.label)}</h2></div>
+      <button class="pn-x" type="button" aria-label="Fechar">×</button></div>
+    <p class="small muted">${nb(`Seletiva em ${longDate(d.event_date)}. Quem for aprovado treina em uma destas equipes: confira dias, horários e locais antes de se inscrever.`)}</p>
+    ${groups.length ? groups.map(([label, list]) => `<h3>${esc(label)}</h3><ul class="pn-grade">${list.map(item).join('')}</ul>`).join('') : `<p>${nb('A grade desta categoria ainda vai ser divulgada.')}</p>`}
+    <button class="btn block" type="button" data-close>Fechar</button></div>`;
+  const close = () => { m.remove(); document.body.classList.remove('modal-open'); document.removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') close(); };
+  m.onclick = e => { if (e.target === m || e.target.closest('.pn-x,[data-close]')) close(); };
+  document.addEventListener('keydown', esc_);
+  document.body.append(m); document.body.classList.add('modal-open');
+  $('.pn-x', m).focus();
+}
+
 /* ─── 1. Abertura ─── */
 function renderStart() {
   const days = ST.info.days;
   const anyOpen = days.some(d => d.open);
-  const card = d => `<div class="pn-day${d.open ? '' : ' off'}"><span>${esc(d.label)}</span><b>${ddmm(d.event_date)}</b><small>${weekday(d.event_date)}</small>
-    ${d.open ? `<em>inscrições até ${ddmm(d.deadline)}</em>${d.slots_left != null ? `<em>${d.slots_left}\u00a0${d.slots_left === 1 ? 'vaga' : 'vagas'}</em>` : ''}` : `<em class="no">inscrições encerradas</em>`}</div>`;
+  const card = d => `<button type="button" class="pn-day${d.open ? '' : ' off'}" data-grade="${esc(d.grp)}" aria-label="Ver a grade ${SEASON} de ${esc(d.label)}">
+    <span>${esc(d.label)}</span><b>${ddmm(d.event_date)}</b><small>${weekday(d.event_date)}</small>
+    ${d.open ? `<em>inscrições até ${ddmm(d.deadline)}</em>${d.slots_left != null ? `<em>${d.slots_left}\u00a0${d.slots_left === 1 ? 'vaga' : 'vagas'}</em>` : ''}` : `<em class="no">inscrições encerradas</em>`}
+    <i class="pn-more">Ver grade ${SEASON} ${icon('arrow')}</i></button>`;
   setScreen('start', `
-    <span class="eyebrow">Seletiva aberta</span>
-    <h1>${nb('Peneira para todas as equipes da Apollo')}</h1>
-    <p class="lead">${nb(`Faça a inscrição em 2 minutos. Ela é confirmada assim que o Pix de ${money(ST.info.fee_cents)} é pago.`)}</p>
+    <p class="lead pn-intro">${nb('Sua inscrição demorará cerca de 2 minutos')}</p>
     <div class="pn-days">${days.map(card).join('')}</div>
     <div class="card"><h3>Você vai precisar de</h3>
       <ul class="checklist">
-        <li>${icon('user')}<span>${nb('Nome completo e data de nascimento do atleta')}</span></li>
+        <li>${icon('user')}<span>${nb('Nome completo, data de nascimento e naipe (feminino ou masculino) do atleta')}</span></li>
         <li>${icon('mail')}<span>${nb('WhatsApp, CPF e e-mail de quem faz a inscrição (o responsável, se o atleta for menor de 18 anos)')}</span></li>
         <li>${icon('pix')}<span>${nb(`Pix de ${money(ST.info.fee_cents)} (somente Pix)`)}</span></li>
       </ul>
     </div>
-    <div class="section-note warn">${icon('info')}<div>${nb('Turmas de escolinha não têm seletiva: a matrícula nelas é direta, pelo WhatsApp ' + CONTACT + '.')}</div></div>
+    <div class="section-note warn">${icon('info')}<div>Turmas de escolinha não têm seletiva: a entrada é por aula experimental, agendada pelo nosso <a href="${CHAT_URL}" target="_blank" rel="noopener">chatbot</a>.</div></div>
     ${anyOpen ? '' : `<div class="alert">${icon('alert')}<div>${nb('As inscrições da peneira estão encerradas.')}</div></div>`}`,
-    { actions: anyOpen ? `<button class="btn primary" type="button" id="go">Começar inscrição ${icon('arrow')}</button>` : '' });
+    { actions: anyOpen ? `<button class="btn primary" type="button" id="go">${ST.resumed ? 'Continuar inscrição' : 'Começar inscrição'} ${icon('arrow')}</button>` : '' });
+  $$('[data-grade]').forEach(b => b.onclick = () => openGrade(b.dataset.grade));
   if (anyOpen) $('#go').onclick = () => renderData();
 }
 
 /* ─── 2. Dados ─── */
-function field(id, label, { value = '', type = 'text', mode = '', hint = '', auto = '', max = '' } = {}) {
+// Máscaras: o valor aparece formatado e a regra usa só os números
+function maskPhone(v) {
+  let d = digits(v);
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  d = d.slice(0, 11);
+  return d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2');
+}
+const maskCpf = v => digits(v).slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+const maskEmail = v => String(v || '').replace(/\s+/g, '').toLowerCase();
+function field(id, label, { value = '', type = 'text', mode = '', hint = '', auto = '', max = '', ph = '' } = {}) {
   return `<div class="fld" id="f-${id}"><label for="${id}">${label}</label>
-    <input class="in" id="${id}" type="${type}" value="${esc(value)}"${mode ? ` inputmode="${mode}"` : ''}${auto ? ` autocomplete="${auto}"` : ''}${max ? ` maxlength="${max}"` : ''}>
+    <input class="in" id="${id}" type="${type}" value="${esc(value)}"${mode ? ` inputmode="${mode}"` : ''}${auto ? ` autocomplete="${auto}"` : ''}${max ? ` maxlength="${max}"` : ''}${ph ? ` placeholder="${ph}"` : ''}>
     ${hint ? `<span class="hint">${hint}</span>` : ''}<span class="err"></span></div>`;
 }
 function renderData() {
   const f = ST.form, guard = f.respondent === 'responsavel';
   setScreen('data', `
+    ${ST.resumed ? `<div class="section-note">${icon('info')}<div>${nb('Continuamos de onde você parou: o preenchimento fica guardado neste aparelho.')} <button class="pn-link" type="button" id="restart">Recomeçar do zero</button></div></div>` : ''}
     <h2>Quem está fazendo a inscrição?</h2>
     <p class="lead small">Atleta menor de 18 anos: quem preenche é o responsável.</p>
     <div class="seg" role="radiogroup" aria-label="Quem preenche">
@@ -147,97 +217,122 @@ function renderData() {
     <div class="card" id="dataCard" style="margin-top:14px" ${f.respondent ? '' : 'hidden'}>
       ${guard ? field('guardian', 'Nome completo do responsável', { value: f.guardianName, auto: 'name', max: 120 }) : ''}
       ${field('athlete', guard ? 'Nome completo do atleta' : 'Seu nome completo', { value: f.athleteName, auto: guard ? 'off' : 'name', max: 120 })}
-      ${field('birth', guard ? 'Data de nascimento do atleta' : 'Sua data de nascimento', { value: f.birthBr, mode: 'numeric', hint: 'dd/mm/aaaa', max: 10 })}
-      ${field('phone', 'WhatsApp com DDD', { value: f.phone, mode: 'numeric', hint: 'Só números. Ex.: 41999990000', auto: 'tel', max: 13 })}
-      ${field('cpf', guard ? 'CPF do responsável' : 'Seu CPF', { value: f.cpf, mode: 'numeric', hint: 'Só números. É usado no Pix.', max: 11 })}
-      ${field('email', 'E-mail', { value: f.email, type: 'email', auto: 'email', max: 160, hint: 'A confirmação da inscrição chega neste e-mail.' })}
+      ${field('birth', guard ? 'Data de nascimento do atleta' : 'Sua data de nascimento', { value: f.birthBr, mode: 'numeric', ph: 'dd/mm/aaaa', max: 10 })}
+      <div class="fld" id="f-gender"><span class="lbl">${guard ? 'O atleta joga no' : 'Você joga no'}</span>
+        <div class="seg" role="radiogroup" aria-label="Naipe">
+          <label class="choice"><input type="radio" name="gender" value="F" ${f.gender === 'F' ? 'checked' : ''}>Feminino</label>
+          <label class="choice"><input type="radio" name="gender" value="M" ${f.gender === 'M' ? 'checked' : ''}>Masculino</label>
+        </div><span class="err"></span></div>
+      ${field('phone', 'WhatsApp com DDD', { value: maskPhone(f.phone), type: 'tel', mode: 'numeric', ph: '(41) 99999-9999', auto: 'tel', max: 20 })}
+      ${field('cpf', guard ? 'CPF do responsável' : 'Seu CPF', { value: maskCpf(f.cpf), mode: 'numeric', ph: '000.000.000-00', hint: 'É usado no Pix.', max: 14 })}
+      ${field('email', 'E-mail', { value: f.email, type: 'email', auto: 'email', max: 160, ph: 'nome@email.com', hint: 'A confirmação da inscrição chega neste e-mail.' })}
       ${field('email2', 'Confirme o e-mail', { value: f.email2, type: 'email', auto: 'off', max: 160 })}
     </div>`,
     { progress: { title: 'Dados', n: 1 }, actions: `<button class="btn back" type="button" id="back" aria-label="Voltar">${icon('back')}</button><button class="btn primary" type="button" id="next">Continuar ${icon('arrow')}</button>` });
-  $$('input[name="resp"]').forEach(r => r.onchange = () => { saveData(); ST.form.respondent = r.value; renderData(); });
-  ['phone', 'cpf'].forEach(id => { const el = $('#' + id); if (el) el.oninput = () => { el.value = digits(el.value); }; });
-  const b = $('#birth'); if (b) b.oninput = () => { b.value = fmtDateMask(b.value); };
-  $('#back').onclick = () => { saveData(); renderStart(); };
-  $('#next').onclick = () => { saveData(); if (checkData()) renderTeam(); };
+  $$('input[name="resp"]').forEach(r => r.onchange = () => { saveData(); ST.form.respondent = r.value; renderData(); saveDraft(); });
+  $$('input[name="gender"]').forEach(r => r.onchange = () => { saveData(); setErr('gender', ''); saveDraft(); });
+  const masks = { phone: maskPhone, cpf: maskCpf, birth: fmtDateMask, email: maskEmail, email2: maskEmail };
+  Object.entries(masks).forEach(([id, mask]) => {
+    const el = $('#' + id); if (!el) return;
+    el.oninput = () => { el.value = mask(el.value); if ($('#f-' + id).classList.contains('has-err') && !fieldErr(id)) setErr(id, ''); };
+    el.onblur = () => { if (el.value) setErr(id, fieldErr(id)); };
+  });
+  $('#app').oninput = () => { saveData(); saveDraft(); };
+  const r = $('#restart'); if (r) r.onclick = () => { clearDraft(); ST.resumed = false; ST.form = { respondent: '' }; renderData(); };
+  $('#back').onclick = () => { saveData(); saveDraft(); renderStart(); };
+  $('#next').onclick = () => { saveData(); if (checkData()) { ST.resumed = false; renderCategory(); saveDraft(); } };
 }
 function saveData() {
   const v = id => $('#' + id)?.value ?? '';
   if (!$('#athlete')) return;
-  Object.assign(ST.form, { guardianName: v('guardian'), athleteName: v('athlete'), birthBr: v('birth'), phone: v('phone'), cpf: v('cpf'), email: v('email').trim(), email2: v('email2').trim() });
+  Object.assign(ST.form, { guardianName: v('guardian'), athleteName: v('athlete'), birthBr: v('birth'), gender: $('input[name="gender"]:checked')?.value || ST.form.gender || '',
+    phone: digits(v('phone')), cpf: digits(v('cpf')), email: maskEmail(v('email')), email2: maskEmail(v('email2')) });
 }
 function setErr(id, msg) {
   const box = $('#f-' + id); if (!box) return;
   box.classList.toggle('has-err', !!msg); $('.err', box).textContent = msg || '';
-  $('input', box).setAttribute('aria-invalid', msg ? 'true' : 'false');
+  $$('input', box).forEach(i => i.setAttribute('aria-invalid', msg ? 'true' : 'false'));
+}
+// Erro de um campo (o mesmo texto no blur e no Continuar)
+function fieldErr(id) {
+  const v = $('#' + id)?.value ?? '', guard = ST.form.respondent === 'responsavel';
+  if (id === 'guardian') return nameOk(v) ? '' : 'Escreva nome e sobrenome do responsável.';
+  if (id === 'athlete') return nameOk(v) ? '' : 'Escreva nome e sobrenome, só letras.';
+  if (id === 'birth') {
+    const birth = brToIso(v), today = todayIso();
+    if (!birth || birth >= today || seasonAge(birth) > 80) return 'Data inválida. Use dd/mm/aaaa.';
+    if (!guard && ageOn(birth, today) < 18) return 'Menor de 18 anos: a inscrição é feita pelo responsável. Escolha "Sou o responsável" acima.';
+    return '';
+  }
+  if (id === 'phone') return phoneNorm(v) ? '' : 'Celular com DDD: (41) 99999-9999.';
+  if (id === 'cpf') return cpfOk(v) ? '' : 'CPF inválido. Confira os 11 números.';
+  if (id === 'email') return emailOk(v) ? '' : 'E-mail inválido. Ex.: nome@email.com';
+  if (id === 'email2') return emailOk($('#email')?.value) && maskEmail(v) !== maskEmail($('#email')?.value) ? 'Os dois e-mails não são iguais.' : '';
+  return '';
 }
 function checkData() {
   const f = ST.form, guard = f.respondent === 'responsavel', errs = {};
   if (!f.respondent) { showAlert('Escolha quem está fazendo a inscrição.'); return false; }
-  if (guard && !nameOk(f.guardianName)) errs.guardian = 'Escreva nome e sobrenome do responsável.';
-  if (!nameOk(f.athleteName)) errs.athlete = 'Escreva nome e sobrenome, só letras.';
-  const birth = brToIso(f.birthBr), today = todayIso();
-  if (!birth || birth >= today || seasonAge(birth) > 80) errs.birth = 'Data inválida. Use dd/mm/aaaa.';
-  else if (!guard && ageOn(birth, today) < 18) errs.birth = 'Menor de 18 anos: a inscrição é feita pelo responsável. Escolha "Sou o responsável" acima.';
-  if (!phoneNorm(f.phone)) errs.phone = 'Celular com DDD, só números (11 dígitos).';
-  if (!cpfOk(f.cpf)) errs.cpf = 'CPF inválido. Confira os 11 números.';
-  if (!emailOk(f.email)) errs.email = 'E-mail inválido.';
-  else if (f.email.toLowerCase() !== String(f.email2).toLowerCase()) errs.email2 = 'Os dois e-mails não são iguais.';
-  ['guardian', 'athlete', 'birth', 'phone', 'cpf', 'email', 'email2'].forEach(id => setErr(id, errs[id]));
+  for (const id of [...(guard ? ['guardian'] : []), 'athlete', 'birth', 'gender', 'phone', 'cpf', 'email', 'email2']) {
+    const e = id === 'gender' ? (f.gender ? '' : 'Escolha feminino ou masculino.') : fieldErr(id);
+    setErr(id, e); if (e) errs[id] = e;
+  }
   const first = Object.keys(errs)[0];
-  if (first) { $('#' + first)?.focus(); showAlert(''); return false; }
-  f.birth = birth;
+  if (first) { (first === 'gender' ? $('input[name="gender"]') : $('#' + first))?.focus(); showAlert(''); return false; }
+  f.birth = brToIso(f.birthBr);
   return true;
 }
 
-/* ─── 3. Equipe ─── */
-function renderTeam() {
-  const f = ST.form, age = seasonAge(f.birth), who = f.respondent === 'responsavel' ? firstName(f.athleteName) : 'você';
-  const fits = ST.info.teams.filter(t => age >= (t.age_min ?? 0) && age <= (t.age_max ?? 120));
-  if (!fits.some(t => t.id === f.teamId)) f.teamId = '';
-  const gender = g => g === 'F' ? 'Feminino' : g === 'M' ? 'Masculino' : g ? 'Misto' : '';
-  const teamHtml = t => {
-    const d = dayOf(t.grp), off = !d?.open;
-    return `<label class="team${off ? ' off' : ''}"><input type="radio" name="team" value="${esc(t.id)}" ${f.teamId === t.id ? 'checked' : ''} ${off ? 'disabled' : ''}><span class="radio"></span>
-      <span style="flex:1;min-width:0"><b>${esc(t.name)}</b><small>${[gender(t.gender), t.location].filter(Boolean).map(esc).join(' · ')}</small>
-      ${off ? `<small class="vagas none">${esc(d?.closed_reason || 'Inscrições encerradas')}</small>` : ''}</span>
-      <span class="pn-pill">${d ? ddmm(d.event_date) : ''}</span></label>`;
-  };
-  setScreen('team', `
-    <h2>Para qual equipe é a peneira?</h2>
-    <p class="lead small">${nb(`Mostramos as equipes da idade de ${esc(who)} (${age} anos em ${SEASON}).`)}</p>
+/* ─── 3. Categoria ─── */
+function renderCategory() {
+  const f = ST.form, age = seasonAge(f.birth), guard = f.respondent === 'responsavel', who = guard ? firstName(f.athleteName) : 'você';
+  const back = `<button class="btn back" type="button" id="back" aria-label="Voltar">${icon('back')}</button>`;
+  if (age < ST.info.base_min_age) {
+    setScreen('category', `
+      <h2>${nb('A seletiva é a partir dos 13 anos')}</h2>
+      <div class="state no">${icon('info')}<div>${nb(`${guard ? `${esc(who)} faz` : 'Você faz'} ${age} anos em ${SEASON}. Nessa idade, a entrada é pela escolinha, sem seletiva: agende uma aula experimental pelo nosso chatbot.`)}</div></div>
+      <a class="btn primary block" href="${CHAT_URL}" target="_blank" rel="noopener" style="margin-top:14px">Agendar aula experimental ${icon('arrow')}</a>`,
+      { progress: { title: 'Categoria', n: 2 }, actions: back });
+    $('#back').onclick = () => renderData();
+    return;
+  }
+  const adult = age >= 18, g = GENDERS[f.gender], d = dayOf(adult ? 'adulto' : 'base'), off = !d?.open;
+  if (!adult) f.level = '';
+  const level = ([key, name]) => `<label class="team"><input type="radio" name="level" value="${key}" ${f.level === key ? 'checked' : ''}><span class="radio"></span>
+    <span style="flex:1;min-width:0"><b>Adulto ${esc(g)} ${name}</b></span></label>`;
+  setScreen('category', `
+    <h2>${adult ? nb(guard ? `Em qual nível ${esc(who)} joga?` : 'Em qual nível você joga?') : nb(guard ? `Categoria de ${esc(who)}` : 'Sua categoria')}</h2>
+    <p class="lead small">${adult ? nb(`Categoria Adulto ${g}. Escolha o nível que mais combina com o jogo de hoje: a comissão técnica confirma na seletiva.`)
+      : nb(`Pelo ano de nascimento (${f.birth.slice(0, 4)}), como nas federações.`)}</p>
     <div id="formAlert"></div>
-    ${fits.length ? fits.map(teamHtml).join('') : `<div class="state no">${icon('info')}<div>${nb(`Não há equipe com peneira para ${age} anos em ${SEASON}. Para atletas mais novos, a entrada é pela escolinha, sem seletiva: fale com a gente pelo WhatsApp ${CONTACT}.`)}</div></div>`}
-    ${fits.length ? `
-    <div class="fld" style="margin-top:14px"><label for="pos">Posição <span class="opt">(opcional)</span></label>
+    ${adult ? LEVELS.map(level).join('') : `<div class="card pn-cat"><span>Categorias de base</span><b>${esc(categoryLabel(f))}</b></div>`}
+    ${off ? `<div class="alert">${icon('alert')}<div>${esc(d?.closed_reason || 'Inscrições encerradas.')}</div></div>` : ''}
+    <div class="card"><ul class="summary">
+      <li>${icon('calendar')}<span>Seletiva: <b>${esc(longDate(d.event_date))}</b></span></li>
+      <li>${icon('pin')}<span>${placeText(d)} · ${timeText(d)}</span></li>
+      <li>${icon('pix')}<span>Inscrição: <b>${money(ST.info.fee_cents)}</b>, por Pix</span></li></ul>
+      <button class="btn block" type="button" id="grade" style="margin-top:12px">Ver a grade ${SEASON}</button></div>
+    ${off ? '' : `
+    <div class="fld"><label for="pos">Posição <span class="opt">(opcional)</span></label>
       <select class="in" id="pos"><option value="">Ainda não sei / prefiro não dizer</option>${ST.info.positions.map(p => `<option ${f.position === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></div>
-    <div class="card" id="sumCard" ${f.teamId ? '' : 'hidden'}></div>
     <div class="card" style="padding:0">
       <label class="term-check"><input type="checkbox" id="c1" ${f.c1 ? 'checked' : ''}><span class="box">${icon('check')}</span><span><span class="t">${nb('Autorizo o uso destes dados só para a organização da peneira (LGPD) e declaro que o atleta está apto para atividade física.')}</span></span></label>
       <label class="term-check" style="border-top:1px solid var(--line-2)"><input type="checkbox" id="c2" ${f.c2 ? 'checked' : ''}><span class="box">${icon('check')}</span><span><span class="t">${nb(`Sei que a taxa de ${money(ST.info.fee_cents)} não é devolvida em caso de falta.`)}</span></span></label>
-    </div>` : ''}`,
-    { progress: { title: 'Equipe', n: 2 }, actions: `<button class="btn back" type="button" id="back" aria-label="Voltar">${icon('back')}</button>${fits.length ? `<button class="btn primary" type="button" id="next">Ir para o pagamento ${icon('arrow')}</button>` : ''}` });
-  const sum = () => {
-    const t = fits.find(x => x.id === f.teamId), d = t && dayOf(t.grp), box = $('#sumCard');
-    if (!box) return;
-    box.hidden = !t;
-    if (t) box.innerHTML = `<ul class="summary">
-      <li>${icon('calendar')}<span>Peneira: <b>${esc(longDate(d.event_date))}</b></span></li>
-      <li>${icon('pin')}<span>${placeText(d)} · ${timeText(d)}</span></li>
-      <li>${icon('pix')}<span>Inscrição: <b>${money(ST.info.fee_cents)}</b>, por Pix</span></li></ul>`;
-  };
-  sum();
-  $$('input[name="team"]').forEach(r => r.onchange = () => { f.teamId = r.value; sum(); showAlert(''); });
-  const keepTerms = () => { f.position = $('#pos')?.value || ''; f.c1 = !!$('#c1')?.checked; f.c2 = !!$('#c2')?.checked; };
+    </div>`}`,
+    { progress: { title: 'Categoria', n: 2 }, actions: `${back}${off ? '' : `<button class="btn primary" type="button" id="next">Ir para o pagamento ${icon('arrow')}</button>`}` });
+  const keepTerms = () => { f.level = adult ? ($('input[name="level"]:checked')?.value || '') : ''; f.position = $('#pos')?.value || ''; f.c1 = !!$('#c1')?.checked; f.c2 = !!$('#c2')?.checked; saveDraft(); };
+  $('#app').onchange = () => { keepTerms(); showAlert(''); };
+  $('#grade').onclick = () => openGrade(d.grp);
   $('#back').onclick = () => { keepTerms(); renderData(); };
   const next = $('#next');
   if (next) next.onclick = async () => {
     keepTerms();
-    if (!f.teamId) return showAlert('Escolha a equipe da peneira.');
+    if (adult && !f.level) return showAlert('Escolha o nível: Bronze, Prata ou Ouro.');
     if (!f.c1 || !f.c2) return showAlert('Para continuar, marque as duas confirmações.');
     setBusy(next, true); showAlert('');
     try {
-      const v = await call('create', { respondent: f.respondent, guardianName: f.respondent === 'responsavel' ? f.guardianName : '', athleteName: f.athleteName, birthDate: f.birth,
-        phone: phoneNorm(f.phone), cpf: digits(f.cpf), email: f.email, teamId: f.teamId, position: f.position || null, consent: true });
+      const v = await call('create', { respondent: f.respondent, guardianName: guard ? f.guardianName : '', athleteName: f.athleteName, birthDate: f.birth,
+        gender: f.gender, level: adult ? f.level : null, phone: phoneNorm(f.phone), cpf: digits(f.cpf), email: f.email, position: f.position || null, consent: true });
       keep({ id: v.id, token: v.token });
       show(v);
     } catch (e) { showAlert(friendlyError(e)); setBusy(next, false); }
@@ -280,10 +375,10 @@ function renderPix(v) {
   const same = ST.screen === 'pix';
   const html = `
     <h2>Pague ${money(v.fee_cents)} por Pix</h2>
-    <p class="lead small">${nb(`Inscrição de ${esc(v.athlete_name)} · ${esc(v.team_name)}.`)}</p>
+    <p class="lead small">${nb(`Inscrição de ${esc(v.athlete_name)} · ${esc(v.category)}.`)}</p>
     <div id="formAlert"></div>
     <div class="card pix">
-      <div class="pix-amount"><span>Valor</span><b>${money(v.fee_cents)}</b><small>Peneira de ${esc(longDate(v.day.event_date))}</small></div>
+      <div class="pix-amount"><span>Valor</span><b>${money(v.fee_cents)}</b><small>Seletiva de ${esc(longDate(v.day.event_date))}</small></div>
       <div class="pix-row"><span>Pix copia e cola</span><button class="btn primary block" type="button" data-copy="${esc(v.pix.payload || '')}">Copiar código Pix</button><code class="pix-code">${esc(v.pix.payload || '')}</code></div>
       <p class="small muted" style="margin:0">${nb('No app do banco, escolha Pix copia e cola e cole o código. Favorecido: Apollo Voleibol. Esta tela confirma sozinha assim que o banco avisar.')}</p>
       ${qr}
@@ -301,7 +396,7 @@ function renderPix(v) {
 function renderExpired(v) {
   setScreen('expired', `
     <h2>${nb('Pix da inscrição vencido')}</h2>
-    <p class="lead">${nb(`A inscrição de ${esc(v.athlete_name)} (${esc(v.team_name)}) ainda não foi paga e o Pix venceu.`)}</p>
+    <p class="lead">${nb(`A inscrição de ${esc(v.athlete_name)} (${esc(v.category)}) ainda não foi paga e o Pix venceu.`)}</p>
     <div id="formAlert"></div>`,
     { progress: { title: 'Pagamento', n: 3 }, actions: `<button class="btn" type="button" id="other">Outra inscrição</button><button class="btn primary" type="button" id="renew">Gerar novo Pix</button>` });
   $('#renew').onclick = async e => { setBusy(e.currentTarget, true); await refresh({ renew: true }); setBusy(e.currentTarget, false); };
@@ -316,6 +411,7 @@ function bindCopy() {
 /* ─── 5. Confirmada ─── */
 function renderDone(v) {
   const d = v.day || {};
+  clearDraft();
   setScreen('done', `
     <div class="done">
       <div class="seal pop">${icon('check')}</div>
@@ -324,8 +420,8 @@ function renderDone(v) {
     </div>
     <div class="card"><ul class="summary">
       <li>${icon('user')}<span>Atleta: <b>${esc(v.athlete_name)}</b></span></li>
-      <li>${icon('ball')}<span>Equipe: <b>${esc(v.team_name)}</b></span></li>
-      <li>${icon('calendar')}<span>Peneira: <b>${esc(longDate(d.event_date))}</b></span></li>
+      <li>${icon('ball')}<span>Categoria: <b>${esc(v.category)}</b></span></li>
+      <li>${icon('calendar')}<span>Seletiva: <b>${esc(longDate(d.event_date))}</b></span></li>
       <li>${icon('pin')}<span>${placeText(d)} · ${timeText(d)}</span></li>
       <li>${icon('check')}<span>Inscrição nº <b>${esc(v.code)}</b></span></li>
     </ul></div>
@@ -335,9 +431,9 @@ function renderDone(v) {
   $('#other').onclick = () => {
     keep(null);
     const f = ST.form;
-    // Irmãos: mantém quem paga e os contatos; o atleta e a equipe começam em branco
+    // Irmãos: mantém quem paga e os contatos; o atleta e a categoria começam em branco
     ST.form = { respondent: f.respondent || 'responsavel', guardianName: f.guardianName, phone: f.phone, cpf: f.cpf, email: f.email, email2: f.email2 };
-    renderData();
+    renderData(); saveDraft();
   };
 }
 
@@ -350,7 +446,15 @@ async function boot() {
     const [info, v] = await Promise.all([call('info'), k ? call('state', { id: k.id, token: k.token }).catch(() => null) : null]);
     ST.info = info;
     if (k && !v) keep(null);
-    if (v) show(v); else renderStart();
+    if (v) return show(v);
+    // Volta de onde parou: dados preenchidos ou a escolha da categoria
+    const draft = loadDraft();
+    if (draft) {
+      ST.form = { respondent: '', ...draft.form }; ST.resumed = true;
+      if (draft.screen === 'category' && ST.form.birth && ST.form.gender) { ST.resumed = false; return renderCategory(); }
+      if (ST.form.respondent) return renderData();
+    }
+    renderStart();
   } catch (e) {
     $('#app').innerHTML = `<div class="alert" role="alert">${icon('alert')}<div>${esc(friendlyError(e))}</div></div><button class="btn primary block" type="button" onclick="location.reload()">Tentar de novo</button>`;
   }
