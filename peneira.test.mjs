@@ -203,6 +203,15 @@ test('adulto sem local nem horário: e-mail diz que serão confirmados; sem avis
   assert.doesNotMatch(m.html, /acompanhados do responsável/); assert.match(m.html, /Olá, Ana!/); assert.doesNotMatch(m.html, /fam[ií]lia/i);
 });
 
+test('e-mail da seletiva adulta traz o link do grupo de WhatsApp; a base não', () => {
+  const row = { athlete_name: 'Ana Lima', birth_date: '1995-05-05', email: 'ana@exemplo.com', category: 'Adulto Feminino Ouro', code: 7, grp: 'adulto' };
+  const GRUPO = 'https://chat.whatsapp.com/EA2gixm7cWkK12qyHeMBrw?s=cl&p=i&iam=2';
+  const a = confirmationEmail(row, DAYS()[0]);
+  assert.ok(a.html.includes(`href="${GRUPO}"`)); assert.ok(a.text.includes(GRUPO));
+  const b = confirmationEmail({ ...row, grp: 'base', birth_date: '2011-03-14', category: 'Sub-17 Masculino' }, DAYS()[1]);
+  assert.ok(!b.html.includes('chat.whatsapp.com')); assert.ok(!b.text.includes('chat.whatsapp.com'));
+});
+
 test('cobrança peneira:<id> tem tipo próprio e o aviso do Asaas confirma a inscrição', () => {
   const id = 'bbbbbbbb-0000-4000-8000-000000000001';
   assert.equal(paymentKind({ externalReference: `peneira:${id}` }), 'peneira');

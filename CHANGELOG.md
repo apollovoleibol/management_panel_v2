@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.48.2 · Seletiva adulta: grupo de WhatsApp e boas-vindas (19/12/2026)
+
+- **Página (peneira.html):** boas-vindas curtas na abertura. Depois do Pix pago, a inscrição confirmada da seletiva adulta mostra o botão "Entrar no grupo da seletiva" (WhatsApp, onde saem todas as informações e atualizações do dia 16). A base não vê o botão.
+- **E-mail de confirmação:** a seletiva adulta recebe o mesmo bloco com o link do grupo (também na versão em texto).
+- **O que levar:** documento com foto (físico ou digital), garrafa de água só sua e chegar 15 minutos antes (antes eram 20), na página e no e-mail.
+
 ## v2.48.1 · Seletiva: primeiro a seletiva, depois quem preenche (19/12/2026)
 
 - **Página pública (peneira.html):** a primeira pergunta é "Para qual seletiva é a inscrição?" (Adulto competitivo ou Categorias de base). No adulto, o próprio atleta preenche; se ele ainda não fez 18 anos, a página pede também o nome do responsável, e o CPF, o WhatsApp e o e-mail passam a ser dele.

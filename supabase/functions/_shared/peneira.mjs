@@ -140,6 +140,7 @@ async function pixOf(asaas, id) {
 
 // E-mail de confirmação (enviado de apollovoleibol@gmail.com pelo Apps Script). Sem palavra sozinha na última linha: &nbsp; entre as duas últimas.
 const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const GRUPO_ADULTO = 'https://chat.whatsapp.com/EA2gixm7cWkK12qyHeMBrw?s=cl&p=i&iam=2';
 const tie = s => s.replace(/ (\S+)$/, '&nbsp;$1');
 export function confirmationEmail(row, day) {
   const who = (row.guardian_name || row.athlete_name).split(' ')[0];
@@ -149,6 +150,7 @@ export function confirmationEmail(row, day) {
   const line = (k, v) => `<tr><td style="padding:6px 0;color:#686a7a;font-size:14px">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#0f1332">${escH(v)}</td></tr>`;
   const place = day.location_text ? escH(day.location_text) : null, time = day.time_text ? escH(day.time_text) : null;
   const p = t => `<p style="margin:0 0 14px">${t}</p>`;
+  const grupo = row.grp === 'adulto';
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4f5f8;font-family:Inter,Segoe UI,Arial,sans-serif;color:#393d5c;font-size:15px;line-height:1.55">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f8;padding:20px 10px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#fff;border-radius:14px;overflow:hidden;border:1px solid #e4e5eb">
@@ -161,7 +163,10 @@ ${p(tie(`Recebemos o Pix de R$ 12,00 e a inscrição de <b>${escH(row.athlete_na
 ${line('Categoria', row.category || row.team_name)}${line('Data', when)}${line('Horário', day.time_text || 'a confirmar')}${line('Local', day.location_text || 'a confirmar')}${line('Inscrição', codeOf(row))}
 </table>
 ${!place || !time ? p(tie('O local e o horário ainda vão ser confirmados: avisamos pelo WhatsApp e por e-mail antes da peneira.')) : ''}
-${p(tie('<b>O que levar:</b> documento com foto, roupa de treino, tênis e garrafa de água. Chegue 20 minutos antes.'))}
+${grupo ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0faf4;border:1px solid #bfe6cd;border-radius:10px;margin:0 0 16px"><tr><td style="padding:14px 16px">
+<p style="margin:0 0 10px;color:#0f1332"><b>Último passo: entre no grupo do WhatsApp da seletiva.</b> Todas as informações e atualizações da seletiva adulta (16 de janeiro) serão passadas lá.</p>
+<a href="${GRUPO_ADULTO}" style="display:inline-block;background:#25d366;color:#0b2e16;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:8px">Entrar no grupo da seletiva</a></td></tr></table>` : ''}
+${p(tie('<b>O que levar:</b> documento com foto (físico ou digital), roupa de treino, tênis e garrafa de água só sua. Chegue 15 minutos antes para a conferência da inscrição.'))}
 ${minor ? p(tie('Atletas menores de 18 anos devem estar acompanhados do responsável ou levar a autorização assinada por ele.')) : ''}
 ${p(tie(`Dúvidas? Fale com a gente pelo WhatsApp ${CONTACT}.`))}
 <p style="margin:0">Até lá!<br><b style="color:#0f1332">Comissão Técnica Apollo Voleibol</b></p>
@@ -170,7 +175,8 @@ ${p(tie(`Dúvidas? Fale com a gente pelo WhatsApp ${CONTACT}.`))}
 </table></td></tr></table></body></html>`;
   const text = [`Olá, ${who}!`, '', `Recebemos o Pix de R$ 12,00 e a inscrição de ${row.athlete_name} na Peneira Apollo ${SEASON} está confirmada.`, '',
     `Categoria: ${row.category || row.team_name}`, `Data: ${when}`, `Horário: ${day.time_text || 'a confirmar'}`, `Local: ${day.location_text || 'a confirmar'}`, `Inscrição: ${codeOf(row)}`, '',
-    'O que levar: documento com foto, roupa de treino, tênis e garrafa de água. Chegue 20 minutos antes.',
+    ...(grupo ? [`Último passo: entre no grupo do WhatsApp da seletiva adulta (16 de janeiro). Todas as informações e atualizações serão passadas lá: ${GRUPO_ADULTO}`, ''] : []),
+    'O que levar: documento com foto (físico ou digital), roupa de treino, tênis e garrafa de água só sua. Chegue 15 minutos antes para a conferência da inscrição.',
     ...(minor ? ['Atletas menores de 18 anos devem estar acompanhados do responsável ou levar a autorização assinada por ele.'] : []),
     `Dúvidas? WhatsApp ${CONTACT}.`, '', 'Comissão Técnica Apollo Voleibol'].join('\n');
   return { to: row.email, subject, html, text };

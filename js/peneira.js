@@ -9,6 +9,7 @@ const SB_URL = 'https://hrakdydodcmllwnkmrkg.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhyYWtkeWRvZGNtbGx3bmttcmtnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1MDEwNTAsImV4cCI6MjA5MTA3NzA1MH0.LFDcJNf2_uWzmj6zRyc7xUSww7G7mIpgta-1ro4oPFc';
 const KEEP = 'apollo-peneira-2027';
 const SEASON = 2027;
+const GRUPO_ADULTO = 'https://chat.whatsapp.com/EA2gixm7cWkK12qyHeMBrw?s=cl&p=i&iam=2';
 const CHAT_URL = 'https://apollovoleibol.github.io/chatbot_v2/';
 
 const ST = { info: null, form: { respondent: '' }, view: null, screen: '', resumed: false };
@@ -172,7 +173,7 @@ function renderStart() {
     ${d.open ? `<em>inscrições até ${ddmm(d.deadline)}</em>${d.slots_left != null ? `<em>${d.slots_left}\u00a0${d.slots_left === 1 ? 'vaga' : 'vagas'}</em>` : ''}` : `<em class="no">inscrições encerradas</em>`}
     <i class="pn-more">Ver grade ${SEASON} ${icon('arrow')}</i></button>`;
   setScreen('start', `
-    <p class="lead pn-intro">${nb('Sua inscrição demorará cerca de 2 minutos')}</p>
+    <p class="lead pn-intro">${nb('Seja bem-vindo(a)! Inscrição para a seletiva das equipes competitivas da Apollo Voleibol, nos naipes masculino e feminino. Sua inscrição demorará cerca de 2 minutos')}</p>
     <div class="pn-days">${days.map(card).join('')}</div>
     <div class="card"><h3>Você vai precisar de</h3>
       <ul class="checklist">
@@ -455,7 +456,10 @@ function renderDone(v) {
       <li>${icon('check')}<span>Inscrição nº <b>${esc(v.code)}</b></span></li>
     </ul></div>
     ${!d.location || !d.time ? `<div class="section-note">${icon('info')}<div>${nb('O local e o horário ainda vão ser confirmados: avisamos pelo WhatsApp e por e-mail antes da peneira.')}</div></div>` : ''}
-    <div class="state ok">${icon('info')}<div>${nb('Leve documento com foto, roupa de treino, tênis e garrafa de água. Chegue 20 minutos antes.')}</div></div>`,
+    ${d.grp === 'adulto' ? `<div class="card"><h3>${nb('Último passo: entre no grupo do WhatsApp')}</h3>
+      <p class="small" style="margin:0 0 12px">${nb('Todas as informações e atualizações da seletiva adulta (16 de janeiro) serão passadas neste grupo. Entre agora para não perder nenhum aviso.')}</p>
+      <a class="btn primary block" href="${GRUPO_ADULTO}" target="_blank" rel="noopener">Entrar no grupo da seletiva</a></div>` : ''}
+    <div class="state ok">${icon('info')}<div>${nb('Leve documento com foto (físico ou digital), roupa de treino, tênis e garrafa de água, só sua. Chegue 15 minutos antes para a conferência da inscrição.')}</div></div>`,
     { actions: `<button class="btn" type="button" id="other">Inscrever outro atleta</button>` });
   $('#other').onclick = () => {
     keep(null);
