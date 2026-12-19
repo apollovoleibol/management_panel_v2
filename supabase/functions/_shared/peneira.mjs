@@ -11,7 +11,8 @@ const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 const CONTACT = '(41) 99914-7597';
 
 export const digits = v => String(v ?? '').replace(/\D/g, '');
-const uuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || ''));
+// Qualquer uuid no formato 8-4-4-4-12 (as equipes antigas têm ids fixos como d1100001-0000-0000-0000-000000000011, sem versão)
+const uuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 export function cpfOk(value) {
   const d = digits(value);
   if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
@@ -49,9 +50,27 @@ export const groupOf = team => /^adult/i.test(String(team?.category || '').trim(
 // da matrícula do zero (095) também ficam de fora
 const DRAFT_TEAM = '00000000-0000-4000-8000-000000002027';
 export const eligibleTeam = t => !!t && t.is_active !== false && t.id !== DRAFT_TEAM && !!String(t.category || '').trim() && !/escolinha/i.test(`${t.category} ${t.name}`);
-export const teamFits = (t, birth) => { const a = seasonAge(birth); return a >= (t.age_min ?? 0) && a <= (t.age_max ?? 120); };
+// Categoria da inscrição (decisão de 19/12/2026): o atleta não escolhe a equipe.
+// Adulto (faz 18 anos ou mais em 2027): escolhe o nível do seu gênero (Bronze, Prata, Ouro).
+// Base: classificada sozinha pelo ano de nascimento, como nas federações: Sub-N = faz até N-1 anos em 2027 (Sub-17 = nascido em 2011 ou depois).
+// Quem faz menos de 13 anos em 2027 é escolinha: sem seletiva (aula experimental pelo chatbot).
+export const GENDERS = { F: 'Feminino', M: 'Masculino' };
+export const LEVELS = { bronze: 'Bronze', prata: 'Prata', ouro: 'Ouro' };
+export const BASE_MIN_AGE = 13;
+export function categoryOf(birth, gender, level) {
+  const age = seasonAge(birth), g = GENDERS[gender];
+  if (!g) return null;
+  if (age >= 18) return LEVELS[level] ? { grp: 'adulto', gender, level, label: `Adulto ${g} ${LEVELS[level]}` } : null;
+  if (age >= BASE_MIN_AGE) return { grp: 'base', gender, level: null, label: `Sub-${age + 1} ${g}` };
+  return null;
+}
+// Grade 2027 mostrada ao tocar em cada dia: no adulto só as equipes (feminino e masculino, sem as turmas mistas); na base, as equipes
+// de base (sem escolinha)
+export const gradeTeam = t => eligibleTeam(t) && (groupOf(t) === 'base' || ['F', 'M'].includes(t.gender));
 export function publicTeam(t) {
-  return { id: t.id, name: t.name, category: t.category, gender: t.gender || null, age_min: t.age_min ?? null, age_max: t.age_max ?? null, location: t.location || null, grp: groupOf(t) };
+  const slots = (Array.isArray(t.training_schedule) ? t.training_schedule : []).filter(s => s && Number.isInteger(+s.day) && s.start)
+    .map(s => ({ day: +s.day, start: String(s.start).slice(0, 5), end: s.end ? String(s.end).slice(0, 5) : null })).sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+  return { name: t.name, gender: t.gender || null, age_min: t.age_min ?? null, age_max: t.age_max ?? null, location: t.location || null, grp: groupOf(t), schedule: slots };
 }
 
 // Dia aberto para inscrição: interruptor ligado, dentro do prazo e com vaga
@@ -85,11 +104,14 @@ export function validate(input, today) {
   if (!cpfOk(cpf)) throw new UserError(respondent === 'responsavel' ? 'Confira o CPF do responsável.' : 'Confira o seu CPF.');
   const email = String(input.email || '').trim().toLowerCase();
   if (!emailOk(email)) throw new UserError('Confira o e-mail.');
-  if (!uuid(input.teamId)) throw new UserError('Escolha a equipe da peneira.');
+  if (!GENDERS[input.gender]) throw new UserError('Diga se o atleta joga no feminino ou no masculino.');
+  const category = categoryOf(birth, input.gender, input.level);
+  if (!category && seasonAge(birth) < BASE_MIN_AGE) throw new UserError(`A seletiva é a partir de ${BASE_MIN_AGE} anos em ${SEASON}. Para atletas mais novos, a entrada é pela escolinha, com aula experimental agendada pelo nosso chatbot.`);
+  if (!category) throw new UserError('Escolha o nível: Bronze, Prata ou Ouro.');
   const position = input.position ? String(input.position) : null;
   if (position && !POSITIONS.includes(position)) throw new UserError('Posição inválida.');
   if (input.consent !== true) throw new UserError('Para se inscrever, aceite o uso dos dados para a peneira e a declaração de aptidão.');
-  return { respondent, athlete_name: titleName(athlete), guardian_name: guardian ? titleName(guardian) : null, birth_date: birth, phone, cpf, email, team_id: input.teamId, position, minor };
+  return { respondent, athlete_name: titleName(athlete), guardian_name: guardian ? titleName(guardian) : null, birth_date: birth, phone, cpf, email, category, position, minor };
 }
 
 const br = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -102,7 +124,7 @@ export const codeOf = row => `PEN-${String(row.code ?? 0).padStart(4, '0')}`;
 function view(row, day, extra = {}) {
   return {
     id: row.id, code: codeOf(row), status: row.status, athlete_name: row.athlete_name, guardian_name: row.guardian_name || null,
-    team_name: row.team_name, grp: row.grp, email: row.email, email_sent: !!row.email_sent_at, fee_cents: FEE_CENTS,
+    category: row.category || row.team_name, grp: row.grp, email: row.email, email_sent: !!row.email_sent_at, fee_cents: FEE_CENTS,
     day: day ? { label: day.label, event_date: day.event_date, time: day.time_text || null, location: day.location_text || null } : null,
     state: row.status === 'paga' ? 'paid' : 'none', ...extra
   };
@@ -133,7 +155,7 @@ export function confirmationEmail(row, day) {
 ${p(`Olá, ${escH(who)}!`)}
 ${p(tie(`Recebemos o Pix de R$ 12,00 e a inscrição de <b>${escH(row.athlete_name)}</b> na Peneira Apollo ${SEASON} está confirmada.`))}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4e5eb;border-radius:10px;padding:8px 14px;margin:0 0 16px">
-${line('Equipe de interesse', row.team_name)}${line('Data', when)}${line('Horário', day.time_text || 'a confirmar')}${line('Local', day.location_text || 'a confirmar')}${line('Inscrição', codeOf(row))}
+${line('Categoria', row.category || row.team_name)}${line('Data', when)}${line('Horário', day.time_text || 'a confirmar')}${line('Local', day.location_text || 'a confirmar')}${line('Inscrição', codeOf(row))}
 </table>
 ${!place || !time ? p(tie('O local e o horário ainda vão ser confirmados: avisamos pelo WhatsApp e por e-mail antes da peneira.')) : ''}
 ${p(tie('<b>O que levar:</b> documento com foto, roupa de treino, tênis e garrafa de água. Chegue 20 minutos antes.'))}
@@ -144,7 +166,7 @@ ${p(tie(`Dúvidas? Fale com a gente pelo WhatsApp ${CONTACT}.`))}
 <tr><td style="background:#f9f9fb;padding:14px 24px;font-size:12px;color:#686a7a">${tie(`Você recebeu este e-mail porque fez uma inscrição na Peneira Apollo ${SEASON}. A taxa de inscrição não é devolvida em caso de falta.`)}</td></tr>
 </table></td></tr></table></body></html>`;
   const text = [`Olá, ${who}!`, '', `Recebemos o Pix de R$ 12,00 e a inscrição de ${row.athlete_name} na Peneira Apollo ${SEASON} está confirmada.`, '',
-    `Equipe de interesse: ${row.team_name}`, `Data: ${when}`, `Horário: ${day.time_text || 'a confirmar'}`, `Local: ${day.location_text || 'a confirmar'}`, `Inscrição: ${codeOf(row)}`, '',
+    `Categoria: ${row.category || row.team_name}`, `Data: ${when}`, `Horário: ${day.time_text || 'a confirmar'}`, `Local: ${day.location_text || 'a confirmar'}`, `Inscrição: ${codeOf(row)}`, '',
     'O que levar: documento com foto, roupa de treino, tênis e garrafa de água. Chegue 20 minutos antes.',
     ...(minor ? ['Atletas menores de 18 anos devem estar acompanhados do responsável ou levar a autorização assinada por ele.'] : []),
     `Dúvidas? WhatsApp ${CONTACT}.`, '', 'Comissão Técnica Apollo Voleibol'].join('\n');
@@ -191,7 +213,8 @@ export async function handlePeneira({ store, asaas, mail, input, today, newToken
     const [days, teams] = await Promise.all([store.days(), store.teams()]);
     const out = [];
     for (const d of days) out.push(publicDay(d, today, d.max_slots ? await store.taken(d.grp, addDays(today, -2)) : 0));
-    return { fee_cents: FEE_CENTS, season: SEASON, positions: POSITIONS, days: out, teams: teams.filter(eligibleTeam).map(publicTeam).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) };
+    return { fee_cents: FEE_CENTS, season: SEASON, positions: POSITIONS, base_min_age: BASE_MIN_AGE, days: out,
+      grade: teams.filter(gradeTeam).map(publicTeam).sort((a, b) => a.grp.localeCompare(b.grp) || String(a.gender).localeCompare(String(b.gender)) || a.name.localeCompare(b.name, 'pt-BR')) };
   }
 
   if (action === 'state') {
@@ -209,13 +232,10 @@ export async function handlePeneira({ store, asaas, mail, input, today, newToken
 
   if (action !== 'create') throw new UserError('Ação desconhecida.');
   const clean = validate(input, today);
-  const team = (await store.teams()).find(t => t.id === clean.team_id);
-  if (!eligibleTeam(team)) throw new UserError('Esta equipe não participa da peneira. Escolha outra.');
-  if (!teamFits(team, clean.birth_date)) throw new UserError(`A equipe ${team.name} não é da idade do atleta (${seasonAge(clean.birth_date)} anos em ${SEASON}). Escolha outra.`);
-  const grp = groupOf(team);
+  const grp = clean.category.grp;
   const day = (await store.days()).find(d => d.grp === grp);
   const fields = { respondent: clean.respondent, guardian_name: clean.guardian_name, athlete_name: clean.athlete_name, birth_date: clean.birth_date, phone: clean.phone,
-    cpf: clean.cpf, email: clean.email, team_id: team.id, team_name: team.name, grp, position: clean.position };
+    cpf: clean.cpf, email: clean.email, team_id: null, team_name: null, category: clean.category.label, gender: clean.category.gender, level: clean.category.level, grp, position: clean.position };
   const token = newToken();
   let row = await store.findDup(clean.cpf, clean.birth_date, clean.athlete_name);
   if (row?.status === 'paga') {
@@ -238,12 +258,15 @@ async function newPix({ store, asaas, row, day, today }) {
   const due = addDays(today, 1) > day.deadline ? today : addDays(today, 1);
   const pay = await asaas('/payments', 'POST', {
     customer: customer.asaas_id, billingType: 'PIX', value: FEE_CENTS / 100, dueDate: due,
-    description: `Inscrição na Peneira Apollo ${SEASON} - ${row.athlete_name}`.slice(0, 500), externalReference: `peneira:${row.id}`,
+    description: chargeText(row).slice(0, 500), externalReference: `peneira:${row.id}`,
     fine: { value: 0 }, interest: { value: 0 }
   });
   const saved = await store.attach(row.id, pay.id);
   return view(saved, day, { state: 'pending', paymentId: pay.id, pix: await pixOf(asaas, pay.id) });
 }
+
+// Descrição da cobrança no Asaas: diz o dia (adulto ou categorias de base) e a categoria
+export const chargeText = row => `Inscrição na Peneira Apollo ${SEASON} - ${row.grp === 'base' ? `Categorias de base ${row.category || row.team_name}` : (row.category || row.team_name)} - ${row.athlete_name}`;
 
 // "peneira:<id>" → id da inscrição (aviso do Asaas)
 export const peneiraId = ref => /^peneira:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i.exec(String(ref || ''))?.[1] || null;

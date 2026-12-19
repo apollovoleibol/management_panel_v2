@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handlePeneira, settlePeneira, confirmationEmail, groupOf, eligibleTeam, seasonAge, validate, longDate, FEE_CENTS } from './supabase/functions/_shared/peneira.mjs';
+import { handlePeneira, settlePeneira, confirmationEmail, groupOf, eligibleTeam, seasonAge, validate, longDate, categoryOf, chargeText, FEE_CENTS } from './supabase/functions/_shared/peneira.mjs';
 import { paymentKind, peneiraRef } from './supabase/functions/_shared/billing-kind.mjs';
 
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', SUB = 'aaaaaaaa-0000-4000-8000-000000000002', KIDS = 'aaaaaaaa-0000-4000-8000-000000000003';
@@ -10,14 +10,20 @@ const TEAMS = [
   { id: ADULT, name: 'Equipe Johnson', category: 'Adulto', gender: 'F', age_min: 18, age_max: null, is_active: true, location: 'Ginásio Apollo' },
   { id: SUB, name: 'Equipe Masculino (Sub-17/18)', category: 'Sub-18', gender: 'M', age_min: 13, age_max: 18, is_active: true, location: 'Ginásio Apollo' },
   { id: KIDS, name: 'Escolinha B', category: 'Escolinha', gender: 'Misto', age_min: 9, age_max: 14, is_active: true, location: 'Ginásio Apollo' },
+  // Turma adulta mista: fora da grade do adulto (só equipes). Id fixo antigo, sem versão de uuid (era o erro "Escolha a equipe")
+  { id: 'd1100001-0000-0000-0000-000000000007', name: 'Turma Mista', category: 'Adulto', gender: 'Misto', age_min: 17, age_max: null, is_active: true, location: 'Núcleo PUC',
+    training_schedule: [{ day: 1, start: '19:00', end: '20:00' }, { day: 3, start: '19:00', end: '20:00' }, { day: 6, start: '09:00', end: '10:15' }] },
 ];
+TEAMS[0].training_schedule = [{ day: 6, start: '10:30:00', end: '12:30:00' }];
 const DAYS = () => [
   { grp: 'adulto', label: 'Adulto', event_date: '2027-01-16', deadline: '2027-01-15', time_text: null, location_text: null, max_slots: null, is_open: true },
   { grp: 'base', label: 'Categorias de base', event_date: '2027-01-18', deadline: '2027-01-17', time_text: '9h às 12h', location_text: 'Ginásio Apollo', max_slots: null, is_open: true },
 ];
 // CPF de exemplo válido (fictício)
 const minorInput = (o = {}) => ({ action: 'create', respondent: 'responsavel', guardianName: 'carla de souza', athleteName: 'pedro  souza lima', birthDate: '2011-03-14',
-  phone: '41999990000', cpf: '529.982.247-25', email: 'Carla@Exemplo.com', teamId: SUB, position: 'Ponteiro', consent: true, ...o });
+  phone: '41999990000', cpf: '529.982.247-25', email: 'Carla@Exemplo.com', gender: 'M', position: 'Ponteiro', consent: true, ...o });
+const adultInput = (o = {}) => ({ action: 'create', respondent: 'atleta', athleteName: 'Ana Lima', birthDate: '1995-05-05', phone: '(41) 98888-7777', cpf: '529.982.247-25',
+  email: 'ana@exemplo.com', gender: 'F', level: 'prata', consent: true, ...o });
 
 function world({ days = DAYS(), taken = 0 } = {}) {
   const rows = new Map(); let seq = 0;
@@ -61,13 +67,26 @@ test('equipes: escolinha fica de fora; Adulto vai para 16/01 e Sub-x para 18/01'
   assert.equal(longDate('2027-01-18'), 'Segunda-feira, 18 de janeiro de 2027');
 });
 
-test('info mostra só equipes com peneira e os dois dias abertos', async () => {
+test('info traz a grade 2027 de cada dia: no adulto só as equipes (sem turma mista), na base sem escolinha', async () => {
   const w = world();
   const info = await w.run({ action: 'info' });
-  assert.deepEqual(info.teams.map(t => t.name), ['Equipe Johnson', 'Equipe Masculino (Sub-17/18)']);
-  assert.equal(info.fee_cents, 1200);
+  assert.deepEqual(info.grade.map(t => [t.grp, t.name]), [['adulto', 'Equipe Johnson'], ['base', 'Equipe Masculino (Sub-17/18)']]);
+  assert.deepEqual(info.grade[0].schedule, [{ day: 6, start: '10:30', end: '12:30' }]);
+  assert.ok(!('id' in info.grade[0]) && !info.teams, 'a página não recebe ids de equipe');
+  assert.equal(info.fee_cents, 1200); assert.equal(info.base_min_age, 13);
   assert.deepEqual(info.days.map(d => [d.grp, d.event_date, d.open]), [['adulto', '2027-01-16', true], ['base', '2027-01-18', true]]);
-  assert.ok(!JSON.stringify(info).includes('age_min":null,"location":null,"grp":"base"'));
+});
+
+test('categoria: adulto escolhe o nível; base é Sub-N pelo ano de nascimento; menos de 13 anos é escolinha', () => {
+  assert.deepEqual(categoryOf('1995-05-05', 'F', 'prata'), { grp: 'adulto', gender: 'F', level: 'prata', label: 'Adulto Feminino Prata' });
+  assert.equal(categoryOf('1995-05-05', 'M', 'ouro').label, 'Adulto Masculino Ouro');
+  assert.equal(categoryOf('1995-05-05', 'M', null), null, 'adulto sem nível');
+  assert.equal(categoryOf('2011-12-31', 'M').label, 'Sub-17 Masculino', 'nascido em 2011 é Sub-17 em 2027');
+  assert.equal(categoryOf('2010-01-01', 'F').label, 'Sub-18 Feminino');
+  assert.equal(categoryOf('2014-06-01', 'F').label, 'Sub-14 Feminino');
+  assert.equal(categoryOf('2015-01-01', 'F'), null, '12 anos em 2027: escolinha');
+  assert.equal(categoryOf('2009-12-31', 'F', 'bronze').grp, 'adulto', 'nascido em 2009 já é adulto em 2027');
+  assert.equal(categoryOf('1995-05-05', 'X', 'prata'), null);
 });
 
 test('validação: menor de idade só pelo responsável; CPF, WhatsApp, e-mail e aceite', () => {
@@ -97,10 +116,26 @@ test('inscrição cria Pix de R$ 12 do Asaas com referência peneira:<id>, sem m
   assert.equal(row.grp, 'base'); assert.equal(row.token_hash, 'h:tok1'); assert.equal(row.status, 'pendente');
 });
 
-test('equipe fora da idade ou escolinha é recusada', async () => {
+test('menor vai para a base sem escolher nível; adulto precisa do nível; menos de 13 anos é recusado', async () => {
   const w = world();
-  await assert.rejects(w.run(minorInput({ teamId: ADULT })), /não é da idade/);
-  await assert.rejects(w.run(minorInput({ teamId: KIDS })), /não participa da peneira/);
+  const v = await w.run(minorInput({ level: 'ouro' }));
+  const row = w.rows.get(v.id);
+  assert.deepEqual([row.grp, row.category, row.gender, row.level, row.team_id], ['base', 'Sub-17 Masculino', 'M', null, null]);
+  assert.equal(v.category, 'Sub-17 Masculino');
+  await assert.rejects(w.run(adultInput({ level: '' })), /nível/);
+  await assert.rejects(w.run(minorInput({ gender: '' })), /feminino ou no masculino/);
+  await assert.rejects(w.run(minorInput({ birthDate: '2015-02-02', athleteName: 'Joao Lima' })), /escolinha, com aula experimental/);
+  const a = await w.run(adultInput());
+  assert.deepEqual([w.rows.get(a.id).grp, w.rows.get(a.id).category], ['adulto', 'Adulto Feminino Prata']);
+  assert.equal(a.day.event_date, '2027-01-16');
+});
+
+test('descrição da cobrança diz o dia (adulto ou categorias de base) e a categoria', async () => {
+  const w = world();
+  await w.run(minorInput()); await w.run(adultInput());
+  const posts = w.calls.asaas.filter(c => c[0] === 'POST').map(c => c[2].description);
+  assert.deepEqual(posts, ['Inscrição na Peneira Apollo 2027 - Categorias de base Sub-17 Masculino - Pedro Souza Lima', 'Inscrição na Peneira Apollo 2027 - Adulto Feminino Prata - Ana Lima']);
+  assert.equal(chargeText({ grp: 'adulto', team_name: 'Adultos', athlete_name: 'X Y' }), 'Inscrição na Peneira Apollo 2027 - Adultos - X Y', 'inscrição antiga, só com a equipe');
 });
 
 test('repetir a mesma inscrição reaproveita a inscrição e o Pix (e troca o token)', async () => {
@@ -158,8 +193,9 @@ test('Pix vencido: state com renew gera outro Pix', async () => {
 });
 
 test('adulto sem local nem horário: e-mail diz que serão confirmados; sem aviso de menor', () => {
-  const row = { athlete_name: 'Ana Lima', guardian_name: null, birth_date: '1995-05-05', email: 'ana@exemplo.com', team_name: 'Equipe Johnson', code: 7 };
+  const row = { athlete_name: 'Ana Lima', guardian_name: null, birth_date: '1995-05-05', email: 'ana@exemplo.com', category: 'Adulto Feminino Ouro', code: 7 };
   const m = confirmationEmail(row, DAYS()[0]);
+  assert.match(m.html, /Categoria<\/td><td[^>]*>Adulto Feminino Ouro/); assert.match(m.text, /Categoria: Adulto Feminino Ouro/);
   assert.match(m.subject, /16\/01/); assert.match(m.html, /Sábado, 16 de janeiro de 2027/); assert.match(m.html, /a confirmar/);
   assert.doesNotMatch(m.html, /acompanhados do responsável/); assert.match(m.html, /Olá, Ana!/); assert.doesNotMatch(m.html, /fam[ií]lia/i);
 });
@@ -179,7 +215,11 @@ test('página pública, Huddle e Financeiro', () => {
   assert.match(html, /rematricula\.css/); assert.match(html, /js\/peneira\.js/);
   assert.match(js, /functions\.invoke\('peneira'/); assert.doesNotMatch(js, /\.from\(|\.rpc\(/, 'a página pública não lê o banco direto');
   assert.doesNotMatch(js + html, /fam[ií]lia/i);
-  assert.match(js, /sessionStorage\.setItem\(KEEP, JSON\.stringify\(v\)\)/); assert.doesNotMatch(js, /localStorage/, 'aparelho compartilhado: some ao fechar a aba');
+  assert.match(html, /Seletiva Aberta<span>\|<\/span>2027/); assert.doesNotMatch(js, /Peneira para todas as equipes/);
+  assert.match(js, /Sua inscrição demorará cerca de 2 minutos/);
+  assert.match(js, /aula experimental, agendada pelo nosso <a href="\$\{CHAT_URL\}"/); assert.doesNotMatch(js, /matrícula nelas é direta/);
+  assert.match(js, /localStorage\.setItem\(DRAFT/, 'rascunho guardado no aparelho'); assert.match(js, /DRAFT_MS = 7 \* 86400000/);
+  assert.doesNotMatch(js, /teamId/, 'a página não manda equipe');
   const core = readFileSync('js/core.js', 'utf8'), main = readFileSync('js/main.js', 'utf8'), idx = readFileSync('index.html', 'utf8');
   assert.match(core, /\{ id: 'peneira', label: 'Peneira 2027', icon: 'checks', group: 'OPERAÇÃO', derived: 'athletes' \}/);
   assert.match(main, /peneira: renderPeneira/);
@@ -199,13 +239,14 @@ test('Huddle: a página Peneira 2027 desenha dias, totais e a lista (sem banco)'
   vm.runInContext(readFileSync('js/peneira-page.js', 'utf8') + '\n;globalThis.PEN = PEN; globalThis.renderPeneira = renderPeneira;', ctx);
   ctx.PEN.days = DAYS().map(d => ({ ...d, max_slots: d.grp === 'base' ? 40 : null }));
   ctx.PEN.rows = [
-    { id: 'r1', code: 42, created_at: '2026-12-17T12:00:00Z', respondent: 'responsavel', guardian_name: 'Carla de Souza', athlete_name: 'Pedro Souza Lima', birth_date: '2011-03-14', phone: '41999990000', email: 'carla@exemplo.com', team_name: 'Equipe Masculino', grp: 'base', position: 'Ponteiro', status: 'paga', value_cents: 1200, paid_at: '2026-12-17T12:05:00Z', email_sent_at: null, email_error: 'Cota diária esgotada', attendance: null },
+    { id: 'r1', code: 42, created_at: '2026-12-17T12:00:00Z', respondent: 'responsavel', guardian_name: 'Carla de Souza', athlete_name: 'Pedro Souza Lima', birth_date: '2011-03-14', phone: '41999990000', email: 'carla@exemplo.com', team_name: null, category: 'Sub-17 Masculino', grp: 'base', position: 'Ponteiro', status: 'paga', value_cents: 1200, paid_at: '2026-12-17T12:05:00Z', email_sent_at: null, email_error: 'Cota diária esgotada', attendance: null },
     { id: 'r2', code: 43, created_at: '2026-12-17T13:00:00Z', respondent: 'atleta', guardian_name: null, athlete_name: 'Ana Lima', birth_date: '1995-05-05', phone: '41988887777', email: 'ana@exemplo.com', team_name: 'Equipe Johnson', grp: 'adulto', status: 'pendente', value_cents: null, paid_at: null, email_sent_at: null, attendance: null },
   ];
   const html = ctx.renderPeneira();
   assert.match(html, /<h1>Peneira 2027<\/h1>/); assert.match(html, /16\/01\/2027/); assert.match(html, /18\/01\/2027/);
   assert.match(html, /1 de 40 vagas/); assert.match(html, /R\$ 12\.00 recebidos/);
   assert.match(html, /PEN-0042/); assert.match(html, /16 anos em 2027 · Ponteiro/); assert.match(html, /\(41\) 99999-0000/);
+  assert.match(html, /Sub-17 Masculino/); assert.match(html, /<th>Categoria<\/th>/);
   assert.match(html, /não enviado/); assert.match(html, /Cota diária esgotada/); assert.match(html, /data-pen="resend"/);
   assert.doesNotMatch(html, /Ana Lima/, 'o filtro padrão mostra só as pagas');
   ctx.PEN.status = 'todas';

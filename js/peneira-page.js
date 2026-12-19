@@ -11,6 +11,8 @@ const penEdit = () => canEdit('peneira');
 const penDate = d => d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : '—';
 const penWhen = ts => ts ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 const penCode = r => `PEN-${String(r.code).padStart(4, '0')}`;
+// Categoria da inscrição (132); as primeiras inscrições guardavam só a equipe
+const penCat = r => r.category || r.team_name || '';
 const penAge = r => 2027 - Number(String(r.birth_date).slice(0, 4));
 const penPhone = p => p ? `(${p.slice(0, 2)}) ${p.slice(2, 7)}-${p.slice(7)}` : '';
 const penPublicUrl = () => new URL('peneira.html', location.href).href;
@@ -22,7 +24,7 @@ async function penLoad() {
   try {
     const [d, r] = await Promise.all([
       penDb().from('peneira_days').select('*').order('event_date'),
-      penDb().from('peneira_inscricoes').select('id,code,created_at,respondent,guardian_name,athlete_name,birth_date,phone,email,team_name,grp,position,status,value_cents,paid_at,email_sent_at,email_error,attendance,notes').order('created_at', { ascending: false })
+      penDb().from('peneira_inscricoes').select('id,code,created_at,respondent,guardian_name,athlete_name,birth_date,phone,email,team_name,category,gender,level,grp,position,status,value_cents,paid_at,email_sent_at,email_error,attendance,notes').order('created_at', { ascending: false })
     ]);
     if (d.error) throw d.error; if (r.error) throw r.error;
     PEN.days = d.data || []; PEN.rows = r.data || [];
@@ -87,14 +89,14 @@ function penList() {
       : esc(r.attendance === 'presente' ? 'Presente' : r.attendance === 'faltou' ? 'Faltou' : '—');
     return `<tr><td><b>${penCode(r)}</b><small class="ms-sub">${penWhen(r.created_at)}</small></td>
       <td><b>${esc(r.athlete_name)}</b><small class="ms-sub">${penAge(r)} anos em 2027${r.position ? ` · ${esc(r.position)}` : ''}</small></td>
-      <td>${esc(r.team_name)}<small class="ms-sub">${r.grp === 'adulto' ? 'Adulto' : 'Base'}</small></td>
+      <td>${esc(penCat(r))}<small class="ms-sub">${r.grp === 'adulto' ? 'Adulto' : 'Base'}</small></td>
       <td>${r.guardian_name ? `${esc(r.guardian_name)}<small class="ms-sub">responsável</small>` : '<span class="muted">o próprio atleta</span>'}<small class="ms-sub">${esc(penPhone(r.phone))} · ${esc(r.email)}</small></td>
       <td><span class="tag ${cls}">${label}</span>${r.paid_at ? `<small class="ms-sub">${penWhen(r.paid_at)}</small>` : ''}</td><td>${mail}</td><td>${att}</td></tr>`;
   }).join('');
   return `<section class="panel"><div class="panel-pad" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between">
       <div class="chips">${chip('grp', 'todos', 'Os dois dias')}${PEN.days.map(d => chip('grp', d.grp, `${esc(d.label)} · ${penDate(d.event_date).slice(0, 5)}`)).join('')}</div>
       <div class="chips">${chip('status', 'paga', 'Pagas')}${chip('status', 'pendente', 'Aguardando Pix')}${chip('status', 'todas', 'Todas')}</div></div>
-    ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Atleta</th><th>Equipe</th><th>Contato</th><th>Situação</th><th>E-mail</th><th>Presença</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    ${list.length ? `<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Atleta</th><th>Categoria</th><th>Contato</th><th>Situação</th><th>E-mail</th><th>Presença</th></tr></thead><tbody>${rows}</tbody></table></div>`
       : emptyState('Nenhuma inscrição aqui', PEN.rows.length ? 'Mude os filtros para ver as outras inscrições.' : 'Compartilhe o link da página de inscrição para começar.')}</section>`;
 }
 
@@ -128,11 +130,11 @@ async function penResend(id, btn) {
   toast(data?.email_sent_at ? 'E-mail de confirmação enviado.' : 'Envio pedido.'); await penLoad();
 }
 function penExport() {
-  const list = PEN.rows.filter(r => r.status === 'paga' && (PEN.grp === 'todos' || r.grp === PEN.grp)).sort((a, b) => a.grp.localeCompare(b.grp) || a.team_name.localeCompare(b.team_name) || a.athlete_name.localeCompare(b.athlete_name));
+  const list = PEN.rows.filter(r => r.status === 'paga' && (PEN.grp === 'todos' || r.grp === PEN.grp)).sort((a, b) => a.grp.localeCompare(b.grp) || penCat(a).localeCompare(penCat(b), 'pt-BR') || a.athlete_name.localeCompare(b.athlete_name));
   const day = g => PEN.days.find(d => d.grp === g);
-  const rows = list.map(r => [penCode(r), penDate(day(r.grp)?.event_date), r.team_name, r.athlete_name, penDate(r.birth_date), penAge(r), r.position || '', r.guardian_name || '', penPhone(r.phone), r.email,
+  const rows = list.map(r => [penCode(r), penDate(day(r.grp)?.event_date), penCat(r), r.athlete_name, penDate(r.birth_date), penAge(r), r.position || '', r.guardian_name || '', penPhone(r.phone), r.email,
     penWhen(r.paid_at), r.attendance === 'presente' ? 'Presente' : r.attendance === 'faltou' ? 'Faltou' : '', r.notes || '']);
-  download(`peneira-2027-inscritos${PEN.grp === 'todos' ? '' : '-' + PEN.grp}.csv`, csv([['Nº', 'Data da peneira', 'Equipe', 'Atleta', 'Nascimento', 'Idade em 2027', 'Posição', 'Responsável', 'WhatsApp', 'E-mail', 'Pago em', 'Presença', 'Observação'], ...rows]));
+  download(`peneira-2027-inscritos${PEN.grp === 'todos' ? '' : '-' + PEN.grp}.csv`, csv([['Nº', 'Data da peneira', 'Categoria', 'Atleta', 'Nascimento', 'Idade em 2027', 'Posição', 'Responsável', 'WhatsApp', 'E-mail', 'Pago em', 'Presença', 'Observação'], ...rows]));
 }
 
 document.addEventListener('change', async e => {
