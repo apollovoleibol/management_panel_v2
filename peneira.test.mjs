@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handlePeneira, settlePeneira, confirmationEmail, groupOf, eligibleTeam, seasonAge, validate, longDate, categoryOf, chargeText, FEE_CENTS } from './supabase/functions/_shared/peneira.mjs';
+import { handlePeneira, settlePeneira, confirmationEmail, groupOf, eligibleTeam, seasonAge, validate, longDate, categoryOf, chargeText, timeFor, publicDay, FEE_CENTS } from './supabase/functions/_shared/peneira.mjs';
 import { paymentKind, peneiraRef } from './supabase/functions/_shared/billing-kind.mjs';
 
 const ADULT = 'aaaaaaaa-0000-4000-8000-000000000001', SUB = 'aaaaaaaa-0000-4000-8000-000000000002', KIDS = 'aaaaaaaa-0000-4000-8000-000000000003';
@@ -210,6 +210,30 @@ test('e-mail da seletiva adulta traz o link do grupo de WhatsApp; a base não', 
   assert.ok(a.html.includes(`href="${GRUPO}"`)); assert.ok(a.text.includes(GRUPO));
   const b = confirmationEmail({ ...row, grp: 'base', birth_date: '2011-03-14', category: 'Sub-17 Masculino' }, DAYS()[1]);
   assert.ok(!b.html.includes('chat.whatsapp.com')); assert.ok(!b.text.includes('chat.whatsapp.com'));
+});
+
+test('horário por naipe: cada um vê o seu; sem o do naipe, vale o horário único', () => {
+  const day = { ...DAYS()[0], time_text: null, time_text_f: '11h30', time_text_m: '10h30', location_text: 'Ginásio Apollo' };
+  const base = { athlete_name: 'Ana Lima', birth_date: '1995-05-05', email: 'ana@exemplo.com', category: 'Adulto Feminino Ouro', code: 7, grp: 'adulto' };
+  assert.equal(timeFor(day, 'F'), '11h30'); assert.equal(timeFor(day, 'M'), '10h30');
+  const f = confirmationEmail({ ...base, gender: 'F' }, day), m = confirmationEmail({ ...base, gender: 'M', category: 'Adulto Masculino Ouro' }, day);
+  assert.match(f.html, /Horário<\/td><td[^>]*>11h30/); assert.match(f.text, /Horário: 11h30/); assert.doesNotMatch(f.html, /10h30/);
+  assert.match(m.html, /Horário<\/td><td[^>]*>10h30/); assert.match(m.text, /Horário: 10h30/); assert.doesNotMatch(m.html, /11h30/);
+  const one = { ...day, time_text: '9h às 12h', time_text_f: null, time_text_m: '10h30' };
+  assert.equal(timeFor(one, 'F'), '9h às 12h'); assert.equal(timeFor(one, 'M'), '10h30');
+  const pd = publicDay(day, '2027-01-10');
+  assert.equal(pd.time_f, '11h30'); assert.equal(pd.time_m, '10h30');
+  assert.match(readFileSync('js/peneira-page.js', 'utf8'), /penTimeF[\s\S]*penTimeM/);
+});
+
+test('base desligada no Huddle some da página; ligada, volta', async () => {
+  const mk = open => ({ days: async () => DAYS().map(d => d.grp === 'base' ? { ...d, is_open: open } : d), teams: async () => [], taken: async () => 0 });
+  const off = await handlePeneira({ store: mk(false), input: { action: 'info' }, today: '2027-01-05' });
+  assert.deepEqual(off.days.map(d => d.grp), ['adulto']);
+  const on = await handlePeneira({ store: mk(true), input: { action: 'info' }, today: '2027-01-05' });
+  assert.deepEqual(on.days.map(d => d.grp), ['adulto', 'base']);
+  const js = readFileSync('js/peneira.js', 'utf8');
+  assert.match(js, /baseOn\(\)/);
 });
 
 test('cobrança peneira:<id> tem tipo próprio e o aviso do Asaas confirma a inscrição', () => {

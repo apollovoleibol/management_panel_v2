@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## v2.48.4 · Seletiva: base pode ficar desligada (19/12/2026)
+
+- **Huddle → Peneira 2027 → Base → Editar:** o interruptor liga e desliga a seletiva da base. Desligada, a página só mostra o adulto: sem cartão, sem pergunta de qual seletiva, sem grade e sem textos da base. Ligada de novo, as duas voltam no mesmo link, mesmo com o adulto em andamento.
+
+## v2.48.3 · Seletiva: horário diferente para feminino e masculino (19/12/2026)
+
+- **Huddle → Peneira 2027:** cada dia (adulto e base) passa a ter "Horário feminino" e "Horário masculino". O "Horário único" continua e vale para o naipe que ficar sem horário próprio.
+- **Página e e-mail:** quem se inscreve vê só o horário do seu naipe, na escolha da categoria, na inscrição confirmada e no e-mail.
+- **Banco:** migração 133 (colunas time_text_f e time_text_m em peneira_days).
+
 ## v2.48.2 · Seletiva adulta: grupo de WhatsApp e boas-vindas (19/12/2026)
 
 - **Página (peneira.html):** boas-vindas curtas na abertura. Depois do Pix pago, a inscrição confirmada da seletiva adulta mostra o botão "Entrar no grupo da seletiva" (WhatsApp, onde saem todas as informações e atualizações do dia 16). A base não vê o botão.

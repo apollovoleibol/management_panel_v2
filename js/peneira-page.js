@@ -53,10 +53,10 @@ function penDaysPanel() {
     const why = !d.is_open ? 'Fechada pela administração' : today > d.deadline ? 'Prazo encerrado' : d.max_slots && n >= d.max_slots ? 'Vagas esgotadas' : 'Inscrições abertas';
     return `<section class="panel panel-pad"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
         <div><div class="eyebrow">${esc(d.label)}</div><h2 style="margin:2px 0">${penDate(d.event_date)} <span class="muted small" style="font-weight:500">${penWeek(d.event_date)}</span></h2>
-        <span class="tag ${open ? 'st-ok' : 'st-bad'}">${why}</span></div>
+        <span class="tag ${open ? 'st-ok' : 'st-bad'}">${d.grp === 'base' && !d.is_open ? 'Desligada: não aparece na página' : why}</span></div>
         ${penEdit() ? `<button class="btn sm" data-pen="day-edit" data-grp="${esc(d.grp)}">${icon('edit')} Editar</button>` : ''}</div>
       <dl class="uni-facts" style="margin-top:12px"><div><dt>Inscrições até</dt><dd>${penDate(d.deadline)}</dd></div><div><dt>Local</dt><dd>${esc(d.location_text || 'a confirmar')}</dd></div>
-        <div><dt>Horário</dt><dd>${esc(d.time_text || 'a confirmar')}</dd></div><div><dt>Pagas</dt><dd>${n}${d.max_slots ? ` de ${d.max_slots} vagas` : ' (sem limite)'}</dd></div></dl></section>`;
+        <div><dt>Horário</dt><dd>${penTimes(d)}</dd></div><div><dt>Pagas</dt><dd>${n}${d.max_slots ? ` de ${d.max_slots} vagas` : ' (sem limite)'}</dd></div></dl></section>`;
   };
   return `<div class="grid g2 mb">${PEN.days.map(card).join('')}</div>`;
 }
@@ -100,14 +100,23 @@ function penList() {
       : emptyState('Nenhuma inscrição aqui', PEN.rows.length ? 'Mude os filtros para ver as outras inscrições.' : 'Compartilhe o link da página de inscrição para começar.')}</section>`;
 }
 
+// Horário por naipe: mostra feminino e masculino; sem horário do naipe, vale o horário único
+const penTimes = d => {
+  const f = d.time_text_f || d.time_text, m = d.time_text_m || d.time_text;
+  if (!f && !m) return 'a confirmar';
+  return f === m ? esc(f) : `Feminino: ${esc(f || 'a confirmar')}<br>Masculino: ${esc(m || 'a confirmar')}`;
+};
 function penDayDialog(d) {
   openDialog(dHead('Peneira 2027', `${esc(d.label)}: data, prazo e local`, 'Local e horário aparecem na página de inscrição e no e-mail de confirmação de quem pagar depois da mudança.') + `<form id="penDForm" class="d-body" novalidate>
     <div class="row2"><div class="field"><label for="penDate">Data da peneira *</label><input class="input" id="penDate" type="date" value="${esc(d.event_date)}"></div>
       <div class="field"><label for="penDeadline">Inscrições até *</label><input class="input" id="penDeadline" type="date" value="${esc(d.deadline)}"><span class="hint">Último dia para pagar o Pix.</span></div></div>
     <div class="field"><label for="penLocation">Local</label><input class="input" id="penLocation" maxlength="240" value="${esc(d.location_text || '')}" placeholder="Ex.: Ginásio Apollo · Rua Canal Belém, 8027, Uberaba"></div>
-    <div class="row2"><div class="field"><label for="penTime">Horário</label><input class="input" id="penTime" maxlength="120" value="${esc(d.time_text || '')}" placeholder="Ex.: 9h às 12h"></div>
+    <div class="row2"><div class="field"><label for="penTimeF">Horário feminino</label><input class="input" id="penTimeF" maxlength="120" value="${esc(d.time_text_f || '')}" placeholder="Ex.: 11h30"></div>
+      <div class="field"><label for="penTimeM">Horário masculino</label><input class="input" id="penTimeM" maxlength="120" value="${esc(d.time_text_m || '')}" placeholder="Ex.: 10h30"></div></div>
+    <div class="row2"><div class="field"><label for="penTime">Horário único <span class="opt">(opcional)</span></label><input class="input" id="penTime" maxlength="120" value="${esc(d.time_text || '')}" placeholder="Vale para o naipe sem horário próprio"></div>
       <div class="field"><label for="penSlots">Vagas</label><input class="input" id="penSlots" type="number" min="1" inputmode="numeric" value="${esc(d.max_slots ?? '')}"><span class="hint">Vazio = sem limite.</span></div></div>
-    <label class="check-row"><input type="checkbox" id="penOpen" ${d.is_open ? 'checked' : ''}> Inscrições abertas para este dia</label>
+    <label class="check-row"><input type="checkbox" id="penOpen" ${d.is_open ? 'checked' : ''}> ${d.grp === 'base' ? 'Seletiva da base ligada (aparece na página de inscrição)' : 'Inscrições abertas para este dia'}</label>
+    ${d.grp === 'base' ? '<span class="hint">Desligada: a base some da página por completo (cartão, pergunta, grade e textos). Ligue de novo a qualquer momento: o mesmo link passa a mostrar as duas seletivas.</span>' : ''}
     <div class="err" id="penDErr" role="alert"></div></form>
     <div class="d-foot"><span class="spacer"></span><button class="btn" data-act="close-dialog">Cancelar</button><button class="btn primary" data-pen="day-save" data-grp="${esc(d.grp)}" data-edit>${icon('check')} Salvar</button></div>`, 'drawer');
 }
@@ -118,7 +127,7 @@ async function penDaySave(grp) {
   if (!date || !deadline) return err('Preencha a data da peneira e o prazo das inscrições.');
   if (deadline > date) return err('O prazo das inscrições não pode passar da data da peneira.');
   if (slots && !(Number(slots) >= 1)) return err('Vagas: um número a partir de 1, ou vazio para sem limite.');
-  const { error } = await penDb().from('peneira_days').update({ event_date: date, deadline, location_text: v('penLocation') || null, time_text: v('penTime') || null,
+  const { error } = await penDb().from('peneira_days').update({ event_date: date, deadline, location_text: v('penLocation') || null, time_text: v('penTime') || null, time_text_f: v('penTimeF') || null, time_text_m: v('penTimeM') || null,
     max_slots: slots ? Math.round(Number(slots)) : null, is_open: $('#penOpen').checked, updated_at: new Date().toISOString() }).eq('grp', grp);
   if (error) return err(error.message);
   closeDialog(); toast('Peneira atualizada.'); await penLoad();

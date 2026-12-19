@@ -81,9 +81,12 @@ export function dayStatus(day, today, taken = 0) {
   if (day.max_slots && taken >= day.max_slots) return { open: false, reason: `As vagas da peneira (${day.label.toLowerCase()}) acabaram.` };
   return { open: true, reason: null };
 }
+// Horário por naipe (decisão de 19/12/2026): feminino e masculino jogam em horários diferentes, no adulto e na base.
+// time_text_f / time_text_m valem para o naipe; sem eles, vale o horário único (time_text).
+export const timeFor = (day, gender) => (gender === 'F' ? day?.time_text_f : gender === 'M' ? day?.time_text_m : null) || day?.time_text || null;
 export function publicDay(day, today, taken = 0) {
   const st = dayStatus(day, today, taken);
-  return { grp: day.grp, label: day.label, event_date: day.event_date, deadline: day.deadline, time: day.time_text || null, location: day.location_text || null,
+  return { grp: day.grp, label: day.label, event_date: day.event_date, deadline: day.deadline, time: day.time_text || null, time_f: timeFor(day, 'F'), time_m: timeFor(day, 'M'), location: day.location_text || null,
     open: st.open, closed_reason: st.reason, slots_left: day.max_slots ? Math.max(0, day.max_slots - taken) : null };
 }
 
@@ -128,7 +131,7 @@ function view(row, day, extra = {}) {
   return {
     id: row.id, code: codeOf(row), status: row.status, athlete_name: row.athlete_name, guardian_name: row.guardian_name || null,
     category: row.category || row.team_name, grp: row.grp, email: row.email, email_sent: !!row.email_sent_at, fee_cents: FEE_CENTS,
-    day: day ? { label: day.label, event_date: day.event_date, time: day.time_text || null, location: day.location_text || null } : null,
+    day: day ? { label: day.label, event_date: day.event_date, time: timeFor(day, row.gender), location: day.location_text || null } : null,
     state: row.status === 'paga' ? 'paid' : 'none', ...extra
   };
 }
@@ -148,7 +151,7 @@ export function confirmationEmail(row, day) {
   const minor = ageOn(row.birth_date, day.event_date) < 18;
   const subject = `Inscrição confirmada · Peneira Apollo ${SEASON} · ${br(day.event_date)}`;
   const line = (k, v) => `<tr><td style="padding:6px 0;color:#686a7a;font-size:14px">${k}</td><td style="padding:6px 0;text-align:right;font-weight:700;font-size:14px;color:#0f1332">${escH(v)}</td></tr>`;
-  const place = day.location_text ? escH(day.location_text) : null, time = day.time_text ? escH(day.time_text) : null;
+  const place = day.location_text ? escH(day.location_text) : null, time = timeFor(day, row.gender) ? escH(timeFor(day, row.gender)) : null;
   const p = t => `<p style="margin:0 0 14px">${t}</p>`;
   const grupo = row.grp === 'adulto';
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4f5f8;font-family:Inter,Segoe UI,Arial,sans-serif;color:#393d5c;font-size:15px;line-height:1.55">
@@ -160,7 +163,7 @@ export function confirmationEmail(row, day) {
 ${p(`Olá, ${escH(who)}!`)}
 ${p(tie(`Recebemos o Pix de R$ 12,00 e a inscrição de <b>${escH(row.athlete_name)}</b> na Peneira Apollo ${SEASON} está confirmada.`))}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e4e5eb;border-radius:10px;padding:8px 14px;margin:0 0 16px">
-${line('Categoria', row.category || row.team_name)}${line('Data', when)}${line('Horário', day.time_text || 'a confirmar')}${line('Local', day.location_text || 'a confirmar')}${line('Inscrição', codeOf(row))}
+${line('Categoria', row.category || row.team_name)}${line('Data', when)}${line('Horário', timeFor(day, row.gender) || 'a confirmar')}${line('Local', day.location_text || 'a confirmar')}${line('Inscrição', codeOf(row))}
 </table>
 ${!place || !time ? p(tie('O local e o horário ainda vão ser confirmados: avisamos pelo WhatsApp e por e-mail antes da peneira.')) : ''}
 ${grupo ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0faf4;border:1px solid #bfe6cd;border-radius:10px;margin:0 0 16px"><tr><td style="padding:14px 16px">
@@ -174,7 +177,7 @@ ${p(tie(`Dúvidas? Fale com a gente pelo WhatsApp ${CONTACT}.`))}
 <tr><td style="background:#f9f9fb;padding:14px 24px;font-size:12px;color:#686a7a">${tie(`Você recebeu este e-mail porque fez uma inscrição na Peneira Apollo ${SEASON}. A taxa de inscrição não é devolvida em caso de falta.`)}</td></tr>
 </table></td></tr></table></body></html>`;
   const text = [`Olá, ${who}!`, '', `Recebemos o Pix de R$ 12,00 e a inscrição de ${row.athlete_name} na Peneira Apollo ${SEASON} está confirmada.`, '',
-    `Categoria: ${row.category || row.team_name}`, `Data: ${when}`, `Horário: ${day.time_text || 'a confirmar'}`, `Local: ${day.location_text || 'a confirmar'}`, `Inscrição: ${codeOf(row)}`, '',
+    `Categoria: ${row.category || row.team_name}`, `Data: ${when}`, `Horário: ${timeFor(day, row.gender) || 'a confirmar'}`, `Local: ${day.location_text || 'a confirmar'}`, `Inscrição: ${codeOf(row)}`, '',
     ...(grupo ? [`Último passo: entre no grupo do WhatsApp da seletiva adulta (16 de janeiro). Todas as informações e atualizações serão passadas lá: ${GRUPO_ADULTO}`, ''] : []),
     'O que levar: documento com foto (físico ou digital), roupa de treino, tênis e garrafa de água só sua. Chegue 15 minutos antes para a conferência da inscrição.',
     ...(minor ? ['Atletas menores de 18 anos devem estar acompanhados do responsável ou levar a autorização assinada por ele.'] : []),
@@ -221,9 +224,11 @@ export async function handlePeneira({ store, asaas, mail, input, today, newToken
   if (action === 'info') {
     const [days, teams] = await Promise.all([store.days(), store.teams()]);
     const out = [];
-    for (const d of days) out.push(publicDay(d, today, d.max_slots ? await store.taken(d.grp, addDays(today, -2)) : 0));
+    // Base desligada no Huddle (interruptor do dia): some da página inteira, com a grade. O adulto fechado segue aparecendo como encerrado.
+    const hidden = new Set(days.filter(d => d.grp === 'base' && !d.is_open).map(d => d.grp));
+    for (const d of days.filter(x => !hidden.has(x.grp))) out.push(publicDay(d, today, d.max_slots ? await store.taken(d.grp, addDays(today, -2)) : 0));
     return { fee_cents: FEE_CENTS, season: SEASON, positions: POSITIONS, base_min_age: BASE_MIN_AGE, days: out,
-      grade: teams.filter(gradeTeam).map(publicTeam).sort((a, b) => a.grp.localeCompare(b.grp) || String(a.gender).localeCompare(String(b.gender)) || a.name.localeCompare(b.name, 'pt-BR')) };
+      grade: teams.filter(gradeTeam).filter(t => !hidden.has(groupOf(t))).map(publicTeam).sort((a, b) => a.grp.localeCompare(b.grp) || String(a.gender).localeCompare(String(b.gender)) || a.name.localeCompare(b.name, 'pt-BR')) };
   }
 
   if (action === 'state') {

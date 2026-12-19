@@ -1,5 +1,6 @@
 /* Apollo · Peneira 2027 — complementos de rematricula.css para peneira.html */
 .pn-days{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.pn-days.one{grid-template-columns:1fr}
 .pn-day{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;display:flex;flex-direction:column;gap:2px}
 .pn-day span{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
 .pn-day b{font:700 30px/1.05 var(--display);color:var(--navy)}
