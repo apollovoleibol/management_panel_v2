@@ -182,6 +182,13 @@ function renderStart() {
         <li>${icon('pix')}<span>${nb(`Pix de ${money(ST.info.fee_cents)} (somente Pix)`)}</span></li>
       </ul>
     </div>
+    <div class="card"><h3>No dia da seletiva</h3>
+      <ul class="checklist">
+        <li>${icon('user')}<span>${nb('Documento com foto, físico ou digital (RG, CNH, entre outros)')}</span></li>
+        <li>${icon('ball')}<span>${nb('Roupa de treino, tênis e garrafa de água só sua')}</span></li>
+        <li>${icon('calendar')}<span>${nb('Chegue 15 minutos antes para a conferência da inscrição')}</span></li>
+      </ul>
+    </div>
     <div class="section-note warn">${icon('info')}<div>Turmas de escolinha não têm seletiva: a entrada é por aula experimental, agendada pelo nosso <a href="${CHAT_URL}" target="_blank" rel="noopener">chatbot</a>.</div></div>
     ${anyOpen ? '' : `<div class="alert">${icon('alert')}<div>${nb('As inscrições da peneira estão encerradas.')}</div></div>`}`,
     { actions: anyOpen ? `<button class="btn primary" type="button" id="go">${ST.resumed ? 'Continuar inscrição' : 'Começar inscrição'} ${icon('arrow')}</button>` : '' });
