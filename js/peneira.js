@@ -173,7 +173,7 @@ function renderStart() {
     ${d.open ? `<em>inscrições até ${ddmm(d.deadline)}</em>${d.slots_left != null ? `<em>${d.slots_left}\u00a0${d.slots_left === 1 ? 'vaga' : 'vagas'}</em>` : ''}` : `<em class="no">inscrições encerradas</em>`}
     <i class="pn-more">Ver grade ${SEASON} ${icon('arrow')}</i></button>`;
   setScreen('start', `
-    <p class="lead pn-intro">${nb('Seja bem-vindo(a)! Inscrição para a seletiva das equipes competitivas da Apollo Voleibol, nos naipes masculino e feminino. Sua inscrição demorará cerca de 2 minutos')}</p>
+    <p class="lead pn-intro"><b>${nb('Seja bem-vindo(a) à seletiva da Apollo!')}</b><br>${nb('Sua inscrição demorará cerca de 2 minutos')}</p>
     <div class="pn-days">${days.map(card).join('')}</div>
     <div class="card"><h3>Você vai precisar de</h3>
       <ul class="checklist">
