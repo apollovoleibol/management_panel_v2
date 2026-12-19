@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## v2.48.1 · Seletiva: primeiro a seletiva, depois quem preenche (19/12/2026)
+
+- **Página pública (peneira.html):** a primeira pergunta é "Para qual seletiva é a inscrição?" (Adulto competitivo ou Categorias de base). No adulto, o próprio atleta preenche; se ele ainda não fez 18 anos, a página pede também o nome do responsável, e o CPF, o WhatsApp e o e-mail passam a ser dele.
+- **Categorias de base:** a página pergunta se quem preenche é o atleta ou o pai, a mãe ou o responsável. Se for o atleta, explica que menores de 18 anos só se inscrevem com o consentimento do responsável e pede que ele preencha. O aceite dos termos passa a dizer "Sou o responsável legal pelo atleta e autorizo a participação dele na seletiva".
+- **Trava:** data de nascimento que não bate com a seletiva escolhida é recusada na página e no servidor (função peneira).
+
 ## v2.48.0 · Seletiva Aberta 2027: categoria no lugar da equipe (19/12/2026)
 
 - **Página pública (peneira.html):** cabeçalho "Seletiva Aberta | 2027" e, abaixo, só "Sua inscrição demorará cerca de 2 minutos". Tocar em cada data (Adulto 16/01, Categorias de base 18/01) abre a grade 2027 daquele dia, com equipes, dias, horários e locais. No adulto aparecem só as equipes, sem as turmas mistas.
