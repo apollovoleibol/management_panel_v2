@@ -208,9 +208,10 @@ test('enrollWindow: em 2026 a matrícula é para 2027, a partir do primeiro trei
   assert.equal(enrollWindow(SEASONS, '2027-03-01').fromDate, '2027-03-01', 'ciclo em andamento: hoje');
   assert.equal(enrollWindow([], '2026-12-10').fromDate, '2027-01-01', 'sem datas: nada antes de 2027');
 });
-test('firstDueDate: dia 10 do mês do primeiro treino; se já passou, hoje', () => {
-  assert.equal(firstDueDate('2027-01-16', '2026-12-10'), '2027-01-10');
-  assert.equal(firstDueDate('2027-01-30', '2027-01-12'), '2027-01-12');
+test('firstDueDate: dia 10 do mês do primeiro treino (janeiro/2027: dia 18); se já passou, hoje', () => {
+  assert.equal(firstDueDate('2027-01-16', '2026-12-10'), '2027-01-18');
+  assert.equal(firstDueDate('2027-01-30', '2027-01-19'), '2027-01-19');
+  assert.equal(firstDueDate('2027-02-06', '2027-01-20'), '2027-02-10', 'fora de janeiro/2027: dia 10');
   assert.equal(firstDueDate('2027-02-20', '2027-02-17'), '2027-02-17');
   assert.equal(firstDueDate('2027-03-02', '2027-02-17'), '2027-03-10');
 });
@@ -237,13 +238,13 @@ test('primeiro treino da equipe (team_cycles) vale no lugar da data geral', asyn
   assert.equal(r.options[0].cents, 2500, 'terça e quinta: 26 e 28/01 = 2 de 8 treinos de janeiro'); // 2 × 10000 ÷ 8
   assert.match(r.options[0].explanation.join(' '), /6 desses treinos ficam no recesso/);
 });
-test('conclusão em 10/12/2026: matrícula para 2027, janeiro proporcional, vence em 10/01/2027', async () => {
+test('conclusão em 10/12/2026: matrícula para 2027, janeiro proporcional, vence em 18/01/2027', async () => {
   const w = mk27();
   const r = await run(w, { action: 'finish', ...adultForm({ startDate: '2027-01-19', planDays: 2, acceptedCents: 5000 }) }, '2026-12-10');
   const pay = w.calls.asaas.find(c => c.path === '/payments' && c.method === 'POST');
-  assert.equal(pay.body.value, 50); assert.equal(pay.body.dueDate, '2027-01-10');
+  assert.equal(pay.body.value, 50); assert.equal(pay.body.dueDate, '2027-01-18');
   assert.match(pay.body.description, /^1ª MENSALIDADE PROPORCIONAL · .+ · janeiro\/2027: cobra só os treinos a partir da entrada em \d\d\/01 \(4 de 8 treinos previstos na grade do mês, sem os cancelados\)$/);
-  assert.equal(r.welcome.season, 2027); assert.equal(r.welcome.dueDate, '2027-01-10'); assert.equal(r.welcome.firstMonth, '2027-01');
+  assert.equal(r.welcome.season, 2027); assert.equal(r.welcome.dueDate, '2027-01-18'); assert.equal(r.welcome.firstMonth, '2027-01');
   assert.equal(w.calls.committed[0].athlete.joined_at, '2027-01-19');
   assert.equal(w.calls.subs[0].startDate, '2027-01-19', 'a recorrência começa no mês seguinte (not_before = 01/02/2027)');
   await assert.rejects(run(mk27(), { action: 'finish', ...adultForm({ startDate: '2026-12-10', planDays: 2, acceptedCents: 5000 }) }, '2026-12-10'), /datas de início oferecidas/);

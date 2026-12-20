@@ -1326,13 +1326,14 @@ function stepPagamento(a) {
    sobre os treinos de um mês completo da grade; os do recesso entre os ciclos não são cobrados. A conta vem do servidor. */
 const nb = t => String(t).replace(/ /g, ' ');
 function newQuoteHtml(cents, q) {
-  const head = `<span>Mensalidade proporcional de janeiro</span><b>${ctMoney(cents)}</b>`;
-  if (!q || q.full || !q.held) return `${head}<small>Mensalidade de janeiro de 2027, com desconto de pontualidade. Não há taxa de matrícula.</small>`;
-  const [y, m] = String(q.month || '').split('-').map(Number), mes = MONTHS_LONG[(m || 1) - 1];
+  const [y, m] = String(q?.month || '2027-01').split('-').map(Number), mes = MONTHS_LONG[(m || 1) - 1];
+  const head = `<span>Mensalidade ${q && !q.full && q.held ? 'proporcional ' : ''}de ${mes}</span><b>${ctMoney(cents)}</b>`;
+  if (!q || q.full || !q.held) return `${head}<small>Mensalidade de ${mes} de ${y || 2027}, com desconto de pontualidade. Não há taxa de matrícula.</small>`;
   const d = q.start ? q.start.split('-').reverse().slice(0, 2).join('/') : '';
   const tr = n => `${n} ${n === 1 ? 'treino' : 'treinos'}`;
   return `${head}<small>A mensalidade é ${nb(ctMoney(q.monthly_cents))} e, em ${mes}, a grade da turma tem ${nb(tr(q.held))}.`
     + `${q.recess ? ` ${nb(tr(q.recess))} ${q.recess === 1 ? 'fica' : 'ficam'} no recesso entre os ciclos e não ${q.recess === 1 ? 'é cobrado' : 'são cobrados'}.` : ''}`
+    + `${q.past ? ` ${nb(tr(q.past))} ${q.past === 1 ? 'já passou' : 'já passaram'} antes da entrada e não ${q.past === 1 ? 'é cobrado' : 'são cobrados'}.` : ''}`
     + ` O primeiro treino é em ${nb(d)}, então a conta é <span style="white-space:nowrap">${ctMoney(q.monthly_cents)} × ${q.remaining} ÷ ${q.held} = ${ctMoney(cents)}</span>. Não há ${nb('taxa de matrícula.')}</small>`;
 }
 function payBoxHtml(p) {

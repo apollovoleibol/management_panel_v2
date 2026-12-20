@@ -4,6 +4,7 @@
 // com limite de tentativas. O preço nunca vem do navegador.
 import { UserError, assertPayer, assertValueWithinLimits } from './billing-guard.mjs';
 import { startOptions, quoteEnrollment, explainProration, MONTH_NAMES, firstChargeDescription } from './enrollment-proration.mjs';
+import { monthDueDay } from './billing-due.mjs';
 
 export const CONTRACT_VERSION = 'contrato-2027-v2'; // igual a CONTRATO_VERSION em js/contrato-2027.js
 // Ciclo da matrícula (o do contrato): desde 10/12/2026 toda matrícula pelo chat é para o ciclo 2027, mesmo feita em 2026.
@@ -168,9 +169,11 @@ export function enrollWindow(seasons, today) {
   return { year, fromDate: floor > today ? floor : today, until: c.trainings_until || `${year}-12-31` };
 }
 
-// Vencimento da primeira mensalidade: dia 10 do mês do primeiro treino; se esse dia já passou, hoje.
+// Vencimento da primeira mensalidade: dia 10 do mês do primeiro treino (ou a exceção do mês, ex.: 18/01/2027);
+// se esse dia já passou, hoje.
 export function firstDueDate(startDate, today) {
-  const due = `${String(startDate).slice(0, 7)}-${String(DUE_DAY).padStart(2, '0')}`;
+  const month = String(startDate).slice(0, 7);
+  const due = `${month}-${String(monthDueDay(month, DUE_DAY)).padStart(2, '0')}`;
   return due > today ? due : today;
 }
 const monthLabel = iso => `${MONTH_NAMES[Number(String(iso).slice(5, 7)) - 1]}/${String(iso).slice(0, 4)}`;

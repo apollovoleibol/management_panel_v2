@@ -26,6 +26,11 @@ export function seasonNotBefore({ now = new Date(), trainingsUntil = null } = {}
   return today.slice(5, 7) === '12' || (trainingsUntil && today > String(trainingsUntil).slice(0, 10)) ? `${y + 1}-01-01` : null;
 }
 
+// Exceções de vencimento por mês, decididas pela administração. Janeiro/2027: os treinos só voltam em 16/01,
+// então a mensalidade de janeiro vence excepcionalmente no dia 18 (decisão de 20/12/2026). Nos demais meses, o dia normal.
+export const SPECIAL_DUE_DAYS = { '2027-01': 18 };
+export function monthDueDay(month, dueDay) { return SPECIAL_DUE_DAYS[String(month).slice(0, 7)] || dueDay; }
+
 // Primeiro dia do mês seguinte ao de uma data "AAAA-MM-DD".
 export function firstOfNextMonth(date) {
   const y = Number(String(date).slice(0, 4)), m = Number(String(date).slice(5, 7));

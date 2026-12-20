@@ -7,7 +7,7 @@
 //      aplica o desconto de pontualidade, a multa e os juros, e gera o Pix com o valor do dia.
 // Banco e Asaas entram por `store` e `provider` (a função billing-reenroll liga os reais; os testes, os falsos).
 import { calculateQuote, validatePolicy } from './billing-rules.mjs';
-import { firstDue } from './billing-due.mjs';
+import { firstDue, monthDueDay } from './billing-due.mjs';
 
 // Taxa de rematrícula 2027 (contrato 2027, item 2.2; private.reenroll_fee_cents na migração 069)
 export const REENROLL_FEE_CENTS = 4000;
@@ -16,9 +16,10 @@ const addDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY)
 const digits = v => String(v || '').replace(/\D/g, '');
 const money = c => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
 
-// Vencimento de janeiro: dia padrão de janeiro da temporada; se a confirmação chegar depois dele, 3 dias a partir de hoje
+// Vencimento de janeiro: dia padrão de janeiro da temporada (ou a exceção do mês, ex.: 18/01/2027); se a confirmação chegar
+// depois dele, 3 dias a partir de hoje
 export function januaryDue(season, dueDay, today) {
-  const due = `${season}-01-${String(dueDay).padStart(2, '0')}`;
+  const due = `${season}-01-${String(monthDueDay(`${season}-01`, dueDay)).padStart(2, '0')}`;
   return due > today ? due : addDays(today, 3);
 }
 

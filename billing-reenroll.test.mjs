@@ -44,7 +44,7 @@ test('rematrícula confirmada: Pix mensal a partir de fevereiro e janeiro = plan
   const subCall = h.calls.find(c => c[0] === '/subscriptions')[1];
   assert.equal(subCall.nextDueDate, '2027-02-10', 'recorrência começa em fevereiro'); assert.equal(subCall.value, 189.9); assert.equal(subCall.billingType, 'PIX');
   const jan = h.calls.find(c => c[0] === '/payments')[1];
-  assert.equal(jan.value, 149.9, '189,90 − 40,00'); assert.equal(jan.dueDate, '2027-01-10'); assert.equal(jan.externalReference, `jan:${RID}`);
+  assert.equal(jan.value, 149.9, '189,90 − 40,00'); assert.equal(jan.dueDate, '2027-01-18', 'janeiro/2027 vence excepcionalmente no dia 18'); assert.equal(jan.externalReference, `jan:${RID}`);
   assert.equal(jan.fine.value, 0); assert.equal(jan.interest.value, 0, 'encargos pelo motor próprio, não pelo Asaas');
   assert.equal(h.state.january.base_cents, 14990); assert.equal(h.state.january.subscription_id, 'sub-1'); assert.equal(h.state.january.kind, 'mensalidade');
   assert.equal(h.state.january.reference_month, '2027-01-01'); assert.deepEqual(h.state.january.policy_snapshot, POLICY);
@@ -77,8 +77,9 @@ test('quem paga: o responsável do menor; o próprio atleta adulto', async () =>
 });
 
 test('confirmação depois do dia 10 de janeiro: janeiro vence em 3 dias, nunca some', async () => {
-  assert.equal(januaryDue(2027, 10, '2026-12-10'), '2027-01-10');
-  assert.equal(januaryDue(2027, 10, '2027-01-10'), '2027-01-13');
+  assert.equal(januaryDue(2027, 10, '2026-12-10'), '2027-01-18');
+  assert.equal(januaryDue(2027, 10, '2027-01-18'), '2027-01-21');
+  assert.equal(januaryDue(2028, 10, '2027-12-10'), '2028-01-10', 'a exceção do dia 18 vale só para janeiro/2027');
   const h = harness(); await h.run('2027-01-20');
   assert.equal(h.calls.find(c => c[0] === '/payments')[1].dueDate, '2027-01-23');
   assert.equal(h.calls.find(c => c[0] === '/subscriptions')[1].nextDueDate, '2027-02-10');
