@@ -26,17 +26,16 @@ function harness() {
 const plain = x => JSON.parse(JSON.stringify(x));
 const items = h => h.run('inboxCollect()');
 
-test('sandbox notices are labelled as simulation, never urgent, and names are escaped in the panel', async () => {
+test('sandbox notices no longer show, and names are escaped in the panel', async () => {
   const h = harness();
   h.reply(async () => ({ data: [
     { id: 'n1', athlete_name: '<script>secret</script>', team_name: 'Equipe A', simulation: true, blocked: false, overdue_count: 1, earliest_due: '2026-10-10' },
-    { id: 'n2', athlete_name: 'Atleta B', team_name: 'Equipe A', simulation: false, blocked: true, overdue_count: 2 }
+    { id: 'n2', athlete_name: '<script>secret</script>', team_name: 'Equipe A', simulation: false, blocked: true, overdue_count: 2, earliest_due: '2026-10-10' }
   ], error: null }));
   await h.run('billingNoticesLoad()');
   const list = items(h);
-  assert.deepEqual(plain(list.map(i => [i.key, i.level])), [['billing:blocked', 'urgente'], ['billing:sandbox', 'pendencia']]);
-  const sandbox = list.find(i => i.key === 'billing:sandbox');
-  assert.match(sandbox.title, /sandbox/); assert.match(sandbox.hint, /não restringe a participação/);
+  assert.deepEqual(plain(list.map(i => [i.key, i.level])), [['billing:blocked', 'urgente']]);
+  assert.ok(!list.some(i => i.key === 'billing:sandbox'));
   const html = h.run('(list => list.map(i => inboxItemHTML(i, false)).join(""))')(list);
   assert.ok(!html.includes('<script>')); assert.match(html, /&lt;script&gt;/);
   assert.match(html, /desde 10\/10\/2026/);
@@ -80,7 +79,7 @@ test('account switch while loading never displays the previous account notices',
   const first = h.run('billingNoticesLoad()');
   h.auth.user = { id: 'coach-B' };
   assert.deepEqual(plain(items(h)), [], 'enquanto carrega, nada da conta anterior');
-  h.reply(async () => ({ data: [{ id: 'B', athlete_name: 'Only coach B', overdue_count: 1, simulation: true }], error: null }));
+  h.reply(async () => ({ data: [{ id: 'B', athlete_name: 'Only coach B', overdue_count: 1, simulation: false }], error: null }));
   const second = h.run('billingNoticesLoad()');
   release({ data: [{ id: 'A', athlete_name: 'Private coach A' }], error: null });
   await Promise.all([first, second]);
