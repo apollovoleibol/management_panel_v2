@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.48.5 · Central de avisos sem os avisos de teste (19/12/2026)
+
+- O grupo "Avisos de teste (sandbox)" saiu da Central de avisos: o sandbox não é mais usado.
+
 ## v2.48.4 · Seletiva: base pode ficar desligada (19/12/2026)
 
 - **Huddle → Peneira 2027 → Base → Editar:** o interruptor liga e desliga a seletiva da base. Desligada, a página só mostra o adulto: sem cartão, sem pergunta de qual seletiva, sem grade e sem textos da base. Ligada de novo, as duas voltam no mesmo link, mesmo com o adulto em andamento.

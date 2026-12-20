@@ -236,8 +236,8 @@ inboxRegister('billing', () => {
   const real = open.filter(r => !r.simulation);
   return [
     ...group('blocked', 'bad', 'Presença restrita por mensalidade', 'A presença está restrita até a regularização da mensalidade · Técnicos e administração', real.filter(r => r.blocked)),
-    ...group('overdue', 'warn', 'Mensalidades vencidas', 'Há cobrança vencida. A restrição de presença está desativada · Técnicos e administração', real.filter(r => !r.blocked)),
-    ...group('sandbox', '', 'Avisos de teste (sandbox)', 'Simulação: não restringe a participação nos treinos', open.filter(r => r.simulation))
+    ...group('overdue', 'warn', 'Mensalidades vencidas', 'Há cobrança vencida. A restrição de presença está desativada · Técnicos e administração', real.filter(r => !r.blocked))
+    // Avisos de teste (sandbox) não aparecem mais: o sandbox saiu de uso (19/12/2026)
   ];
 });
 
