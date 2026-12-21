@@ -75,7 +75,11 @@
     }
     if (day === ctx.today && reen.done_unbilled > 0 && S.auto_reenroll_billing) {
       add({ id: 'gen-wait', lane: 'robo', t: ctx.now, st: 'next', title: 'Mensalidades na fila', who: pl(reen.done_unbilled, 'rematrícula sem mensalidade', 'rematrículas sem mensalidade'),
-        what: 'O robô gera 3 a cada 5 minutos. As marcadas como "manual" não entram: são lançadas à mão em Mensalidades.', job: 'billing-reenroll' });
+        what: 'O robô gera 3 a cada 5 minutos.', job: 'billing-reenroll' });
+    }
+    if (day === ctx.today && reen.done_manual > 0) {
+      add({ id: 'gen-manual', lane: 'huddle', t: '08:00', st: 'idle', title: 'Mensalidade lançada à mão', who: pl(reen.done_manual, 'rematrícula', 'rematrículas'),
+        what: 'Rematrículas marcadas como "manual": o robô não gera a mensalidade. Ela é lançada e acompanhada em Mensalidades.' });
     }
 
     // ── Aviso de cobrança no app, 9h (portal-billing) ──
@@ -177,10 +181,10 @@
     if (nt?.total > 0 && day >= ctx.today) {
       add({ id: 'remind', lane: 'huddle', t: '14:00', st: 'action', title: 'Lembrete de amanhã', who: `${pl(nt.total, 'agendamento', 'agendamentos')} em ${dm(nextF.day)}`,
         what: 'O lembrete do agendamento não sai sozinho: é enviado pelo botão de WhatsApp em cada agendamento.',
-        action: { text: `Envie o lembrete a ${pl(nt.total, 'pessoa agendada', 'pessoas agendadas')} para amanhã. O envio automático depende do Arko ligado.`, where: 'Agendamentos → amanhã' },
+        action: { text: `Envie o lembrete a ${pl(nt.total, 'pessoa agendada', 'pessoas agendadas')} para amanhã, pelo botão de WhatsApp de cada agendamento. Nenhum sistema envia esse lembrete sozinho.`, where: 'Agendamentos → amanhã' },
         list: (nt.list || []).map(x => `${x.time} · ${x.name}${x.team ? ` · ${x.team}` : ''}`), to: ['remind-arko'] });
-      add({ id: 'remind-arko', lane: 'arko', t: '14:00', st: waOff ? 'off' : 'next', title: 'Lembrete automático', who: waOff ? 'Não sai: Arko desligado' : 'Pela fila do Arko',
-        what: 'Com o Arko ligado, o lembrete de agendamento poderia sair sozinho pelo WhatsApp.' });
+      add({ id: 'remind-arko', lane: 'arko', t: '14:00', st: 'off', title: 'Lembrete automático', who: 'Não existe ainda',
+        what: 'O Arko não tem mensagem de lembrete de agendamento: só cobrança, uniformes, horas dos técnicos e resumo da administração. Para sair sozinho, seria preciso criar o modelo e o disparo.' });
     }
 
     // ── Rematrícula: prazo e o dia seguinte ──
@@ -223,8 +227,12 @@
       const h = data.http || {};
       if (h.failed > 0) {
         add({ id: 'http-bad', lane: 'robo', t: ctx.now, st: 'bad', title: 'Chamadas sem resposta', who: `${h.failed} de ${h.total} nas últimas 6 h`,
-          what: 'Os robôs chamam funções do servidor, e algumas chamadas voltaram com erro ou não responderam a tempo. O agendador mostra "ok" mesmo assim.',
-          action: { text: `${h.failed} de ${h.total} chamadas dos robôs às funções falharam ou demoraram demais nas últimas 6 h.`, where: 'Saúde do sistema (achado OPS-02)' } });
+          what: (h.timeout && h.timeout === h.failed
+            ? 'Todas passaram do limite de 5 s: o robô desistiu de esperar a resposta. Na maioria das vezes a função termina o trabalho mesmo assim; o risco é um aviso sair atrasado ou em dobro.'
+            : 'Os robôs chamam funções do servidor, e algumas chamadas voltaram com erro ou não responderam a tempo.') + ' O agendador mostra "ok" mesmo assim.',
+          action: { text: h.timeout && h.timeout === h.failed
+            ? `${h.failed} de ${h.total} chamadas dos robôs passaram de 5 s sem resposta nas últimas 6 h.`
+            : `${h.failed} de ${h.total} chamadas dos robôs às funções falharam ou demoraram demais nas últimas 6 h.`, where: 'Saúde do sistema (achados OPS-02 e OPS-08)' } });
       }
       if (waOff) {
         add({ id: 'arko-off', lane: 'arko', t: '08:00', st: 'off', title: 'Arko desligado', who: 'Nenhuma mensagem sai pelo WhatsApp',

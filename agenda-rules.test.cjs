@@ -21,7 +21,7 @@ assert.equal(by.bill.t, '09:00'); assert.equal(by.bill.st, 'done', '9h já passo
 assert.deepEqual(by.bill.to, ['bill-app', 'bill-arko', 'bill-mail'], 'sem o app: liga ao Arko e ao e-mail');
 assert.equal(by['bill-arko'].st, 'off'); assert.match(by['bill-arko'].action.text, /25 pagadores não recebem/);
 assert.equal(by.eve.st, 'next'); assert.match(by.eve.who, /5 equipes treinam amanhã/); assert.match(by['eve-app'].who, /4 de 80/);
-assert.equal(by.remind.st, 'action'); assert.equal(by['remind-arko'].st, 'off');
+assert.equal(by.remind.st, 'action'); assert.match(by.remind.action.text, /Nenhum sistema envia/); assert.equal(by['remind-arko'].st, 'off'); assert.equal(by['remind-arko'].who, 'Não existe ainda');
 assert.equal(by.call.st, 'idle', 'ainda em recesso: sem treinos'); assert.match(by.call.who, /Recesso até 15\/01/);
 assert.ok(!by.reen, 'depois de 10/01 o lembrete do prazo some');
 assert.ok(by['arko-off'], 'hoje: Arko desligado aparece como pendência');

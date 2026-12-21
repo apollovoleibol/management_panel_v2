@@ -75,10 +75,14 @@ function agSummary(evts) {
     .filter(([st]) => st !== 'bad' || n('bad')).map(([st, l]) => `<div class="ag-stat ag-is-${st}"><span class="ag-dot">${icon(AG_ICO[st])}</span><div><b>${n(st)}</b><span>${l}</span></div></div>`).join('')}</div>`;
 }
 function agNeeds(evts, title = 'O que depende de você') {
-  const list = evts.filter(e => e.action);
+  // A mesma pendência em vários dias (semana/mês) vira uma linha só, com o intervalo de dias
+  const groups = new Map();
+  evts.filter(e => e.action).forEach(e => { const k = e.id + '|' + e.action.text; if (!groups.has(k)) groups.set(k, { ...e, days: [] }); groups.get(k).days.push(e.day); });
+  const dm = d => agDate(d, { day: '2-digit', month: '2-digit' });
+  const list = [...groups.values()].map(g => { const ds = g.days.filter(Boolean); return { ...g, day: ds[0] || g.day, span: ds.length > 1 ? `${dm(ds[0])} a ${dm(ds[ds.length - 1])}` : '' }; });
   if (!list.length) return '';
   return `<section class="ag-needs"><h2>${icon('alert')} ${title}</h2>${list.map(e => `<button class="ag-need" data-act="ag-open" data-id="${esc(e.id)}" data-day="${esc(e.day || AG.day)}">${agIco(e.lane)}
-    <span><b>${esc(e.action.text)}</b><small>${e.day ? `${esc(agCap(agDate(e.day, { weekday: "short", day: "2-digit", month: "2-digit" })))} · ` : ""}${esc(AGR().LANES.find(l => l.id === e.lane).name)} · ${esc(e.title)} · ${esc(e.action.where)}</small></span><span class="ag-go">Ver detalhes ${icon('right')}</span></button>`).join('')}</section>`;
+    <span><b>${esc(e.action.text)}</b><small>${e.span ? `${esc(e.span)} · ` : e.day ? `${esc(agCap(agDate(e.day, { weekday: "short", day: "2-digit", month: "2-digit" })))} · ` : ""}${esc(AGR().LANES.find(l => l.id === e.lane).name)} · ${esc(e.title)} · ${esc(e.action.where)}</small></span><span class="ag-go">Ver detalhes ${icon('right')}</span></button>`).join('')}</section>`;
 }
 const agLegend = () => `<div class="ag-legend">${Object.entries(AGR().STATUS).map(([k, l]) => `<span><i class="ag-is-${k}"></i>${l}</span>`).join('')}<span class="ag-legend-hint">Passe o mouse num item para ver as ligações · clique para os detalhes</span></div>`;
 

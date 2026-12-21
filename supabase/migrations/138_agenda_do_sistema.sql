@@ -75,7 +75,7 @@ begin
     left join lateral (select x.start_time, x.status from cron.job_run_details x where x.jobid = j.jobid order by x.start_time desc limit 1) r on true;
 
   -- Chamadas dos robôs às funções (o "succeeded" do agendador não vê a resposta): só as últimas horas ficam guardadas
-  select jsonb_build_object('total', count(*), 'failed', count(*) filter (where h.status_code is null or h.status_code >= 400), 'since', min(h.created))
+  select jsonb_build_object('total', count(*), 'failed', count(*) filter (where h.status_code is null or h.status_code >= 400), 'timeout', count(*) filter (where h.timed_out), 'since', min(h.created))
     into v_http from net._http_response h where h.created > now() - interval '6 hours';
 
   select jsonb_build_object(
@@ -94,7 +94,9 @@ begin
       'done', count(a.id) filter (where r.status = 'concluida'),
       'declined', count(a.id) filter (where r.status = 'declinada'),
       'pending', count(a.id) filter (where r.status is null or r.status not in ('concluida', 'declinada')),
-      'done_unbilled', count(a.id) filter (where r.status = 'concluida' and r.billing_subscription_id is null))
+      -- "manual": a mensalidade é lançada à mão em Mensalidades; o robô não gera
+      'done_unbilled', count(a.id) filter (where r.status = 'concluida' and r.billing_subscription_id is null and r.billing_status is distinct from 'manual'),
+      'done_manual', count(a.id) filter (where r.status = 'concluida' and r.billing_status = 'manual'))
     into v_reenroll
     from (select max(year) as year from public.seasons) s
     cross join public.athletes a
