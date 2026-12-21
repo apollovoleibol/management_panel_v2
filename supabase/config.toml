@@ -23,3 +23,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.whatsapp-webhook]
 verify_jwt = false
+# Chamadas pelo banco (cron e gatilhos) sem cabeçalho Authorization: sem isto, um "functions deploy" liga a verificação e os avisos param.
+[functions.call-reminder]
+verify_jwt = false
+[functions.portal-push]
+verify_jwt = false

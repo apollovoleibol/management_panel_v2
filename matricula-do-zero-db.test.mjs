@@ -268,6 +268,42 @@ await db.exec(`insert into public.athletes(team_id, full_name, birth_date, cpf) 
 await db.exec(`update public.athletes set is_active = true where id = '${EX}'`); // reativar continua livre
 await db.exec(`insert into public.athletes(team_id, full_name, cpf) values ('${T2}', 'Sem Cpf Um', '000.000.000-00'), ('${T2}', 'Sem Cpf Dois', '00000000000')`); // CPF de enchimento não trava
 assert.equal((await one(`select has_function_privilege('anon', 'private.athletes_block_duplicate()', 'execute') a`)).a, false);
+// 137) Limite de tentativas que não se contorna (SAP-04, SDB-05)
+const V137 = 'aaaaaaaa-0000-4000-8000-000000000137', V_BIRTH = '2010-03-03';
+await db.exec(`insert into public.athletes(id, team_id, full_name, birth_date, cpf, parent_cpf, parent_phone, is_active) values ('${V137}', '${T1}', 'Vitor Teste Lima', '${V_BIRTH}', null, '${cpfGen('137137137')}', '41977771370', true)`);
+await mig('137_rematricula_limite_tentativas.sql');
+await mig('137_rematricula_limite_tentativas.sql'); // aplicar de novo não muda nada
+await db.exec(`delete from private.reenroll_attempts`);
+const fmts = ['41977771370', '5541977771370', '4177771370', '554177771370']; // o mesmo celular nos 4 formatos aceitos
+for (let i = 0; i < 5; i++) { r = await call('reenroll_start', fmts[i % 4], `2000-01-0${i + 1}`); assert.equal(r.ok, false); }
+r = await call('reenroll_start', fmts[1], V_BIRTH);
+assert.match(r.error, /Muitas tentativas/, '137: o 6º palpite, em outro formato do mesmo celular, já é barrado');
+await db.exec(`update private.reenroll_attempts set at = now() - interval '2 hours'`);
+r = await call('reenroll_start', fmts[2], V_BIRTH); assert.equal(r.ok, true, '137: passados 30 min, quem sabe a data entra');
+for (let i = 0; i < 5; i++) await call('reenroll_start', fmts[3], `2000-02-0${i + 1}`);
+await db.exec(`update private.reenroll_attempts set at = now() - interval '2 hours'`);
+r = await call('reenroll_start', fmts[0], V_BIRTH); assert.match(r.error, /Muitas tentativas/, '137: 10 erros no dia barram até o dia seguinte');
+r = await call('reenroll_start', cpfGen('137137137'), V_BIRTH); assert.equal(r.ok, true, '137: pelo CPF a pessoa ainda entra');
+// desvio ao chat só pelo WhatsApp conta como erro
+await db.exec(`delete from private.reenroll_attempts`);
+r = await call('reenroll_start', '41987654321', '2001-01-01'); assert.equal(r.chat, 'continue');
+assert.equal((await one(`select count(*)::int n from private.reenroll_attempts where not ok`)).n, 1, '137: desvio ao chat sem atleta conta como erro');
+// matrícula do zero: no máximo 3 rascunhos por dia com o mesmo WhatsApp
+const d0 = await drafts();
+for (let i = 0; i < 3; i++) { r = await call('reenroll_start_new', 'Marcos Teste Rocha', `2009-0${i + 1}-15`, cpfGen(`70${i}70${i}70${i}`), '(41) 97777-1370', null); assert.equal(r.ok, true); }
+assert.equal(await drafts(), d0 + 3);
+r = await call('reenroll_start_new', 'Marcos Teste Rocha', '2009-07-15', cpfGen('808808808'), '41 97777-1370', null);
+assert.match(r.error, /Muitas tentativas/, '137: 4º rascunho no dia com o mesmo WhatsApp é barrado'); assert.equal(await drafts(), d0 + 3);
+r = await call('reenroll_start_new', 'Marcos Teste Rocha', '2009-01-15', cpfGen('700700700'), '(41) 97777-1370', null);
+assert.equal(r.ok, true, '137: retomar o próprio rascunho continua valendo');
+r = await call('reenroll_start_new', 'Vitor Teste Lima', V_BIRTH, cpfGen('909909909'), '41977771370', null);
+assert.match(r.error, /Muitas tentativas/, '137: travado no dia até acertando a data (senão a trava denunciaria o acerto)');
+await db.exec(`update public.athletes set created_at = now() - interval '2 days' where raw_form_data ->> 'source' = 'matricula-do-zero'`);
+r = await call('reenroll_start_new', 'Vitor Teste Lima', V_BIRTH, cpfGen('909909909'), '41977771370', null);
+assert.equal(r.ok, true, '137: no dia seguinte quem acerta a data é levado à rematrícula'); assert.equal(r.existing, true);
+await mig('ROLLBACK_137.sql');
+assert.ok(!(await one(`select pg_get_functiondef('public.reenroll_start(text,date,text)'::regprocedure) d`)).d.includes("'tel:'"), 'ROLLBACK_137 volta o texto anterior');
+await db.exec(`delete from private.reenroll_attempts; delete from public.athletes where id = '${V137}'`);
 await mig('ROLLBACK_131.sql');
 assert.equal((await one(`select count(*)::int n from pg_trigger where tgname = 'b_block_duplicate'`)).n, 0);
 assert.equal((await one(`select pg_get_functiondef('public.reenroll_start_new(text,date,text,text,text)'::regprocedure) d`)).d, defBefore131, 'reversão devolve a função de produção (igual à 102 do repositório)');

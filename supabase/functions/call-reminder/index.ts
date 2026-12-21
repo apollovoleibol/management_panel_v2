@@ -137,10 +137,12 @@ async function missedCallTasks(admin: any, today: string) {
 // ─── Fechamento da folha: faltando 3 dias para o fim do mês, às 9h ───
 // Uma notificação por técnico ativo por mês (confere se já foi enviada).
 const PAYROLL_TITLE = 'Revise suas horas do mês';
+const PAYROLL_FROM = '2027-01-01'; // dezembro/2026 já foi pago aos técnicos: o aviso volta em 28/01/2027
 const PAYROLL_BODY = 'Faltam 3 dias para o fechamento mensal da sua folha. Revise o registro de suas horas de treino e diárias de competições.';
 
 // deno-lint-ignore no-explicit-any
 async function payrollReminder(admin: any, now: { date: string; minutes: number }) {
+  if (now.date < PAYROLL_FROM) return 0;
   const [y, m, d] = now.date.split('-').map(Number);
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   if (lastDay - d !== 3 || now.minutes < 9 * 60) return 0;
