@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## v2.49.0 · Agenda do sistema (21/12/2026)
+
+- **Huddle → Agenda do sistema** (administração e financeiro): uma faixa por sistema (robôs do banco, Asaas, Huddle, Atleta Apollo, Manager App, Arko, Chatbot, E-mail) com o que já aconteceu e o que vai acontecer no dia, em horário, e as ligações entre eles. Clique num item para ver para quem, qual robô faz e o que fazer.
+- **O que depende de você** no topo: lembrete manual dos agendamentos de amanhã, pagadores que não recebem aviso de cobrança, prazo da rematrícula, Arko desligado e robôs com falha.
+- Visões **Dia**, **Semana** e **Mês** com os marcos do mês (prazo da rematrícula, volta dos treinos, vencimentos). Atualiza sozinha a cada minuto, só com a página aberta.
+- Só leitura: a função `ops_agenda` (migração 138) não dispara nenhum aviso.
+
 ## v2.48.5 · Central de avisos sem os avisos de teste (19/12/2026)
 
 - O grupo "Avisos de teste (sandbox)" saiu da Central de avisos: o sandbox não é mais usado.

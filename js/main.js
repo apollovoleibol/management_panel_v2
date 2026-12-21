@@ -1,7 +1,7 @@
 /* Navegação, permissões e eventos */
 'use strict';
 
-const RENDER = { earnings: () => renderEarnings(), overview: renderOverview, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, peneira: renderPeneira, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
+const RENDER = { earnings: () => renderEarnings(), overview: renderOverview, agenda: renderAgenda, bookings: renderBookings, athletes: renderAthletes, rematricula: renderReenroll, comunicados: renderAnnouncements, teams: renderTeams, feeder: renderFeeder, billing: renderBilling, messaging: renderMessaging, uniformes: renderUniforms, peneira: renderPeneira, payments: renderPayments, finance: renderFinanceV3, costs: renderCosts, marketing: renderMarketing, studio: renderStudio, settings: renderSettings };
 
 let navLastPage = '';
 function renderNav() {
@@ -159,6 +159,7 @@ document.addEventListener('click', async e => {
     case 'fin-month-step': return fyMonthStep(Number(el.dataset.d));
     case 'fin-scope': if (S.fin.scope !== el.dataset.v) { S.fin.scope = el.dataset.v; S.fin.scopeAnim = true; } return render();
     case 'fy-month': S.fin.scope = 'month'; S.fin.month = el.dataset.k; S.fin.scopeAnim = true; S.fin.tab = 'summary'; render(); return window.scrollTo({ top: 0, behavior: 'smooth' });
+    case 'ag-view': case 'ag-step': case 'ag-month': case 'ag-today': case 'ag-goday': case 'ag-reload': case 'ag-open': case 'ag-go': return agendaAction(a, el);
     case 'cost-tab': case 'cost-new': case 'cost-edit': case 'cost-kind': case 'cost-save': case 'cost-delete': case 'go-payroll': case 'go-costs': return costsAction(a, el);
     case 'fin-link-quick': return finLinkQuick(el.dataset.client, el.dataset.athlete);
     case 'fin-link-exact': return finLinkExactMatches();

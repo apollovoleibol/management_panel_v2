@@ -342,6 +342,8 @@ const LIST_STEP = 25;
 const PAGES = [
   // Visão geral fica sozinha no topo, sem grupo. Rotina do dia a dia em Operação; o que se ajusta de vez em quando em Cadastros
   { id: 'overview', label: 'Visão geral', icon: 'grid', group: '' },
+  // Agenda do sistema (138): mesma permissão do Financeiro (derived), ou seja, administração e financeiro
+  { id: 'agenda', label: 'Agenda do sistema', icon: 'clock', group: '', derived: 'finance' },
   { id: 'bookings', label: 'Agendamentos', icon: 'calendar', group: 'OPERAÇÃO' },
   { id: 'athletes', label: 'Atletas', icon: 'users', group: 'OPERAÇÃO' },
   // Rematrícula: mesma permissão de Atletas (derived), sem coluna própria na matriz de permissões
