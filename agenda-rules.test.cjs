@@ -66,4 +66,9 @@ by = Object.fromEntries(R.buildDay(base([day('2027-01-05')], { today: '2027-01-0
 assert.equal(by.reen.st, 'action'); assert.equal(by.reen.title, 'Rematrícula: faltam 5 dias'); assert.match(by.reen.who, /40 de 100/);
 const ms = R.milestones(base([day('2027-01-10'), day('2027-01-16'), day('2027-01-18', { due: { total: 28, paid: 0, open: 28, app: 0, auto: 0, cents: 100, list: [] } })], { from: '2027-01-01', to: '2027-01-31' }));
 assert.deepEqual(ms.map(m => m[0]), ['2027-01-10', '2027-01-11', '2027-01-16', '2027-01-18']);
+// Isentos (088) não são "lançar à mão": item próprio, sem pendência
+by = Object.fromEntries(R.buildDay(base([day('2027-01-15')], { reenroll: { active: 100, done: 60, pending: 40, done_unbilled: 0, done_exempt: 3, done_manual: 0 } }), '2027-01-15').map(e => [e.id, e]));
+assert.ok(!by['gen-manual']); assert.equal(by['gen-exempt'].who, '3 atletas isentos'); assert.equal(by['gen-exempt'].action, undefined);
+by = Object.fromEntries(R.buildDay(base([day('2027-01-15')], { reenroll: { active: 100, done: 60, pending: 40, done_unbilled: 0, done_exempt: 0, done_manual: 1 } }), '2027-01-15').map(e => [e.id, e]));
+assert.equal(by['gen-manual'].who, '1 rematrícula'); assert.ok(!by['gen-exempt']);
 console.log('agenda-rules: ok');

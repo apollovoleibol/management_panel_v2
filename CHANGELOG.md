@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.49.1 · Agenda: isentos separados (21/12/2026)
+
+- **Agenda do sistema:** os atletas com plano isento (técnico ou equipe administrativa) aparecem como "Isentos: sem mensalidade", sem pedir ação. "Mensalidade lançada à mão" fica só para quem paga por fora (migração 139).
+
 ## v2.49.0 · Agenda do sistema (21/12/2026)
 
 - **Huddle → Agenda do sistema** (administração e financeiro): uma faixa por sistema (robôs do banco, Asaas, Huddle, Atleta Apollo, Manager App, Arko, Chatbot, E-mail) com o que já aconteceu e o que vai acontecer no dia, em horário, e as ligações entre eles. Clique num item para ver para quem, qual robô faz e o que fazer.

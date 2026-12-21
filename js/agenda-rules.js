@@ -81,6 +81,10 @@
       add({ id: 'gen-manual', lane: 'huddle', t: '08:00', st: 'idle', title: 'Mensalidade lançada à mão', who: pl(reen.done_manual, 'rematrícula', 'rematrículas'),
         what: 'Rematrículas marcadas como "manual": o robô não gera a mensalidade. Ela é lançada e acompanhada em Mensalidades.' });
     }
+    if (day === ctx.today && reen.done_exempt > 0) {
+      add({ id: 'gen-exempt', lane: 'huddle', t: '08:00', st: 'idle', title: 'Isentos: sem mensalidade', who: pl(reen.done_exempt, 'atleta isento', 'atletas isentos'),
+        what: 'Rematrículas com o plano isento (técnico ou equipe administrativa): não há cobrança, e não é preciso fazer nada.' });
+    }
 
     // ── Aviso de cobrança no app, 9h (portal-billing) ──
     const pb = robot('portal-billing', '09:00');
