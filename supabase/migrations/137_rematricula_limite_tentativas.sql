@@ -1,6 +1,6 @@
 -- 137 · Rematrícula: limite de tentativas que não se contorna (SAP-04, SDB-05).
 -- reenroll_start: o identificador do limite passa a ser o CPF/WhatsApp normalizado (os 4 formatos do mesmo celular contam como um),
---   teto de 10 erros por dia por identificador, 20 erros em 30 min por IP, e o desvio ao chat só pelo WhatsApp conta como erro.
+--   teto de 10 erros por dia por identificador, 30 erros em 30 min por IP (como antes), e o desvio ao chat só pelo WhatsApp conta como erro.
 -- reenroll_start_new: no máximo 3 rascunhos por dia com o mesmo CPF ou WhatsApp (cada palpite errado de data criava um rascunho).
 -- Base: texto em produção em 21/12/2026 (ROLLBACK_137 guarda esse texto).
 CREATE OR REPLACE FUNCTION public.reenroll_start(p_identifier text, p_birth date, p_session text DEFAULT NULL::text)
@@ -23,7 +23,7 @@ begin
   -- 137: além de 5 erros em 30 min, no máximo 10 erros por dia para o mesmo CPF/WhatsApp (adivinhar a data de nascimento leva mais de um mês)
   if (select count(*) from private.reenroll_attempts a where a.ident = v_ident and not a.ok and a.at > now() - interval '30 minutes') >= 5
      or (select count(*) from private.reenroll_attempts a where a.ident = v_ident and not a.ok and a.at > now() - interval '1 day') >= 10
-     or (v_ip is not null and (select count(*) from private.reenroll_attempts a where a.ip = v_ip and not a.ok and a.at > now() - interval '30 minutes') >= 20) then
+     or (v_ip is not null and (select count(*) from private.reenroll_attempts a where a.ip = v_ip and not a.ok and a.at > now() - interval '30 minutes') >= 30) then
     return jsonb_build_object('ok', false, 'error', 'Muitas tentativas sem sucesso. Tente de novo mais tarde ou fale com a secretaria da Apollo.');
   end if;
   if p_birth is null or (length(v_d) <> 11 and v_phone is null) then
