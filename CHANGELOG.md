@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## v2.49.2 · Folha de 2026 reaberta para conferência (21/12/2026)
+
+- **Folha de pagamento:** temporariamente, até 31/01/2027, o seletor de mês mostra os lançamentos, os treinos do app e os pagamentos de 2026 inteiro (antes, só dezembro). Depois dessa data fecha sozinha. O resto do Huddle continua só com o ciclo 2027.
+- **Revisar lançamentos:** os treinos de 2026 mostram quantos atletas estavam presentes na chamada.
+
 ## v2.49.1 · Agenda: isentos separados (21/12/2026)
 
 - **Agenda do sistema:** os atletas com plano isento (técnico ou equipe administrativa) aparecem como "Isentos: sem mensalidade", sem pedir ação. "Mensalidade lançada à mão" fica só para quem paga por fora (migração 139).

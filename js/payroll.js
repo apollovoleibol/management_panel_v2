@@ -138,7 +138,7 @@ function payReview(cid) {
   const items = r.all.filter(decidable);
   const line = i => {
     const team = teamOf(i.teamId), isApp = i.app || String(i.desc).endsWith(PAY_APP_TAG);
-    const ses = i.type === 'treino' ? SESSIONS.find(s => s.coach === i.coach && s.teamId === i.teamId && s.date === i.date) : null;
+    const ses = i.type === 'treino' ? [...SESSIONS, ...(typeof PAY_CARRY_SESSIONS !== 'undefined' ? PAY_CARRY_SESSIONS : [])].find(s => s.coach === i.coach && s.teamId === i.teamId && s.date === i.date) : null;
     const present = ses && ses.recorded ? Object.values(ses.att || {}).filter(v => v === 'present').length : null;
     const title = i.type === 'treino' ? (team?.name || String(i.desc).replace(PAY_APP_TAG, '')) : String(i.desc).replace(/^(Peça|Campanha): /, '');
     const tags = i.type === 'treino' && typeof trainingPayTags === 'function' ? trainingPayTags(i.coach, i.teamId, i.date) : [];

@@ -162,12 +162,16 @@ async function liveLoadPanel(forceHeavy = true) {
     // Ciclo: cada evento pertence ao ciclo da sua própria data; o que é do cadastro (atletas, equipes) segue como está.
     // Agendamentos de teste valem no ciclo do primeiro contato e no do agendamento.
     const inCycle = v => seasonHas(SEASON, v);
-    // Folha: dezembro do ciclo anterior continua até 31/01 para fechar e pagar (só lançamentos, pagamentos e treinos do app)
-    const carry = typeof seasonCarryWindow === 'function' ? seasonCarryWindow() : null;
+    // Folha: dezembro do ciclo anterior continua até 31/01 para fechar e pagar (só lançamentos, pagamentos e treinos do app).
+    // Temporariamente, 2026 inteiro (seasonPayrollWindow)
+    const carry = typeof seasonPayrollWindow === 'function' ? seasonPayrollWindow() : null;
     const inPay = v => inCycle(v) || (!!carry && seasonHas(carry, v));
     const carryLogs = carry ? logs.filter(l => !inCycle(l.started_at) && seasonHas(carry, l.started_at)) : [];
     const cycleLogs = logs.filter(l => inCycle(l.started_at));
     const cycleLogIds = new Set(cycleLogs.map(l => l.id));
+    // Presenças dos treinos anteriores: a revisão da Folha mostra "chamada com N presentes"
+    const carryIds = new Set(carryLogs.map(l => l.id)), carryAtt = new Map();
+    attendance.forEach(a => { if (carryIds.has(a.log_id)) carryAtt.set(a.log_id, { ...(carryAtt.get(a.log_id) || {}), [a.athlete_id]: a.status }); });
     logs = cycleLogs; attendance = attendance.filter(a => cycleLogIds.has(a.log_id));
     // Datas sem novos testes valem para todos os ciclos (a tabela não tem ciclo): no Ciclo 2027 o admin vê e altera também
     // as de dezembro de 2026, e vice-versa, sem trocar de ciclo. Só são consultadas data a data (t.blocked.includes).
@@ -308,7 +312,7 @@ async function liveLoadPanel(forceHeavy = true) {
       start: l.started_at.slice(11, 16), hours: (l.duration_minutes || 0) / 60,
       recorded: attendanceByLog.has(l.id), att: attendanceByLog.get(l.id) || {} }));
     PAY_CARRY_SESSIONS = carryLogs.map(l => ({ teamId: l.team_id, coach: l.conducted_by || l.coach_id, startedAt: l.started_at, date: l.started_at.slice(0, 10),
-      start: l.started_at.slice(11, 16), hours: (l.duration_minutes || 0) / 60, recorded: false, att: {} }));
+      start: l.started_at.slice(11, 16), hours: (l.duration_minutes || 0) / 60, recorded: carryAtt.has(l.id), att: carryAtt.get(l.id) || {} }));
     // Data e hora no fuso local (scheduled_at vem em UTC); canceladas ficam fora da agenda
     COMPETITIONS.splice(0, COMPETITIONS.length, ...competitions.filter(c => c.status !== 'cancelled').map(c => { const d = new Date(c.scheduled_at); return {
       id: c.id, teamId: c.team_id, name: c.name, date: ymd(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, place: c.venue_name || '',

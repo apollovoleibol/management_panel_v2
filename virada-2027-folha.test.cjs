@@ -15,6 +15,20 @@ test('janela de fechamento: dezembro anterior até 31/01, nunca no arquivo nem n
   assert.equal(run(`seasonCarryWindow(seasonNormalize({ year: 2026, preview: true, current_year: 2027 }), '2026-12-17')`), null, 'arquivo');
 });
 
+test('conferência de 2026: a Folha vê o ano inteiro até 31/01/2027 e depois fecha sozinha', () => {
+  const ctx = vm.createContext({ document: { getElementById: () => null }, sessionStorage: { getItem: () => null } });
+  vm.runInContext(fs.readFileSync(`${__dirname}/js/season.js`, 'utf8'), ctx);
+  const run = c => vm.runInContext(c, ctx), s27 = `seasonNormalize({ year: 2027, current_year: 2027 })`;
+  for (const d of ['2026-01-01', '2026-10-15', '2026-12-31', '2026-10-31T23:30:00-03:00']) assert.equal(run(`seasonHas(seasonPayrollWindow(${s27}, '2026-12-21'), '${d}')`), true, d);
+  assert.equal(run(`seasonHas(seasonPayrollWindow(${s27}, '2026-12-21'), '2025-12-31')`), false);
+  assert.equal(run(`seasonPayrollWindow(${s27}, '2026-12-21').month`), '2026-12');
+  assert.equal(run(`seasonPayrollWindow(${s27}, '2027-01-31').start`), '2026-01-01');
+  assert.equal(run(`seasonPayrollWindow(${s27}, '2027-02-01')`), null, 'fecha sozinha');
+  assert.equal(run(`seasonPayrollWindow(seasonNormalize({ year: 2028, current_year: 2028 }), '2028-01-10')`).start, '2027-12-01', 'próxima virada: só dezembro');
+  assert.equal(run(`seasonPayrollWindow(seasonNormalize({ year: 2026, preview: true, current_year: 2027 }), '2026-12-21')`), null, 'arquivo');
+  assert.match(fs.readFileSync(`${__dirname}/js/live-data.js`, 'utf8'), /const carry = typeof seasonPayrollWindow === 'function' \? seasonPayrollWindow\(\) : null/);
+});
+
 test('a Folha usa a janela: lançamentos, pagamentos e treinos do app de dezembro; o resto do Huddle não', () => {
   const live = fs.readFileSync(`${__dirname}/js/live-data.js`, 'utf8'), pay = fs.readFileSync(`${__dirname}/js/payroll.js`, 'utf8');
   assert.match(live, /COACH_ITEMS = items\.filter\(i => inPay\(i\.item_date\)\)/);

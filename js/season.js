@@ -56,6 +56,15 @@ function seasonCarryWindow(season = SEASON, today = new Date().toLocaleDateStrin
   return { month: y + '-12', start: y + '-12-01', end: y + '-12-31', startTs: y + '-12-01T00:00:00' + SEASON_OFFSET, endTs: season.year + '-01-01T00:00:00' + SEASON_OFFSET };
 }
 
+// Temporário (pedido de 21/12/2026): a Folha mostra 2026 inteiro para o administrativo conferir horas. Fecha sozinha
+// depois desta data; para fechar antes, basta voltar a data. Só dados da Folha: o resto do Huddle segue no ciclo 2027.
+const PAYROLL_2026_UNTIL = '2027-01-31';
+function seasonPayrollWindow(season = SEASON, today = new Date().toLocaleDateString('en-CA', { timeZone: SEASON_TZ })) {
+  const carry = seasonCarryWindow(season, today);
+  if (!carry || season.year !== 2027 || today > PAYROLL_2026_UNTIL) return carry;
+  return Object.assign({}, carry, { start: '2026-01-01', startTs: '2026-01-01T00:00:00' + SEASON_OFFSET });
+}
+
 let SEASON = seasonNormalize(null);
 let SEASON_REENROLL = {};
 
