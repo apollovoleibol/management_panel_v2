@@ -56,7 +56,7 @@ console.log('Ciclo anual (Huddle): janela, virada à 0h de Brasília, recorte de
 {
   const a = fs.readFileSync('js/archive.js', 'utf8'), m = fs.readFileSync('js/main.js', 'utf8'), l = fs.readFileSync('js/live-data.js', 'utf8'), h = fs.readFileSync('index.html', 'utf8');
   for (const t of ['SEASON.year < SEASON.currentYear', "APOLLO_AUTH.access?.role === 'admin'", 'archive-exit', 'somente leitura']) assert.ok(a.includes(t), 'archive.js: ' + t);
-  assert.ok(m.includes('if (archiveActive()) return archiveRender();') && m.includes("!['archive-exit', 'logout'].includes(a)"), 'render e cliques bloqueados no arquivo');
+  assert.ok(m.includes('if (archiveActive()) return archiveRender();') && m.includes("!['archive-exit', 'archive-payroll', 'logout'].includes(a)"), 'render e cliques bloqueados no arquivo');
   assert.ok(l.includes("archiveActive()) throw new Error('O arquivo do ciclo é somente leitura.')"), 'gravação bloqueada');
   assert.ok(h.indexOf('js/archive.js') > h.indexOf('js/season.js') && h.indexOf('js/archive.js') < h.indexOf('js/main.js'), 'ordem dos scripts');
   console.log('Arquivo do ciclo: só administrador, somente leitura, fora do menu.');

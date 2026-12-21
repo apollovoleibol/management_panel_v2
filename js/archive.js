@@ -7,6 +7,12 @@ function archiveActive() {
   return !!SEASON.preview && SEASON.year < SEASON.currentYear && typeof APOLLO_AUTH !== 'undefined' && APOLLO_AUTH.access?.role === 'admin';
 }
 
+// A Folha deste ciclo ainda está aberta no ciclo em andamento (seasonPayrollWindow)? O Arquivo leva até ela.
+function archivePayrollOpen(today) {
+  const w = seasonPayrollWindow(seasonNormalize({ year: SEASON.currentYear, current_year: SEASON.currentYear }), today);
+  return !!w && w.month.slice(0, 4) === String(SEASON.year) && canView('payments');
+}
+
 function archiveHTML() {
   const y = SEASON.year, num = n => n.toLocaleString('pt-BR');
   const presentOf = list => { let p = 0, t = 0; list.forEach(s => Object.values(s.att || {}).forEach(v => { t++; if (v === 'present') p++; })); return t ? Math.round(p / t * 100) + '%' : '—'; };
@@ -16,7 +22,7 @@ function archiveHTML() {
   const byStatus = Object.entries(BOOKINGS.reduce((a, b) => (a[b.status] = (a[b.status] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
   const comps = [...COMPETITIONS].sort((a, b) => a.date.localeCompare(b.date));
   const kpi = (l, v) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div></div>`;
-  return `<div class="archive-banner" role="status">${icon('shield')}<div><strong>Arquivo · Ciclo ${y}</strong><span>Consulta somente leitura de um ciclo encerrado. Não é o ciclo em andamento (${SEASON.currentYear}) e nada pode ser alterado aqui.</span></div><button class="btn" data-act="archive-exit">Voltar ao ciclo ${SEASON.currentYear}</button></div>
+  return `<div class="archive-banner" role="status">${icon('shield')}<div><strong>Arquivo · Ciclo ${y}</strong><span>Consulta somente leitura de um ciclo encerrado. Não é o ciclo em andamento (${SEASON.currentYear}) e nada pode ser alterado aqui.</span></div>${archivePayrollOpen() ? `<button class="btn primary" data-act="archive-payroll">${icon('money')} Abrir a Folha de ${y}</button>` : ''}<button class="btn" data-act="archive-exit">Voltar ao ciclo ${SEASON.currentYear}</button></div>
   <div class="page-head"><div><div class="eyebrow">Arquivo</div><h1>Ciclo ${y}</h1><p>Números do ciclo de 01/01/${y} a 31/12/${y}.</p></div></div>
   <div class="kpis">${kpi('Treinos realizados', num(SESSIONS.length))}${kpi('Horas de treino', num(Math.round(hours)))}${kpi('Presença média', presentOf(SESSIONS))}${kpi('Atletas que treinaram', num(athletes))}${kpi('Testes agendados', num(BOOKINGS.length))}${kpi('Competições', num(COMPETITIONS.length))}</div>
   <div class="split-wide"><section class="panel"><div class="panel-head"><div><h2>Treinos por equipe</h2></div></div><div class="table-wrap"><table><thead><tr><th>Equipe</th><th class="num">Treinos</th><th class="num">Presença</th></tr></thead><tbody>${byTeam.map(r => `<tr><td>${esc(r.name)}</td><td class="num">${r.n}</td><td class="num">${r.pres}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sem treinos registrados neste ciclo.</td></tr>'}</tbody></table></div></section>

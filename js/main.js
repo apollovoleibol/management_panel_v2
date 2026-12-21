@@ -108,8 +108,9 @@ document.addEventListener('click', async e => {
     dialog.querySelector('#metricInfoClose').onclick = () => dialog.close();
     dialog.showModal(); return;
   }
-  if (archiveActive() && !['archive-exit', 'logout'].includes(a)) return toast('O arquivo do ciclo é somente leitura.', true);
+  if (archiveActive() && !['archive-exit', 'archive-payroll', 'logout'].includes(a)) return toast('O arquivo do ciclo é somente leitura.', true);
   if (a === 'archive-exit') return seasonSwitch(null);
+  if (a === 'archive-payroll') { S.page = 'payments'; S.pay.auto = true; return seasonSwitch(null); }
   if (S.previewRole && PREVIEW_WRITE_ACTIONS.has(a)) return toast('A prévia permite apenas consultar. Volte para Minha conta para alterar dados.', true);
   if (el.hasAttribute('data-edit') && !canEdit(pageOfAction(el))) { e.preventDefault(); e.stopPropagation(); return toast('Seu perfil tem acesso somente de visualização nesta página.', true); }
   if (el.dataset.need && !canEdit(el.dataset.need)) { e.preventDefault(); return toast('Seu perfil não pode editar ' + PAGES.find(p => p.id === el.dataset.need).label + '.', true); }

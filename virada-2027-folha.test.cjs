@@ -37,3 +37,14 @@ test('a Folha usa a janela: lançamentos, pagamentos e treinos do app de dezembr
   assert.match(pay, /PAY_CARRY_SESSIONS/);
   assert.match(pay, /carry && carry === monthKey\(TODAY\) \? carry : CUR_MONTH/);
 });
+
+test('Arquivo 2026: o atalho da Folha aparece só enquanto ela está aberta e para quem vê a Folha', () => {
+  const ctx = vm.createContext({ document: { getElementById: () => null }, sessionStorage: { getItem: () => null }, canView: () => true });
+  for (const f of ['season', 'archive']) vm.runInContext(fs.readFileSync(`${__dirname}/js/${f}.js`, 'utf8'), ctx);
+  const run = c => vm.runInContext(c, ctx);
+  run(`SEASON = seasonNormalize({ year: 2026, preview: true, current_year: 2027 })`);
+  assert.equal(run(`archivePayrollOpen('2026-12-21')`), true);
+  assert.equal(run(`archivePayrollOpen('2027-02-01')`), false, 'fechou');
+  run(`canView = () => false`); assert.equal(run(`archivePayrollOpen('2026-12-21')`), false, 'sem acesso à Folha');
+  assert.match(fs.readFileSync(`${__dirname}/js/main.js`, 'utf8'), /a === 'archive-payroll'\) \{ S\.page = 'payments'/);
+});

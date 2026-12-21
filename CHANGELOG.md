@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## v2.49.3 · Atalho para a Folha no Arquivo 2026 (21/12/2026)
+
+- **Arquivo · Ciclo 2026:** enquanto a Folha de 2026 estiver aberta (até 31/01/2027), o botão "Abrir a Folha de 2026" volta ao ciclo em andamento e abre a Folha de pagamento.
+
 ## v2.49.2 · Folha de 2026 reaberta para conferência (21/12/2026)
 
 - **Folha de pagamento:** temporariamente, até 31/01/2027, o seletor de mês mostra os lançamentos, os treinos do app e os pagamentos de 2026 inteiro (antes, só dezembro). Depois dessa data fecha sozinha. O resto do Huddle continua só com o ciclo 2027.
